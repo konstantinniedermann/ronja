@@ -1,0 +1,49 @@
+// Grössenbudget aus Spec §10, am gebauten Spiel.
+import { readdirSync, statSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+import { expect, test } from '@playwright/test'
+
+const dateien = () =>
+  readdirSync('dist', { recursive: true, withFileTypes: true })
+    .filter((d) => d.isFile() && d.name !== '.DS_Store')
+    .map((d) => join(d.parentPath, d.name))
+
+test('bis zum fertigen Titelbild höchstens 4 MB', async ({ page }) => {
+  const laengen: Promise<number>[] = []
+  page.on('response', (r) => laengen.push(r.body().then((b) => b.length)))
+  await page.goto('./')
+  await expect(page.getByRole('button', { name: 'Spielen', exact: true })).toBeVisible()
+  await expect(page.locator('canvas.figur')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  const bytes = (await Promise.all(laengen)).reduce((a, b) => a + b, 0)
+  test.info().annotations.push({ type: 'Titelbild', description: `${(bytes / 1e6).toFixed(2)} MB` })
+  console.log(`Titelbild: ${(bytes / 1e6).toFixed(2)} MB in ${laengen.length} Antworten`)
+  expect(bytes).toBeGreaterThan(100_000)
+  expect(bytes).toBeLessThanOrEqual(4_000_000)
+})
+
+test('alles zusammen höchstens 15 MB', () => {
+  const bytes = dateien().reduce((summe, d) => summe + statSync(d).size, 0)
+  console.log(`Gesamt: ${(bytes / 1e6).toFixed(2)} MB`)
+  expect(bytes).toBeLessThanOrEqual(15_000_000)
+})
+
+test('kein Bild grösser als 2048 × 2048', async ({ page }) => {
+  const bilder = dateien()
+    .filter((d) => /\.(png|webp)$/.test(d))
+    .map((d) => relative('dist', d).split(sep).join('/'))
+  expect(bilder.length).toBeGreaterThan(50)
+  await page.goto('./')
+  const zuGross = await page.evaluate(async (liste) => {
+    const funde: string[] = []
+    for (const pfad of liste) {
+      const bild = new Image()
+      bild.src = pfad
+      await bild.decode()
+      if (bild.naturalWidth > 2048 || bild.naturalHeight > 2048)
+        funde.push(`${pfad}: ${bild.naturalWidth} × ${bild.naturalHeight}`)
+    }
+    return funde
+  }, bilder)
+  expect(zuGross).toEqual([])
+})

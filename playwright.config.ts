@@ -16,6 +16,8 @@ export default defineConfig({
     baseURL: extern ?? `http://localhost:${port}/ronja/`,
     viewport,
     hasTouch: true,
+    // Sonst liefe der Service Worker an `page.route` der Tests vorbei; offline.spec.ts lässt ihn zu.
+    serviceWorkers: 'block',
     screenshot: 'only-on-failure',
   },
   projects: [

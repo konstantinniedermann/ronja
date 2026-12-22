@@ -1,0 +1,20 @@
+{
+  "name": "Ronja und die geklaute Kuscheldecke",
+  "short_name": "Ronja",
+  "description": "Jump'n'Run mit der Hündin Ronja: Sie jagt ihrer Kuscheldecke nach.",
+  "lang": "de-CH",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#93d8f5",
+  "theme_color": "#93d8f5",
+  "categories": ["games"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
