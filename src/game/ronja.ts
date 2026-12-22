@@ -4,7 +4,7 @@ import { HUG_TICKS, HZ, INVULNERABLE_TICKS, MAX_FALL, ROWS, SIZE, SPIN_TICKS, TI
 import { fest, kachel } from '../sim/entities'
 import type { LevelDef, PlayerAnim, SimState } from '../shared/types'
 import { EBENE } from './effekte'
-import { bildNummer, zeigeBild, type Bildfolge, type Kunst } from './kunst'
+import { ARTEN, bildNummer, zeigeBild, type Bildfolge, type Kunst } from './kunst'
 import { IN_DIE_ARME, LOSLASSEN } from './objekte'
 import { FX, F } from './zeichen'
 
@@ -16,7 +16,6 @@ const LAUFTEMPO = 300
 const ARM_HOEHE = { checkpoint: 32, ziel: 26 }
 /** So lange nach einem Treffer bleibt sie voll sichtbar, damit man den Schreck sieht. */
 const BLINKPAUSE_TICKS = 18
-const ARTEN: PlayerAnim[] = ['lauf', 'sprung', 'fall', 'pirouette', 'sitz', 'schmusen', 'treffer']
 
 export class RonjaBild {
   readonly bild: Phaser.GameObjects.Image

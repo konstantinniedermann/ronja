@@ -1,9 +1,8 @@
 // Gerenderte Grafik für die Menüs.
+import { ORDNER, hole, holeManifest, mehrmals } from '../shared/lader'
 import type { Manifest, WorldId } from '../shared/types'
 
 export const wenigBewegung = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-
-const ORDNER = 'assets/'
 
 type Teilmanifest = Partial<Manifest>
 export interface Bildfolge {
@@ -23,36 +22,23 @@ interface AtlasBild {
   spriteSourceSize: Rechteck
   sourceSize: { w: number; h: number }
 }
+interface AtlasDaten {
+  frames: Record<string, AtlasBild>
+  meta: { image: string }
+}
 interface Atlas {
   frames: Record<string, AtlasBild>
   bild: HTMLImageElement
 }
 
-const NEUER_VERSUCH_MS = 600
-
-/** Ein kurzer Aussetzer im Netz soll keine leere Fläche hinterlassen: nach einer Pause ein zweiter Versuch. */
-const zweimal = <T>(tun: () => Promise<T>): Promise<T> =>
-  tun().catch(() => new Promise((ok) => setTimeout(ok, NEUER_VERSUCH_MS)).then(tun))
-
-let manifest: Promise<Teilmanifest> | undefined
 const atlanten = new Map<string, Promise<Atlas>>()
 const bereit = new Map<string, string>()
 
-export function ladeManifest(): Promise<Teilmanifest> {
-  manifest ??= zweimal(async () => {
-    const a = await fetch(`${ORDNER}manifest.json`)
-    if (!a.ok) throw new Error(`Manifest: ${a.status}`)
-    return a.json()
-  }).catch(() => {
-    // Beim nächsten Bildschirm nochmals versuchen.
-    manifest = undefined
-    return {}
-  })
-  return manifest
-}
+/** Ohne Manifest bleiben die Bilder weg; der nächste Bildschirm versucht es nochmals. */
+export const ladeManifest = (): Promise<Teilmanifest> => holeManifest().catch(() => ({}))
 
 function ladeBild(pfad: string): Promise<HTMLImageElement> {
-  return zweimal(async () => {
+  return mehrmals(async () => {
     const bild = new Image()
     bild.src = ORDNER + pfad
     await bild.decode()
@@ -123,7 +109,7 @@ function ladeAtlas(pfad: string): Promise<Atlas> {
   let atlas = atlanten.get(pfad)
   if (!atlas) {
     atlas = (async () => {
-      const daten = await (await fetch(ORDNER + pfad)).json()
+      const daten = await mehrmals(() => hole(ORDNER + pfad, (r) => r.json() as Promise<AtlasDaten>))
       const ordner = pfad.slice(0, pfad.lastIndexOf('/') + 1)
       return { frames: daten.frames, bild: await ladeBild(ordner + daten.meta.image) }
     })()

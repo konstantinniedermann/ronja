@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import type { LevelDef } from '../../src/shared/types'
+import { HUD_BILDER, spriteNamen } from '../../src/game/bedarf'
 import { minilevel } from '../fixtures/minilevel'
 import { alsLevel, band, expect, test } from './spielseite'
 
@@ -62,9 +63,18 @@ async function bilderAttrappe(
   const hund = (atlas: string) => ({
     atlas: [atlas],
     frameSize: 256,
-    anims: { lauf: { frames: ['a'], fps: 1, loop: true } },
+    anims: Object.fromEntries(
+      ['lauf', 'sprung', 'fall', 'pirouette', 'sitz', 'schmusen', 'treffer'].map((art) => [
+        art,
+        { frames: ['a'], fps: 1, loop: true },
+      ]),
+    ),
   })
-  const welt = (w: string) => ({ layers: [`${w}_1.webp`, `${w}_2.webp`, `${w}_3.webp`], tiles: {}, deko: [] })
+  const tiles = Object.fromEntries(
+    ['boden', 'boden_oben', 'einweg', 'wasser', 'eis'].map((art) => [art, 'kachel.webp']),
+  )
+  const welt = (w: string) => ({ layers: [`${w}_1.webp`, `${w}_2.webp`, `${w}_3.webp`], tiles, deko: [] })
+  const dinge = Object.fromEntries(spriteNamen(FREI).map((n) => [n, s('dinge.json')]))
   const geholt: string[] = []
   await page.route('**/assets/*.{json,webp}', async (r) => {
     const datei = new URL(r.request().url()).pathname.split('/').pop()!
@@ -73,8 +83,9 @@ async function bilderAttrappe(
         json: {
           ronja: hund('ronja.json'),
           ronjaWeste: hund('weste.json'),
-          sprites: { hund_hera: s('hera.json'), hund_yuki: s('yuki.json') },
+          sprites: { ...dinge, hund_hera: s('hera.json'), hund_yuki: s('yuki.json') },
           worlds: { garten: welt('garten'), bach: welt('bach') },
+          ui: Object.fromEntries(HUD_BILDER.map((u) => [u, 'ui.webp'])),
         },
       })
     geholt.push(datei)
@@ -216,14 +227,20 @@ test('Weltwechsel: nur die nötigen Bilder laden, alte freigeben', async ({ page
     return [...geholt].sort()
   }
   const garten = [
+    'dinge.json',
+    'dinge.webp',
     'garten_1.webp',
     'garten_2.webp',
     'garten_3.webp',
     'hera.json',
     'hera.webp',
+    'kachel.webp',
     'ronja.json',
     'ronja.webp',
+    'ui.webp',
   ]
+  // Was beide Welten brauchen, bleibt im Speicher.
+  const eigenes = garten.filter((d) => !/^(dinge|kachel|ui)/.test(d))
   expect(await lade(FREI)).toEqual(garten)
   expect(await lade(FREI)).toEqual([])
   expect(await lade(alsLevel(FREI, { id: 3, world: 'bach' }))).toEqual(
@@ -237,7 +254,7 @@ test('Weltwechsel: nur die nötigen Bilder laden, alte freigeben', async ({ page
       'yuki.webp',
     ].sort(),
   )
-  expect(await lade(FREI)).toEqual(garten)
+  expect(await lade(FREI)).toEqual(eigenes)
 })
 
 test('Garten, während des Ladens Bach, zurück: nichts bleibt liegen', async ({ page, server, konsole }) => {
@@ -256,13 +273,16 @@ test('Garten, während des Ladens Bach, zurück: nichts bleibt liegen', async ({
   await page.waitForTimeout(700)
   const da = await page.evaluate(() => window.__p.texturen())
   expect(da.filter((k) => /\.(json|webp)$/.test(k)).sort()).toEqual([
+    'dinge.json',
     'garten_1.webp',
     'garten_2.webp',
     'garten_3.webp',
     'hera.json',
+    'kachel.webp',
     'ronja.json',
+    'ui.webp',
   ])
-  expect(da.filter((k) => k.startsWith('platzhalter:') && k.endsWith(':bach'))).toEqual([])
+  expect(da.filter((k) => k.startsWith('platzhalter:'))).toEqual([])
 })
 
 /** Hält die Gartenbilder zurück, bis der Test sie freigibt: So ist sicher noch Ladezeit, auch auf einem trägen Rechner. */
@@ -441,25 +461,29 @@ test('Herzen leer meldet onEmpty, «Nochmal!» geht mit 3 Herzen weiter', async 
   expect(await page.evaluate(() => window.__p.leer)).toBe(1)
 })
 
-test('fehlende Bilder und Ladefehler geben Platzhalter statt Absturz', async ({ page, server }) => {
+test('fehlen nötige Bilder, beginnt das Level nicht, auch nicht mit einer Pause im Laden', async ({
+  page,
+  server,
+}) => {
   // Eigene Seite ohne Konsolenprüfung: Der Browser meldet die fehlenden Dateien selbst.
-  await page.route('**/assets/manifest.json', (r) =>
-    r.fulfill({
-      json: {
-        sprites: { waschmaschine: { atlas: 'weg.json', frames: ['a'], fps: 5 } },
-        worlds: { garten: { layers: ['weg1.webp', 'weg2.webp', 'weg3.webp'], tiles: {}, deko: [] } },
-        ui: { herz: 'weg_herz.webp' },
-      },
-    }),
-  )
-  await page.route('**/assets/weg*', (r) => r.fulfill({ status: 404, body: '' }))
+  let fehlt = true
+  await page.route('**/objekte_0.webp', (r) => (fehlt ? r.fulfill({ status: 404, body: '' }) : r.continue()))
   const warnungen: string[] = []
   page.on('console', (m) => m.type() === 'warning' && warnungen.push(m.text()))
   await page.goto(`${server}?test`)
   await page.waitForFunction(() => window.__ronja)
   await starte(page, minilevel, DURCH, 4)
+  await app(page, true)
+  await app(page, false)
+  await page.waitForFunction(() => window.__p.pausen.length > 0)
+  expect(await zustand(page)).toBeNull()
+  expect(await page.evaluate(() => window.__p.pausen)).toEqual(['app'])
+  expect(await page.evaluate(() => Math.max(0, ...window.__p.laden))).toBeLessThan(1)
+
+  fehlt = false
+  await page.evaluate(() => window.__p.spiel.resume())
   await page.waitForFunction(() => window.__p.resultate.length > 0)
-  expect(warnungen.join()).toContain('waschmaschine')
+  expect(warnungen.filter((w) => w.includes('Platzhalter'))).toEqual([])
 })
 
 test('destroy räumt alles weg', async ({ page, seite }) => {
