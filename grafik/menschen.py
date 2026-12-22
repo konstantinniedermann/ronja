@@ -1,6 +1,6 @@
 """Zwei erfundene Menschen: Checkpoint (steht) und Ziel (sitzt auf Sofa oder Bank), je wartend und mit Ronja im Arm.
 
-grafik/blender.sh grafik/menschen.py [checkpoint checkpoint_berge ziel_haus ziel ziel_berge]
+grafik/blender.sh grafik/menschen.py [checkpoint checkpoint_berge checkpoint_bach ziel_haus ziel ziel_berge ziel_bach]
 """
 import math
 from functools import partial
@@ -56,7 +56,7 @@ def arm(schulter, ellbogen, hand, aermel, haut, dick=0.043, handschuh=False):
             stoff("#e2574c" if handschuh else haut), koernung=0.01, linie=0.012)
 
 
-def frau(t=0.0, umarmt=False, winter=False):
+def frau(t=0.0, umarmt=False, winter=False, zubehoer=None):
     """Checkpoint: Locken, gelber Pullover, blaue Hose. 0.96 hoch, Blick nach links."""
     haut, haar = "#f2bd96", "#7a3f24"
     pulli = stoff("#2f9a8f" if winter else "#ffc93c", schatten=0.72)
@@ -97,7 +97,7 @@ def frau(t=0.0, umarmt=False, winter=False):
             arm((0.09, -0.01, 0.55), (0.19, -0.04, 0.53), (0.27, -0.06, 0.66 - hoch), pulli, haut, handschuh=winter)
     if umarmt:
         with gruppe((-0.03, -0.17, 0.39), (0, -5 + 2 * w, 0)):
-            hund_einsetzen("ronja", "arm", (0.0, 0, 0), 196, 0.72, phase=t)
+            hund_einsetzen("ronja", "arm", (0.0, 0, 0), 196, 0.72, phase=t, zubehoer=zubehoer)
         with gruppe((0, 0, 0.008 * w), (0, 1.5 * w, -14)):
             arm((-0.1, -0.02, 0.55), (-0.19, -0.17, 0.44), (-0.02, -0.26, 0.42), pulli, haut, handschuh=winter)
 
@@ -131,7 +131,7 @@ def zielsofa(b=1.42):
         polster((0, 0, 0), (0.24, 0.12, 0.23), stoff("#8fb09a"), ecken=0.5, zipfel=0.1, linie=0.014)
 
 
-def mann(t=0.0, umarmt=False, winter=False, sitz=0.29, vor=0.1):
+def mann(t=0.0, umarmt=False, winter=False, sitz=0.29, vor=0.1, zubehoer=None):
     """Ziel: sitzt, Bart, Brille, kariertes Hemd. Schoss ist frei."""
     haut, haar = "#d99a6c", "#4b4a52"
     hemd = stoff("#c8453f", schatten=0.7, muster=("karo", "#8f2f3a", 16, 0, 0.42)) if not winter else stoff("#3f6fb5", schatten=0.7)
@@ -170,25 +170,29 @@ def mann(t=0.0, umarmt=False, winter=False, sitz=0.29, vor=0.1):
                 arm((0.12, -0.01, 0.26), (0.23, -0.05, 0.23), (0.32, -0.08, 0.36 - 0.02 * w), hemd, haut, **kw)
         if umarmt:
             with gruppe((-0.09, -0.17, sitz + 0.105), (0, 2 * w, 0)):
-                hund_einsetzen("ronja", "schoss", (0, 0, 0), 240, 0.74, phase=t)
+                hund_einsetzen("ronja", "schoss", (0, 0, 0), 240, 0.74, phase=t, zubehoer=zubehoer)
             with gruppe((0, 0.02, sitz + 0.02), (0, 1.5 * w, 6)):
                 arm((-0.125, -0.02, 0.26), (-0.23, -0.18, 0.15), (-0.05, -0.31, 0.12), hemd, haut, **kw)
 
 
-def ziel(t, umarmt, moebel, winter=False, vor=0.1):
+def ziel(t, umarmt, moebel, winter=False, vor=0.1, zubehoer=None):
     moebel()
     if winter:
         klumpen([(x, 0.15, 0.585, (0.09, 0.03, 0.026)) for x in (-0.6, -0.46, -0.32, 0.3, 0.44, 0.58)], stoff("#ffffff", schatten=0.82), koernung=0.014, linie=0.01)
-    mann(t, umarmt, winter, vor=vor)
+    mann(t, umarmt, winter, vor=vor, zubehoer=zubehoer)
 
 
 FIGUREN = {
     "checkpoint": (partial(frau, winter=False), (256, 256)),
     "checkpoint_berge": (partial(frau, winter=True), (256, 256)),
+    "checkpoint_bach": (partial(frau, zubehoer=("weste",)), (256, 256)),
     "ziel": (lambda t, u: ziel(t, u, bank), (384, 256)),
     "ziel_haus": (lambda t, u: ziel(t, u, zielsofa, vor=0.22), (384, 256)),
     "ziel_berge": (lambda t, u: ziel(t, u, bank, True), (384, 256)),
+    "ziel_bach": (lambda t, u: ziel(t, u, bank, zubehoer=("weste",)), (384, 256)),
 }
+# Am Bach ändert sich nur Ronja (Schwimmweste), wartend sehen die Menschen aus wie überall.
+NUR_UMARMT = ("checkpoint_bach", "ziel_bach")
 BILDER = 6
 
 
@@ -200,16 +204,20 @@ def sprite_name(figur, umarmt):
     return f"{basis}_umarmt" + (f"_{welt}" if welt else "")
 
 
+def zustaende(figur):
+    return (True,) if figur in NUR_UMARMT else (False, True)
+
+
 if __name__ == "__main__":
     for figur in gewaehlt(FIGUREN):
         bau, groesse = FIGUREN[figur]
-        for umarmt in (False, True):
+        for umarmt in zustaende(figur):
             for i in range(BILDER):
                 szene()
                 stil.kamera(groesse, neigung=7)  # vor dem Bau, Ronjas Kontur richtet sich nach ihr
                 bau(i / BILDER, umarmt)
                 bild(f"menschen/{sprite_name(figur, umarmt)}_{i}", groesse)
-    namen = [sprite_name(f, u) for f in FIGUREN for u in (False, True)]
+    namen = [sprite_name(f, u) for f in FIGUREN for u in zustaende(f)]
     seiten = atlas("menschen", {f"{n}_{i}": ARBEIT / "menschen" / f"{n}_{i}.png" for n in namen for i in range(BILDER)})
     if len(seiten) != 1:
         raise SystemExit("Menschen brauchen mehr als eine Atlasseite")
