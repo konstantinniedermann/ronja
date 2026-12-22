@@ -3,7 +3,7 @@ import type Phaser from 'phaser'
 import { HZ, INVULNERABLE_TICKS, MAX_FALL, SIZE, SPIN_TICKS } from '../sim/constants'
 import type { LevelDef, PlayerAnim, SimState } from '../shared/types'
 import { EBENE } from './effekte'
-import { bildNummer, zeigeBild, type Bildfolge, type Kunst } from './kunst'
+import { ARTEN, bildNummer, zeigeBild, type Bildfolge, type Kunst } from './kunst'
 import { flaecheUnter, legeSchatten } from './schatten'
 import { umarmung } from './umarmung'
 import { FX, F } from './zeichen'
@@ -15,8 +15,7 @@ const DAEMPFUNG = 17
 const LAUFTEMPO = 300
 const ARM_HOEHE = { checkpoint: 32, ziel: 26 }
 /** So lange nach einem Treffer bleibt sie voll sichtbar, damit man den Schreck sieht. */
-const SCHRECK_TICKS = 18
-const ARTEN: PlayerAnim[] = ['lauf', 'sprung', 'fall', 'pirouette', 'sitz', 'schmusen', 'treffer']
+const BLINKPAUSE_TICKS = 18
 
 export class RonjaBild {
   readonly bild: Phaser.GameObjects.Image
@@ -118,7 +117,7 @@ export class RonjaBild {
         gross = 1 - 0.25 * drin
       }
     } else if (p.invulnerable === 0) this.blinkt = false
-    else if (this.blinkt && p.invulnerable < INVULNERABLE_TICKS - SCHRECK_TICKS && p.invulnerable % 12 < 6)
+    else if (this.blinkt && p.invulnerable < INVULNERABLE_TICKS - BLINKPAUSE_TICKS && p.invulnerable % 12 < 6)
       alpha = 0.4
 
     const inLuft = !p.onGround && p.anim !== 'pirouette' && p.anim !== 'schmusen'

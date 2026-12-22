@@ -27,7 +27,7 @@ flowchart LR
   assets --> game
   assets --> ui
 ```
-`src/sim/`, `src/shared/` und `src/levels/` kennen weder Browser noch Uhr noch Zufall. Darum spielt der Bot (`src/sim/bot.ts`) in den Tests genau das Spiel, das auch auf dem Handy läuft. Menüs und Spiel reden nur über den Vertrag in `src/game/vertrag.ts`; Phaser wird erst nach dem Titelbild geladen.
+`src/sim/`, `src/shared/` und `src/levels/` kennen weder Browser noch Uhr noch Zufall; einzige Ausnahme ist `src/shared/lader.ts`, der Menüs und Spiel die Grafik holt. Darum spielt der Bot (`src/sim/bot.ts`) in den Tests genau das Spiel, das auch auf dem Handy läuft. Menüs und Spiel reden nur über den Vertrag in `src/game/vertrag.ts`; Phaser wird erst nach dem Titelbild geladen.
 
 ## Tests
 | Befehl | Prüft |

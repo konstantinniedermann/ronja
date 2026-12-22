@@ -19,7 +19,12 @@ export interface Save {
 const SCHLUESSEL = 'ronja'
 const LEVELS: readonly LevelId[] = [0, 1, 2, 3, 4, 5]
 
+/** Der letzte bekannte Stand. Er gilt nur, wenn das Lesen oder das letzte Schreiben scheiterte. */
 let stand: Save | undefined
+let ungesichert = false
+/** Namensschlüssel des Profils, das in diesem Tab spielt */
+let spieler: string | undefined
+let erbeten = false
 
 type Felder = Record<string, unknown>
 const istObjekt = (w: unknown): w is Felder => typeof w === 'object' && w !== null && !Array.isArray(w)
@@ -67,26 +72,60 @@ function leseStand(roh: unknown): Save {
   return s
 }
 
-function lade(): Save {
+/**
+ * Der Stand vom Gerät. Andere Tabs schreiben auch, darum jedes Mal frisch; nur wer spielt, merkt sich
+ * jeder Tab selbst. Sonst bekäme ein Lauf den Namen, der inzwischen anderswo gewählt wurde.
+ */
+function lies(): Save {
+  if (stand && ungesichert) return stand
+  let text: string | null
   try {
-    return leseStand(JSON.parse(localStorage.getItem(SCHLUESSEL) ?? 'null'))
+    text = localStorage.getItem(SCHLUESSEL)
   } catch {
-    return leer()
+    return (stand ??= leer())
+  }
+  try {
+    stand = leseStand(JSON.parse(text ?? 'null'))
+  } catch {
+    stand = leer()
+  }
+  const hier = stand.profile.findIndex((p) => nickSchluessel(p.nick) === spieler)
+  if (hier >= 0) stand.aktiv = hier
+  merkeSpieler(stand)
+  return stand
+}
+
+function merkeSpieler(s: Save): void {
+  spieler = nickSchluessel(s.profile[s.aktiv]?.nick ?? '')
+}
+
+/** Bittet den Browser, den Spielstand nicht von selbst zu löschen. Kann er es nicht, bleibt alles wie bisher. */
+async function erbitteDauer(): Promise<void> {
+  if (erbeten) return
+  erbeten = true
+  try {
+    await navigator.storage.persist()
+  } catch {
+    // fehlt oder abgelehnt
   }
 }
 
 export const storage = {
   /** Kopie des Stands; geändert wird nur über `update`. */
   get(): Save {
-    stand ??= lade()
-    return structuredClone(stand)
+    return structuredClone(lies())
   },
   update(p: Partial<Save>): void {
-    stand = structuredClone({ ...this.get(), ...p })
+    stand = structuredClone({ ...lies(), ...p })
+    merkeSpieler(stand)
     try {
       localStorage.setItem(SCHLUESSEL, JSON.stringify(stand))
+      ungesichert = false
     } catch {
       // Privater Modus oder Speicher voll: Der Fortschritt gilt für diese Sitzung.
+      ungesichert = true
+      return
     }
+    if (p.profile?.some((profil) => Object.keys(profil.stars).length > 0)) void erbitteDauer()
   },
 }

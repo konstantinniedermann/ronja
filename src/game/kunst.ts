@@ -1,7 +1,9 @@
-// Lädt die Bilder eines Levels, gibt nicht mehr gebrauchte frei und liefert Bildfolgen. Was fehlt, wird Platzhalter.
+// Lädt die Bilder eines Levels, gibt nicht mehr gebrauchte frei und liefert Bildfolgen. Zierde darf fehlen; fehlt
+// Nötiges, scheitert das Laden. Platzhalter gibt es nur im Entwicklungsserver.
 import type Phaser from 'phaser'
+import { ORDNER, hole, holeManifest, mehrmals } from '../shared/lader'
 import type { LevelDef, PlayerAnim, RandArt, TileArt, UiArt } from '../shared/types'
-import { bedarf, hundAtlas, variante, type ManifestTeil } from './bedarf'
+import { HUD_BILDER, bedarf, hundAtlas, spriteNamen, variante, type ManifestTeil } from './bedarf'
 import {
   platzhalterEbene,
   platzhalterKachel,
@@ -10,8 +12,6 @@ import {
   platzhalterUi,
 } from './platzhalter'
 
-const ORDNER = 'assets/'
-
 export interface Bildfolge {
   key: string[]
   frame: string[]
@@ -19,6 +19,16 @@ export interface Bildfolge {
   loop: boolean
 }
 
+/** Bewegungen im Spiel; `fenster` gibt es nur im Menü. */
+export const ARTEN: readonly PlayerAnim[] = [
+  'lauf',
+  'sprung',
+  'fall',
+  'pirouette',
+  'sitz',
+  'schmusen',
+  'treffer',
+]
 const RONJA_FPS: Record<PlayerAnim, number> = {
   lauf: 18,
   sprung: 12,
@@ -30,39 +40,13 @@ const RONJA_FPS: Record<PlayerAnim, number> = {
   fenster: 8,
 }
 
-let manifest: Promise<ManifestTeil> | null = null
+const EBENEN = [0, 1, 2]
+const KACHELN: readonly TileArt[] = ['boden', 'boden_oben', 'einweg', 'wasser', 'eis']
 
-/** Fehlt das Manifest, spielt man mit Platzhaltern; beim nächsten Level wird es nochmals versucht. */
-function ladeManifest(): Promise<ManifestTeil> {
-  manifest ??= fetch(`${ORDNER}manifest.json`)
-    .then((r) => (r.ok ? (r.json() as Promise<ManifestTeil>) : Promise.reject(new Error(String(r.status)))))
-    .catch(() => {
-      manifest = null
-      return {}
-    })
-  return manifest
-}
-
-const FRIST_MS = 25_000
 const istDatei = (key: string) => /\.(json|webp|png)$/.test(key)
 
-async function hole<T>(url: string, abbruch: AbortSignal, lies: (r: Response) => Promise<T>): Promise<T> {
-  const ab = new AbortController()
-  const stopp = () => ab.abort()
-  const frist = setTimeout(stopp, FRIST_MS)
-  abbruch.addEventListener('abort', stopp)
-  try {
-    const r = await fetch(url, { signal: ab.signal })
-    if (!r.ok) throw new Error(`${url}: ${r.status}`)
-    return await lies(r)
-  } finally {
-    clearTimeout(frist)
-    abbruch.removeEventListener('abort', stopp)
-  }
-}
-
 async function holeBild(url: string, abbruch: AbortSignal): Promise<HTMLImageElement> {
-  const adresse = URL.createObjectURL(await hole(url, abbruch, (r) => r.blob()))
+  const adresse = URL.createObjectURL(await hole(url, (r) => r.blob(), abbruch))
   try {
     const bild = new Image()
     bild.src = adresse
@@ -90,8 +74,9 @@ export class Kunst {
     return this.szene.textures
   }
 
+  /** Wirft, wenn nach allen Versuchen etwas Nötiges fehlt; `fortschritt(1)` kommt dann nicht. */
   async lade(fortschritt: (anteil: number) => void): Promise<void> {
-    this.m = await ladeManifest()
+    this.m = await holeManifest()
     if (this.abbruch.aborted) return
     const { atlanten, bilder } = bedarf(this.m, this.level)
     const noetig = new Set([...atlanten, ...bilder])
@@ -104,44 +89,62 @@ export class Kunst {
     await Promise.all(
       offen.map(async (key) => {
         await this.ladeDatei(key)
-        if (!this.abbruch.aborted) fortschritt(++fertig / offen.length)
+        if (!this.abbruch.aborted) fortschritt(++fertig / (offen.length + 1))
       }),
     )
     if (this.abbruch.aborted) return
+    const fehlt = this.fehlt()
+    if (fehlt.length > 0 && !import.meta.env.DEV) throw new Error(`Bilder fehlen: ${fehlt.join(', ')}`)
     fortschritt(1)
   }
 
-  /** Bild oder Atlas. Scheitert es auch beim zweiten Mal, bleibt die Textur weg und der Platzhalter kommt. */
+  /** Nötiges, für das es kein Bild gibt. */
+  private fehlt(): string[] {
+    const welt = this.m.worlds?.[this.level.world]
+    return [
+      ...spriteNamen(this.level).filter((n) => !this.findeSprite(n)),
+      ...ARTEN.filter((a) => !this.findeRonja(a)).map((a) => `ronja_${a}`),
+      ...EBENEN.filter((i) => !this.da(welt?.layers?.[i])).map((i) => `ebene_${i}`),
+      ...KACHELN.filter((k) => !this.da(welt?.tiles?.[k])),
+      // Freiwillig, aber was das Manifest nennt, muss da sein.
+      ...[...(welt?.mitte ?? []), ...(welt?.abgrund ? [welt.abgrund] : [])].filter((key) => !this.da(key)),
+      ...HUD_BILDER.filter((u) => !this.da(this.m.ui?.[u])).map((u) => `ui_${u}`),
+    ]
+  }
+
+  /** Bild oder Atlas. Scheitern alle Versuche, bleibt die Textur weg. */
   private async ladeDatei(key: string): Promise<void> {
-    const atlas = key.endsWith('.json')
-    for (let versuch = 0; versuch < 2 && !this.abbruch.aborted; versuch++) {
-      try {
-        const [bild, daten] = await Promise.all([
-          holeBild(ORDNER + key.replace(/\.json$/, '.webp'), this.abbruch),
-          atlas ? hole(ORDNER + key, this.abbruch, (r) => r.json() as Promise<object>) : null,
-        ])
-        // Ab hier ohne Unterbruch: Nach einem Abbruch entsteht nichts mehr.
-        if (this.abbruch.aborted) return
-        if (daten) this.texturen.addAtlas(key, bild, daten)
-        else this.texturen.addImage(key, bild)
-        return
-      } catch {
-        // nächster Versuch oder Platzhalter
-      }
+    const { abbruch } = this
+    try {
+      const [bild, daten] = await Promise.all([
+        mehrmals(() => holeBild(ORDNER + key.replace(/\.json$/, '.webp'), abbruch), abbruch),
+        key.endsWith('.json')
+          ? mehrmals(() => hole(ORDNER + key, (r) => r.json() as Promise<object>, abbruch), abbruch)
+          : null,
+      ])
+      // Ab hier ohne Unterbruch: Nach einem Abbruch entsteht nichts mehr.
+      if (abbruch.aborted) return
+      if (daten) this.texturen.addAtlas(key, bild, daten)
+      else this.texturen.addImage(key, bild)
+    } catch {
+      // `lade` prüft am Schluss, ob es ohne geht.
     }
   }
 
   /** Figur oder Gegenstand, Variante der Welt zuerst. */
   sprite(name: string): Bildfolge {
     let f = this.folgen.get(name)
-    if (!f) this.folgen.set(name, (f = this.baueSprite(name)))
+    if (!f) this.folgen.set(name, (f = this.findeSprite(name) ?? this.ersatzSprite(name)))
     return f
   }
 
-  private baueSprite(name: string): Bildfolge {
+  private findeSprite(name: string): Bildfolge | null {
     const s = this.m.sprites?.[variante(this.m.sprites, name, this.level.world)]
-    if (s?.frames.length && this.hat(s.atlas, s.frames))
-      return { key: s.frames.map(() => s.atlas), frame: s.frames, fps: s.fps, loop: true }
+    if (!s?.frames.length || !this.hat(s.atlas, s.frames)) return null
+    return { key: s.frames.map(() => s.atlas), frame: s.frames, fps: s.fps, loop: true }
+  }
+
+  private ersatzSprite(name: string): Bildfolge {
     this.fehlend.add(name)
     return this.ausBogen(platzhalterSprite(this.texturen, name, this.level.world), 8, true)
   }
@@ -149,17 +152,19 @@ export class Kunst {
   ronja(art: PlayerAnim): Bildfolge {
     const name = `ronja:${art}`
     let f = this.folgen.get(name)
-    if (!f) this.folgen.set(name, (f = this.baueRonja(art)))
+    if (!f) this.folgen.set(name, (f = this.findeRonja(art) ?? this.ersatzRonja(art)))
     return f
   }
 
-  private baueRonja(art: PlayerAnim): Bildfolge {
+  private findeRonja(art: PlayerAnim): Bildfolge | null {
     const hund = hundAtlas(this.m, this.level.world)
     const a = hund?.anims?.[art]
-    if (hund && a?.frames.length) {
-      const key = a.frames.map((f) => hund.atlas.find((seite) => this.hat(seite, [f])))
-      if (key.every((k) => k !== undefined)) return { key, frame: a.frames, fps: a.fps, loop: a.loop }
-    }
+    if (!hund || !a?.frames.length) return null
+    const key = a.frames.map((f) => hund.atlas.find((seite) => this.hat(seite, [f])))
+    return key.every((k) => k !== undefined) ? { key, frame: a.frames, fps: a.fps, loop: a.loop } : null
+  }
+
+  private ersatzRonja(art: PlayerAnim): Bildfolge {
     this.fehlend.add(`ronja_${art}`)
     const b = platzhalterRonja(this.texturen, art, this.level.world === 'bach')
     return this.ausBogen(b, RONJA_FPS[art], art !== 'sprung' && art !== 'fall')
@@ -206,13 +211,13 @@ export class Kunst {
   /** Klippenrand, freiwillig. */
   rand(seite: RandArt): string | null {
     const key = this.m.worlds?.[this.level.world]?.tiles?.[seite]
-    return key && this.texturen.exists(key) ? key : null
+    return this.da(key) ? key : null
   }
 
+  /** Zierde am Boden, freiwillig. */
   deko(): Bildfolge[] {
-    const namen = this.m.worlds?.[this.level.world]?.deko
-    if (namen?.length) return namen.map((n) => this.sprite(n))
-    return ['deko0', 'deko1', 'deko2'].map((n) => this.sprite(n))
+    const namen = this.m.worlds?.[this.level.world]?.deko ?? []
+    return namen.flatMap((n) => this.findeSprite(n) ?? [])
   }
 
   ui(art: UiArt): string {
@@ -220,9 +225,13 @@ export class Kunst {
   }
 
   private bild(key: string | undefined, name: string): string | null {
-    if (key && this.texturen.exists(key)) return key
+    if (this.da(key)) return key
     this.fehlend.add(name)
     return null
+  }
+
+  private da(key: string | undefined): key is string {
+    return key !== undefined && this.texturen.exists(key)
   }
 
   private hat(key: string, frames: readonly string[]): boolean {

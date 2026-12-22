@@ -345,6 +345,37 @@ test('Hochformat zeigt den Dreh-Hinweis', async ({ page }) => {
   await expect(page.getByText('Bitte Handy drehen')).toBeHidden()
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.getByText('Bitte Handy drehen')).toBeVisible()
+  await expect(page.getByText('Dreht sich nichts? Ausrichtungssperre ausschalten.')).toBeInViewport({
+    ratio: 1,
+  })
+})
+
+test('zwei offene Tabs überschreiben sich den Spielstand nicht', async ({ page, context }) => {
+  await mitStand(page, [
+    { nick: 'Mia', unlocked: 1 },
+    { nick: 'Tom', unlocked: 1 },
+  ])
+  await imLevel(page, 1)
+  const zweite = await context.newPage()
+  await mitAttrappe(zweite)
+  await zuLevels(zweite)
+  await knopf(zweite, /Spieler wechseln/).click()
+  await zweite.getByRole('button', { name: /^Tom/ }).click()
+  await expect(knopf(zweite, 'Tom, Spieler wechseln')).toBeVisible()
+
+  // Der Lauf gehört Mia, auch wenn im anderen Tab inzwischen Tom spielt.
+  await beende(page, { level: 1 })
+  await expect(page.locator('.summe-zahl')).toHaveText(/^2\D?406$/)
+  await knopf(zweite, 'Ton ist an').click()
+  await expect(knopf(zweite, 'Ton ist aus')).toBeVisible()
+
+  const s = await gespeichert(page)
+  expect(s.sound).toBe(false)
+  expect(s.profile.map((p: P) => [p.nick, p.unlocked])).toEqual([
+    ['Mia', 2],
+    ['Tom', 1],
+  ])
+  expect(s.profile[0].best[1].score).toBe(2406)
 })
 
 // --- Laden ---------------------------------------------------------------------------------------

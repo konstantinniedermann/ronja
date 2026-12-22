@@ -52,7 +52,13 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   const schirme = h('div', { class: 'schirme' })
   const dialoge = h('div', { class: 'dialoge' })
   const meldung = h('div', { class: 'meldung', role: 'status' })
-  const drehen = h('div', { class: 'drehen', role: 'alert' }, symbol('handy'), h('p', {}, MENUE.drehen))
+  const drehen = h(
+    'div',
+    { class: 'drehen', role: 'alert' },
+    symbol('handy'),
+    h('p', {}, MENUE.drehen),
+    h('p', { class: 'drehen-hilfe' }, MENUE.drehenHilfe),
+  )
   root.replaceChildren(spielfeld, spielknoepfe, schirme, dialoge, meldung, drehen)
 
   let spiel: GameHandle | undefined
@@ -158,6 +164,8 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   audio.setEnabled(storage.get().sound)
   const zeichneTon = (k: HTMLElement) => {
     const an = storage.get().sound
+    // Ein anderer Tab kann ihn umgestellt haben: Knopf und Ton stimmen immer überein.
+    audio.setEnabled(an)
     k.setAttribute('aria-label', an ? MENUE.tonAn : MENUE.tonAus)
     k.replaceChildren(symbol(an ? 'ton_an' : 'ton_aus'))
   }
@@ -167,7 +175,6 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
       () => {
         const sound = !storage.get().sound
         storage.update({ sound })
-        audio.setEnabled(sound)
         zeichneTon(k)
       },
       { symbol: 'ton_an', rund: true },

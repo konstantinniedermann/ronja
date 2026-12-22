@@ -100,6 +100,6 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Spalten im Boden sind dunkle Abgründe, über Wasser bleibt das Wasser sichtbar: So ist die Gefahr sofort erkennbar.
 - Haus und Kirche stehen in der Ferne höchstens einmal im Bild (`src/game/ferne.ts`).
 - Eine neue Punktmeldung löst alte ab, die sie überdecken würde.
-- Fehlt ein Menübild, wird es einmal neu versucht; danach bleibt die Fläche leer und alles bedienbar.
+- Fehlt ein Menübild, wird es zweimal neu versucht; danach bleibt die Fläche leer und alles bedienbar.
 - Die Leistung wird getrennt von den übrigen Browsertests gemessen, die Grenze bleibt bei 8 ms.
 - Gegen eine fremde Adresse (`RONJA_URL`) laufen nur die Tests, die etwas über diese Adresse aussagen: Menüs, Levels, Ladegrösse, Leistung.
