@@ -1,12 +1,12 @@
 # ADR 0001: Techstack
-Status: vorgeschlagen, gilt mit Freigabe der Spezifikation
+Status: angenommen
 
-**Entscheidung:** Browser-Spiel mit TypeScript, Vite und Phaser 4. Blender (`bpy`) rendert die 3D-Modelle vorab zu Einzelbildern. Server mit Node-Bordmitteln (`node:http`, `node:sqlite`) auf Fly.io.
+**Entscheidung:** Browser-Spiel mit TypeScript, Vite und Phaser 4. Blender (`bpy`) rendert die 3D-Modelle vorab zu Einzelbildern. Ausgeliefert wird statisch über GitHub Pages, die Bestenliste liegt auf dem Gerät.
 
 **Alternativen**
 - *Echtzeit-3D (Three.js):* freie Kamera, aber mehr Last auf einfachen Handys, und der Comic-Look mit Kontur ist schwerer stabil zu halten. Die Kamera ist hier ohnehin fest.
 - *Native App:* braucht App Store und Installation, ein Link genügt nicht.
-- *GitHub Pages:* gratis und einfach, liefert aber nur feste Dateien aus. Die gemeinsame Bestenliste braucht einen Dienst, der Resultate annimmt und prüft. Pages plus separater Server wären zwei Orte statt einem.
+- *Eigener Server auf Fly.io:* gäbe eine gemeinsame Online-Bestenliste, kostet aber laufend und braucht Wartung. Vom Auftraggeber zugunsten von GitHub Pages verworfen.
 - *Phaser-Physik:* nicht bildgenau wiederholbar. Eine eigene kleine Simulation lässt sich per Bot auf Schaffbarkeit prüfen.
 
-**Folgen:** Neue Hundeposen brauchen einen Render-Lauf. Der Server hat keine Laufzeit-Abhängigkeiten.
+**Folgen:** Neue Hundeposen brauchen einen Render-Lauf. Vergleiche zwischen Geräten gehen nur über «Resultat teilen». Eine Online-Bestenliste liesse sich später ergänzen.

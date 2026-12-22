@@ -2,7 +2,7 @@
 Stand 2026-12-22. «Vorgabe» stammt vom Auftraggeber, alles andere ist Entscheid des Planers.
 
 ## 1. Ziel
-**Vorgabe:** Jump'n'Run mit der Hündin Ronja, für Kinder und Erwachsene, spielbar auf einem normalen Handy, einfache Steuerung. Tutorial plus 5 Levels mit steigender Schwierigkeit, Leaderboard. Familie und Freunde spielen per Link. Ronja und die Welt entstehen als 3D-Modelle in Blender im Comicstil. Nach der Umsetzungs-Session ist das Spiel fertig.
+**Vorgabe:** Jump'n'Run mit der Hündin Ronja, für Kinder und Erwachsene, spielbar auf einem normalen Handy, einfache Steuerung. Tutorial plus 5 Levels mit steigender Schwierigkeit, Leaderboard. Familie und Freunde spielen per Link. Ronja und die Welt entstehen als 3D-Modelle in Blender im Comicstil. Nach der Umsetzungs-Session ist das Spiel fix fertig und online, kein Prototyp.
 
 **Erfolg:** Ein Kind schafft Tutorial und Level 1 ohne Erklärung. Erwachsene wollen in Level 5 und bei den Bonuszielen nochmals ran. Wer Ronja kennt, erkennt sie sofort.
 
@@ -70,14 +70,13 @@ Neues kommt zuerst gefahrlos, dann mit Risiko, dann kombiniert. Level n+1 öffne
 `Knochen×10 + Kissen×250 + K.o.×50 + Serie×50 + Herzen×100 + (fehlerfrei ? 500 : 0) + max(0, round((Richtzeit − Zeit) × 20))`
 Serie = Summe von (n−1) über das n-te k.o. jeder Serie. Bei Gleichstand liegt das frühere Resultat vorn. Zeiten in Sekunden, Richtzeit = Länge × 48 / Tempo × 1.25. Sterne: 1 Ziel erreicht, 1 fehlerfrei, 1 alle Kissen. Das Tutorial zählt nicht für die Bestenliste.
 
-## 7. Bestenliste
-**Vorgabe:** online, gemeinsam, nur Spitznamen.
-- Ansichten: Gesamt (Summe der besten Resultate) und je Level, Top 20 plus eigener Rang.
-- Spitzname 2 bis 12 Zeichen, eindeutig, kleine Sperrliste, Hinweis «Nimm nicht deinen richtigen Namen». Gefragt wird erst nach dem ersten gewerteten Level.
-- Wiedererkennung über ein zufälliges Token auf dem Gerät. Gespeichert werden nur Token-Hash, Spitzname und Resultate. IP-Adressen nur flüchtig für die Begrenzung (30 Einsendungen pro Minute).
-- Der Client schickt Einzelwerte, der Server prüft sie gegen die Leveldaten und rechnet selbst. Das hält Scherze ab, keine ernsthaften Betrüger.
-- Ohne Netz bleibt alles spielbar, Resultate werden nachgereicht.
-- Seite mit `noindex`. Einträge löschen: `make lb-loeschen NAME=…`.
+## 7. Bestenliste auf dem Gerät
+**Vorgabe:** GitHub Pages ohne Server, darum keine gemeinsame Online-Bestenliste.
+- Mehrere Spielerinnen und Spieler am selben Handy: Spitzname 2 bis 12 Zeichen, Wechsel in der Levelauswahl. Jeder Name hat eigenen Fortschritt.
+- Ansichten: Gesamt (Summe der besten Resultate) und je Level, Top 10. Gefragt wird nach dem Namen erst nach dem ersten gewerteten Level.
+- **Teilen:** Knopf «Resultat teilen» öffnet das Teilen-Menü des Handys mit Text und Link, sonst wird der Text kopiert. So fordert man Freunde heraus.
+- Alles bleibt auf dem Gerät, es wird nichts übertragen.
+- Seite mit `<meta name="robots" content="noindex">`.
 
 ## 8. Bild und Ton
 - **Stil:** Comic mit zwei Helligkeitsstufen und dunkler Kontur, belegt durch `docs/referenz/blender-machbarkeit.png`. Das ist die Technik, nicht das Qualitätsziel: Ronja bekommt einen durchgehenden Körper mit Skelett und ausdrucksvolle Augen.
@@ -131,12 +130,21 @@ Symbole sind gerenderte Grafiken, keine Emojis. Tippflächen mindestens 48 CSS-P
 - Ziel iOS Safari ab 17 und Chrome Android der letzten zwei Jahre. 60 Bilder/s auf einem Mittelklasse-Handy.
 - Titelbild ≤ 4 MB, alles zusammen ≤ 15 MB. Zum Homescreen hinzufügbar, danach offline spielbar.
 - iPhone-Safari kennt kein echtes Vollbild und keine Drehsperre. Darum Dreh-Hinweis und Homescreen-Tipp.
+- Rein statisch auf GitHub Pages unter `/ronja/`, darum alle Pfade relativ. Nach dem Laden keine Anfragen an Dritte.
 - **Schaffbarkeit bewiesen:** Ein Bot beendet jedes Level fehlerfrei, und jedes Kissen ist erreichbar.
 
-## 11. Freigaben
-Mit dem Ja zu diesem Dokument freigegeben:
-1. **npm:** phaser; nur für die Entwicklung vite, typescript (6.0.x), vitest, @playwright/test, @types/node, eslint, @eslint/js, typescript-eslint, eslint-config-prettier, prettier.
+## 11. Freigaben (erteilt am 2026-12-22)
+1. **npm:** die Pakete in `package.json`, bereits installiert. Keine weiteren.
 2. **Grafikwerkzeuge, isoliert über `uv run --with`:** bpy 5.2.5, pillow.
-3. **Blender ohne Bash-Sandbox:** In der Sandbox stürzt es beim Start ab. Gilt nur für Skripte aus `grafik/`.
+3. **Ohne Bash-Sandbox:** Skripte aus `grafik/`, Playwright-Tests, `sips` und `videobilder.swift`. Sie stürzen in der Sandbox ab. Alles andere läuft in der Sandbox.
+4. **Veröffentlichen ohne Rückfrage:** öffentliches Repo `konstantinniedermann/ronja` anlegen, pushen, GitHub Pages einschalten. Voraussetzung: alle Prüfungen aus §12 sind grün.
 
-Weiterhin einzeln gefragt: das Anlegen der Fly-App (laufende Kosten) und jeder Deploy.
+## 12. Fertig heisst
+Kein Prototyp. Alle Punkte müssen belegt sein:
+- Alle 6 Orte, Geschichte, Menüs, Ton und Bestenliste sind vollständig. Keine Platzhalter, keine TODOs, keine toten Knöpfe.
+- Ronja ist im Vergleich mit den Fotos erkennbar, alle Animationen laufen ohne Sprünge.
+- Übergänge, Ladeanzeige, Rückmeldung auf jeden Tipp, Feier am Ziel. Kein Bildschirm wirkt wie ein Standardformular.
+- Bot beendet alle Levels im echten Spiel, in Chromium und WebKit. Tests, Lint und Build grün.
+- Jeder Bildschirm und jeder Levelabschnitt wurde als Bild angesehen und für gut befunden.
+- Die veröffentlichte Seite wurde nach dem Hochladen selbst durchgespielt, nicht nur der lokale Stand.
+- Was sich nur auf einem echten Handy zeigt (Bildrate, Ton, Gefühl beim Tippen), steht offen im Schlussbericht.

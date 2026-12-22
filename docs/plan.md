@@ -2,28 +2,29 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Das in `docs/spec.md` beschriebene Handyspiel vollständig, geprüft und deploybereit bauen.
+**Goal:** Das in `docs/spec.md` beschriebene Handyspiel vollständig bauen, prüfen und veröffentlichen. Fertiges Spiel, kein Prototyp (Spec §12).
 
-**Architecture:** Eine reine TypeScript-Simulation (fester 60-Hz-Takt) enthält die ganze Spiellogik. Phaser zeichnet nur ihren Zustand, HTML-Overlays bilden die Menüs. Blender-Skripte erzeugen alle Bilder, ein kleiner Node-Server liefert das Spiel aus und führt die Bestenliste.
+**Architecture:** Eine reine TypeScript-Simulation (fester 60-Hz-Takt) enthält die ganze Spiellogik. Phaser zeichnet nur ihren Zustand, HTML-Overlays bilden die Menüs. Blender-Skripte erzeugen alle Bilder. Kein Server: statische Dateien, Bestenliste auf dem Gerät.
 
-**Tech Stack:** TypeScript 6.0.x, Vite, Phaser 4, Vitest, Playwright, Node ≥ 26 (`node:http`, `node:sqlite`), Blender 5.2.5 (`bpy`), Fly.io.
+**Tech Stack:** TypeScript 6.0.x, Vite, Phaser 4, Vitest, Playwright, Blender 5.2.5 (`bpy`), GitHub Pages.
 
 **Spec:** `docs/spec.md`. Zahlen stehen dort und gelten wörtlich.
 
 ## Global Constraints
-- Nur die in Spec §11 freigegebenen Pakete. Schlägt `dep-guard` an: Namen melden, nicht umgehen.
+- Nur die Pakete in `package.json`, installiert mit `npm ci`. Schlägt `dep-guard` an: nicht umgehen, sondern ohne das Paket lösen.
+- Alle Pfade relativ (`base: './'`), das Spiel läuft unter `/ronja/`.
 - `src/sim/`, `src/shared/`, `src/levels/` ohne Phaser, DOM, `Date`, `Math.random`.
 - Texte Hochdeutsch mit «ss», nur in `src/ui/texte.ts`. Keine Emojis im Spiel.
 - `fotos/` nie committen, ausliefern oder hochladen. Zum Ansehen HEIC mit `sips -s format jpeg -Z 1400` ins Scratchpad umwandeln (braucht einen Lauf ohne Sandbox). Worktrees enthalten den Ordner nicht: `~/projekte/hobby/ronja/fotos/` direkt lesen.
 - Titelbild ≤ 4 MB, gesamt ≤ 15 MB. Texturen höchstens 2048 × 2048.
-- Commit-Präfixe `feat:` `fix:` `docs:` `refactor:` `test:`. Kein Push, kein Deploy ohne Freigabe.
+- Commit-Präfixe `feat:` `fix:` `docs:` `refactor:` `test:`. Push und Veröffentlichung erst in Task 10, dort freigegeben.
 - Langsame Prüfungen in unabhängige Teile zerlegen und gleichzeitig laufen lassen.
 
 ## Review Focus
 1. **Zweiter Finger, während der erste hält:** zählt als neuer Tipp, Loslassen zählt erst ohne Finger. → Task 4
 2. **Anruf oder App-Wechsel mitten im Sprung:** Spiel pausiert, kein Zeitsprung beim Zurückkommen. → Task 4
-3. **Speicher gesperrt oder voll (privater Modus):** Spiel läuft, Fortschritt gilt für die Sitzung. → Task 5
-4. **Netz weg beim Einsenden, danach doppelt gesendet:** genau ein Bestwert pro Level. → Task 3 und 5
+3. **Speicher gesperrt oder voll (privater Modus):** Spiel läuft, Fortschritt gilt für die Sitzung. → Task 3
+4. **Resultat doppelt gemeldet oder schlechter als zuvor:** genau ein Bestwert pro Level und Name. → Task 3
 5. **Treffer im selben Tick wie Checkpoint oder Ziel:** Checkpoint und Ziel gewinnen, kein Herzverlust. → Task 1
 
 ## Ablauf für den Orchestrator
@@ -32,25 +33,29 @@ Der Orchestrator schreibt Task 0 selbst, verteilt danach und behält die Zusamme
 | Welle | Gleichzeitig | Voraussetzung |
 |---|---|---|
 | A | Task 0 | – |
-| B | 1 Simulation · 3 Server · 6 Ronja · 7 Welt und Geräte · 8 Ton | Task 0 |
+| B | 1 Simulation · 3 Bestenliste und Pages · 6 Ronja · 7 Welt und Geräte · 8 Ton | Task 0 |
 | C | 2 Levels · 4 Darstellung · 5 Menüs | Task 1. Task 4 nutzt `tests/fixtures/minilevel.ts`, Task 5 eine Attrappe von `GameHandle` |
 | D | 9 Zusammenbau und Nachweise | alle |
-| E | 10 Deploy | Freigabe |
+| E | 10 Veröffentlichen | Task 9 vollständig grün |
 
 Höchstens ein Blender-Lauf gleichzeitig. Das Fotomaterial ist vollständig und ausgewertet, Ergebnis in Spec §8. Trotzdem vor dem Modellieren selbst ansehen. Galopp im Video bei 6.4 bis 8.0 s, Sprung auf den Liegestuhl bei 10.3 bis 11.7 s, Rute und Rücken bei 13 bis 14 s. Bilder daraus: `swiftc -O docs/referenz/videobilder.swift -o <scratchpad>/frames`, dann `frames <video|gif> <ziel.jpg> [von] [bis]`, ohne Sandbox.
 
+**Selbständigkeit:** Keine Rückfragen. Offene Details im Sinn der Spec entscheiden und in `docs/entscheide.md` je mit einer Zeile festhalten. Hängt etwas nach drei Versuchen, einen anderen Weg wählen. Spielumfang nie stillschweigend kürzen.
+**Stand sichern:** Nach jeder Task `docs/stand.md` nachführen (fertig, offen, nächster Schritt) und committen, damit auch nach einer Kontext-Zusammenfassung oder einem Abbruch nahtlos weitergearbeitet wird.
+**Blick von aussen:** Nach Welle D spielt ein frischer Subagent ohne Vorwissen das Spiel über Screenshots durch und nennt die zehn Dinge, die noch nach Prototyp aussehen. Alle beheben, einmal wiederholen.
+
 ## Dateien
 ```
-src/shared/  types.ts · score.ts · api.ts
+src/shared/  types.ts · score.ts
 src/sim/     constants.ts · sim.ts · player.ts · entities.ts · bot.ts
 src/levels/  parse.ts · index.ts · level0.ts … level5.ts
 src/game/    main.ts · assets.ts · platzhalter.ts · PlayScene.ts · input.ts · hud.ts
-src/ui/      app.ts · screens/*.ts · texte.ts · style.css · storage.ts · scores-client.ts
+src/ui/      app.ts · screens/*.ts · texte.ts · style.css · storage.ts · bestenliste.ts · teilen.ts
 src/audio/   audio.ts
-server/      index.ts · db.ts · validate.ts · sperrliste.ts · loeschen.ts
+tools/       pages-check.mjs
 grafik/      stil.py · hund.py · hunde/*.json · menschen.py · geraete.py · welten.py · symbole.py · packen.py · pruefen.py
 public/      assets/ (erzeugt) · manifest.webmanifest · sw.js
-tests/       sim/ · levels/ · server/ · ui/ · e2e/
+tests/       sim/ · levels/ · ui/ · e2e/
 ```
 
 ---
@@ -81,15 +86,6 @@ export interface SimState { tick: number; timeMs: number; status: 'laeuft'|'wart
 export interface RunResult { level: LevelId; timeMs: number; bones: number; pillows: number; kos: number; serie: number; hearts: number; noHit: boolean; helped: boolean }
 ```
 `score.ts`: `parTimeMs(level: LevelDef): number`, `computeScore(r: RunResult, level: LevelDef): number`, `stars(r: RunResult): { ziel: true; fehlerfrei: boolean; kissen: boolean }`
-`api.ts`:
-```ts
-export interface SubmitRequest { nick: string; result: RunResult }            // Header: Authorization: Bearer <token>
-export interface SubmitResponse { score: number; best: number; rank: number }
-export interface LeaderboardEntry { rank: number; nick: string; score: number; you: boolean }
-export interface LeaderboardResponse { entries: LeaderboardEntry[]; you: LeaderboardEntry | null }
-export type ApiError = { error: 'nick_vergeben'|'nick_ungueltig'|'resultat_ungueltig'|'zu_viele'|'token_fehlt' }
-// POST /api/scores · GET /api/leaderboard?level=1..5|gesamt · GET /health
-```
 In `types.ts` ausserdem `export const GAST: Record<LevelId, string> = { 0:'ava', 1:'hera', 2:'gaius', 3:'yuki', 4:'tschiggi', 5:'ivy' }`; Darstellung 80 px rechts vom Ziel, Sprite `hund_<name>`.
 Sprite-Varianten: Gibt es `<name>_<welt>`, gilt es in dieser Welt statt `<name>`.
 Grafik-Vertrag `public/assets/manifest.json`:
@@ -109,7 +105,7 @@ export const WASCHMASCHINE_HUEPFT = 48 // px hoch, 30 Ticks Flug
 ```
 `stil.py`: `toon(name, rgb)`, `kontur(obj, dicke)`, `kamera(breite)`, `rendern(pfad, groesse)`, aus `docs/referenz/blender-machbarkeit.py` abgeleitet. `packen.py` fügt `public/assets/teile/{ronja,welt}.json` zu `manifest.json` zusammen. Tasks 6 und 7 schreiben nur ihren Teil.
 
-- [ ] **Step 1:** Pakete installieren (Spec §11), Skripte `dev build test lint format e2e`. `tsconfig` strict. Makefile: `help dev build test e2e lint grafik server lb-loeschen`.
+- [ ] **Step 1:** `npm ci` (Pakete stehen in `package.json`), Skripte `dev build test lint format e2e`. `tsconfig` strict. Makefile: `help dev build test e2e lint grafik handy`. `make handy` baut und zeigt das Spiel im WLAN mit Adresse.
 - [ ] **Step 2: Test** `tests/shared/score.test.ts`
 ```ts
 // Level: speed 240, width 200 → Richtzeit 50 000 ms
@@ -118,7 +114,7 @@ expect(computeScore({level:1,timeMs:45_000,bones:10,pillows:3,kos:2,serie:1,hear
 expect(computeScore({level:1,timeMs:60_000,bones:0,pillows:0,kos:0,serie:0,hearts:2,noHit:false,helped:true}, level)).toBe(0) // helped: kein Herzbonus, Zeit nie negativ
 ```
 - [ ] **Step 3:** Test rot, implementieren, `npm test && npm run lint && npm run build` grün.
-- [ ] **Step 4:** Prüfen, ob Playwright (chromium, webkit) in der Sandbox startet; Ergebnis in `docs/entwicklung.md`. Commit `feat: Gerüst und Verträge`.
+- [ ] **Step 4:** `docs/entwicklung.md` anlegen: Playwright startet nur ohne Bash-Sandbox, die Browser sind installiert. Commit `feat: Gerüst und Verträge`.
 
 ### Task 1: Simulation
 **Files:** Create `src/sim/{sim,player,entities}.ts`; Test `tests/sim/*.test.ts`
@@ -158,22 +154,25 @@ Levels sind ASCII-Abschnitte zu 11 Zeilen, aneinandergehängt. Zeichen: `#` Bode
 - [ ] **Step 4:** Levels bauen. Rhythmus: Lehrstelle → Übung → Kombination → Ruhe mit Checkpoint. Knochen zeichnen die ideale Sprungkurve vor.
 - [ ] **Step 5:** Grün, Commit je Level `feat: Level N …`.
 
-### Task 3: Server
-**Files:** Create `server/*`, `Dockerfile`, `.dockerignore`, `fly.toml`, `.env.example`; Test `tests/server/*.test.ts`
-**Consumes:** `api.ts`, `score.ts`. `LEVELS` erst in Task 9, bis dahin Levels als Parameter.
-**Produces:** `createApp(opts: { dbPath: string; levels: Record<number, LevelDef>; staticDir?: string; now?: () => number }): http.Server`
+### Task 3: Bestenliste, Speicher und Veröffentlichung
+**Files:** Create `src/ui/{storage,bestenliste,teilen}.ts`, `.github/workflows/pages.yml`, `tools/pages-check.mjs`; Test `tests/ui/{storage,bestenliste,teilen}.test.ts`
+**Consumes:** `types.ts`, `score.ts`
+**Produces:**
+```ts
+export interface Profil { nick: string; unlocked: LevelId; stars: Partial<Record<LevelId, [boolean, boolean, boolean]>>; best: Partial<Record<LevelId, { score: number; at: number }>> }
+export interface Save { version: 1; profile: Profil[]; aktiv: number; sound: boolean; storySeen: boolean }
+export const storage: { get(): Save; update(p: Partial<Save>): void }
+export function eintragen(p: Profil, r: RunResult, level: LevelDef, now: number): { profil: Profil; score: number; neuerBestwert: boolean }
+export function rangliste(s: Save, ansicht: LevelId | 'gesamt'): { rang: number; nick: string; score: number; aktiv: boolean }[]
+export function pruefeNick(nick: string, s: Save): 'ok' | 'kurz' | 'lang' | 'vergeben' | 'zeichen'
+export function teilen(text: string, url: string): Promise<'geteilt' | 'kopiert' | 'abgebrochen' | 'fehler'>
+```
+Bis ein Name eingegeben ist, läuft das erste Profil mit leerem `nick`; es wird beim Benennen übernommen.
 
-- [ ] **Step 1: Tests** gegen echten Server auf Zufallsport mit `:memory:`:
-  - gültige Einsendung → selbst gerechnete Punktzahl und Rang; mitgeschicktes Feld `score` wird ignoriert
-  - dieselbe Einsendung zweimal → ein Eintrag; schlechteres Resultat senkt den Bestwert nicht (Review Focus 4)
-  - `gesamt` summiert Bestwerte über Levels; eigener Rang auch ausserhalb der Top 20
-  - fremder Spitzname in anderer Schreibweise → 409; 1 oder 13 Zeichen, Steuerzeichen, Sperrliste → 422; `<b>` wird unverändert als Text zurückgegeben
-  - mehr Knochen, Kissen, Geräte als im Level, `serie` über k(k−1)/2 bei k K.o., Level 0, Zeit unter (Strecke Start bis Ziel / Tempo) × 0.9 oder widersprüchlich (`noHit` und `helped`) → 422
-  - Body über 4 KB → 413; kaputtes JSON → 400; 31. Einsendung pro Minute → 429; ohne Token → 401
-  - `/../server/db.ts` liefert nie Dateien ausserhalb von `staticDir`; Antwort trägt CSP, `nosniff`, `X-Robots-Tag: noindex`
-- [ ] **Step 2:** Rot, implementieren (vorbereitete Statements, Token als SHA-256), grün.
-- [ ] **Step 3:** `loeschen.ts` und `make lb-loeschen NAME=…`: zeigt Treffer, löscht erst nach Bestätigung. Fly-Datei: Volume `/data`, 256 MB, `auto_stop_machines = 'stop'`, `min_machines_running = 0`, Prüfung `/health`. Client-IP nur aus `Fly-Client-IP`.
-- [ ] **Step 4:** Commit `feat: Bestenlisten-Server`.
+- [ ] **Step 1: Tests:** schlechteres und gleiches Resultat ändern den Bestwert nicht, auch bei doppeltem Aufruf (Review Focus 4); `gesamt` summiert Bestwerte; Gleichstand: früheres `at` vorn; Profile bleiben getrennt; Name in anderer Schreibweise → `vergeben`; `localStorage` wirft → Speicher bleibt für die Sitzung im RAM (Review Focus 3); beschädigtes JSON oder unbekannte Version → Standardwerte; Teilen abgebrochen ist kein Fehler.
+- [ ] **Step 2:** Rot, implementieren, grün.
+- [ ] **Step 3:** `pages.yml`: bei Push auf `main` `npm ci`, Lint, Tests ausser E2E, Build, `pages-check.mjs`, Deploy. Aufbau und Action-Versionen wie `~/projekte/hobby/anno-clone/.github/workflows/pages.yml` (nur lesen). `pages-check.mjs`: keine absoluten Pfade in `dist/`, kein Verweis auf fremde Hosts, Grösse ≤ 15 MB, keine Datei aus `fotos/`, keine EXIF-Daten.
+- [ ] **Step 4:** Commit `feat: Bestenliste und Veröffentlichung`.
 
 ### Task 4: Darstellung und Eingabe
 **Files:** Create `src/game/*`; Test `tests/ui/input.test.ts`, `tests/e2e/spiel.spec.ts`
@@ -186,14 +185,14 @@ Levels sind ASCII-Abschnitte zu 11 Zeilen, aneinandergehängt. Zeichen: `#` Bode
 - [ ] **Step 4:** `hud.ts`: Herzen, Knochen, Kissen, Serie, Pause-Knopf (sein Tipp löst keinen Sprung aus). Kamera: Ronja bei 30 % der Breite, senkrecht ruhig. Effekte: Staub, Herzchen, Punkte, leichtes Wackeln (aus bei `prefers-reduced-motion`). Entfernte Objekte wiederverwenden statt neu anlegen.
 - [ ] **Step 5: E2E** (844 × 390, chromium und webkit): `window.__ronja` nur im Testmodus, spielt eine Tastenfolge ab. Prüfen: das Minilevel endet mit `ziel`; App-Wechsel mitten im Sprung ändert `tick` nicht; keine Konsolenfehler. Commit `feat: Spieldarstellung`.
 
-### Task 5: Menüs, Speicher, Bestenliste im Client
-**Files:** Create `src/ui/*`; Test `tests/ui/{storage,scores-client}.test.ts`, `tests/e2e/menue.spec.ts`
-**Consumes:** `GameHandle`, `api.ts`, `stars`
-**Produces:** `storage: { get(): Save; update(p: Partial<Save>): void }` mit `Save { unlocked: LevelId; stars: Partial<Record<LevelId, [boolean, boolean, boolean]>>; nick: string | null; token: string; sound: boolean; queue: RunResult[]; storySeen: boolean }` · `submit(r: RunResult): Promise<SubmitResponse | 'wartet' | ApiError>` · `flushQueue(): Promise<void>`
+### Task 5: Menüs
+**Files:** Create `src/ui/{app.ts,style.css,screens/*.ts}`; Test `tests/e2e/menue.spec.ts`
+**Consumes:** `GameHandle`, `stars`, alles aus Task 3
+**Produces:** `startApp(root: HTMLElement): void`
 
-- [ ] **Step 1: Tests:** `localStorage` wirft → Speicher bleibt für die Sitzung im RAM (Review Focus 3); beschädigtes JSON → Standardwerte; Netzfehler → Warteschlange mit bestem Resultat je Level, `flushQueue` leert sie nur nach Erfolg; bei `nick_vergeben` bleibt das Resultat erhalten.
+- [ ] **Step 1:** Gestaltung festlegen: eigene Comic-Optik passend zur Blender-Grafik, Schrift und Farben als CSS-Variablen, Schrift lokal eingebunden oder Systemschrift.
 - [ ] **Step 2:** Bildschirme nach Spec §9, dazu die Geschichte als HTML-Bildfolge (`screens/geschichte.ts`). Spitznamen immer über `textContent`. Texte höchstens zwei kurze Sätze.
-- [ ] **Step 3: E2E mit Attrappe:** erster Start → Geschichte überspringen → Tutorial → Level 1 frei; Spitzname vergeben → verständlicher Hinweis; Hochformat → Dreh-Hinweis; alle Tippflächen ≥ 48 px auf 667 × 375. Commit `feat: Menüs und Bestenliste`.
+- [ ] **Step 3: E2E mit Attrappe:** erster Start → Geschichte überspringen → Tutorial → Level 1 frei; Spitzname vergeben → verständlicher Hinweis; Name wechseln zeigt dessen Fortschritt; Teilen-Knopf; Hochformat → Dreh-Hinweis; alle Tippflächen ≥ 48 px auf 667 × 375. Commit `feat: Menüs und Bestenliste`.
 
 ### Task 6: Ronja in Blender
 **Files:** Create `grafik/hund.py`, `grafik/hunde/{ronja,yuki,gaius,hera,ivy,tschiggi,ava}.json`, `public/assets/ronja*.webp`; `docs/referenz/ronja-blatt.png`
@@ -230,17 +229,18 @@ Aufruf, ausserhalb der Bash-Sandbox (in ihr: Absturz beim Import):
 - [ ] **Step 2:** Kurze erzeugte Geräusche je Ereignis, sechs einfache Musikschleifen (gleiches Thema, andere Tonart, Tempo steigt). Treffer klingt lustig statt hart. Commit `feat: Ton`.
 
 ### Task 9: Zusammenbau und Nachweise
-**Files:** Modify `src/game/main.ts`, `server/index.ts`; Create `public/{manifest.webmanifest,sw.js,robots.txt}`, `README.md`, `docs/entwicklung.md`, `tests/e2e/{komplett,offline}.spec.ts`
+**Files:** Modify `src/game/main.ts`; Create `public/{manifest.webmanifest,sw.js}`, `README.md`, `docs/entwicklung.md`, `tests/e2e/{komplett,offline}.spec.ts`
 
-- [ ] **Step 1:** Alles verbinden, `LEVELS` in den Server, Umarmungen und Geschichte mit fertiger Ronja neu rendern. Test: jedes Manifest-Bild existiert, kein Platzhalter mehr aktiv.
-- [ ] **Step 2: E2E komplett:** Bot spielt alle 6 Levels im echten Spiel gegen den echten Server, danach stimmt die Gesamtwertung mit `computeScore` überein. Ein Test je Level, gleichzeitig.
-- [ ] **Step 3: Offline:** Service Worker (Assets versioniert, `/api/` nie zwischengespeichert). Test: nach erstem Laden Netz aus, Level 1 startet; Netz an, Resultat wird nachgereicht. Neue Version wird nach Neuladen aktiv.
+- [ ] **Step 1:** Alles verbinden, Umarmungen und Geschichte mit fertiger Ronja neu rendern. Test: jedes Manifest-Bild existiert, kein Platzhalter mehr aktiv.
+- [ ] **Step 2: E2E komplett:** Bot spielt alle 6 Levels im gebauten Spiel unter dem Pfad `/ronja/`, danach stimmt die Gesamtwertung mit `computeScore` überein. Ein Test je Level, gleichzeitig.
+- [ ] **Step 3: Offline:** Service Worker mit relativem Geltungsbereich, Assets versioniert. Test: nach erstem Laden Netz aus, Level 1 startet und speichert. Neue Version wird nach Neuladen aktiv.
 - [ ] **Step 4: Sichtprüfung:** Screenshots aller Bildschirme und je 3 Stellen pro Level bei 667 × 375, 844 × 390, 915 × 412. Jedes ansehen: Ronja erkennbar, Gefahren lesbar, nichts unter der Notch, kein abgeschnittener Text. Mängel beheben.
 - [ ] **Step 5: Leistung:** Grössenbudget als Test. Rechenzeit pro Bild (Simulation und Szenen-Update) bei vierfach gedrosselter CPU unter 8 ms im 95. Perzentil. Echte Bildrate lässt sich nur auf dem Handy prüfen, das gehört in Step 7.
 - [ ] **Step 6: Reviews gleichzeitig:** superpowers-Code-Review, `merge-reviewer`, `/security-review`. Befunde beheben, danach alle Tests, Lint und Build frisch.
-- [ ] **Step 7: Probe auf dem Handy:** `make server` im WLAN starten, Adresse nennen. Liste für den Auftraggeber: flüssig? Tippen direkt? Ton? Erkennt man Ronja? Schafft ein Kind Level 1?
+- [ ] **Step 7:** Spec §12 Punkt für Punkt mit Nachweis abhaken. Was nicht erfüllt ist, wird behoben, nicht notiert.
 
-### Task 10: Deploy (nur nach Freigabe)
-- [ ] **Step 1:** Aktuelle Fly-Preise nachschlagen und nennen. App-Name, Region und Kosten freigeben lassen.
-- [ ] **Step 2:** App und Volume anlegen, deployen. Prüfen: `/health`, Level 1 spielen, Resultat nach Neustart noch da, `noindex` gesetzt. Testeinträge löschen.
-- [ ] **Step 3:** Link und Homescreen-Anleitung für iPhone und Android übergeben.
+### Task 10: Veröffentlichen (freigegeben, ohne Rückfrage)
+- [ ] **Step 1:** Vorher prüfen: Spec §12 erfüllt, `git ls-files fotos` zeigt nur `README.md`, `git log -p` enthält weder Adresse, Artefakt-Link, Schlüssel noch private Mailadresse. Bei einem Fund nicht pushen, sondern bereinigen.
+- [ ] **Step 2:** `gh repo create konstantinniedermann/ronja --public --source . --remote origin --push`, dann `gh api -X POST repos/konstantinniedermann/ronja/pages -f build_type=workflow`. Schlug der erste Lauf fehl, weil Pages noch aus war: neu starten. Lauf bis zum Ende verfolgen.
+- [ ] **Step 3:** Gegen `https://konstantinniedermann.github.io/ronja/` prüfen, chromium und webkit gleichzeitig: Bot spielt Level 0 und 1, Bestwert nach Neuladen noch da, offline startbar, keine Konsolenfehler, keine fremden Anfragen.
+- [ ] **Step 4:** Schlussbericht: Link, Homescreen-Anleitung für iPhone und Android, Nachweise, offene Punkte für die Probe auf dem Handy (flüssig? Tippen direkt? Ton? Schafft ein Kind Level 1?).
