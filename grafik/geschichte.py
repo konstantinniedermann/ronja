@@ -1,0 +1,239 @@
+"""Die vier Bilder der Geschichte, 1600 × 900.
+
+grafik/blender.sh grafik/geschichte.py [1 2 3 4]
+Alle Hunde kommen über `hund_einsetzen`; nach dem Tausch des Modells genügt ein neuer Lauf.
+"""
+import math
+import random
+
+from formen import (
+    TAU, bild, gewaehlt, grasbueschel, gruppe, herz_umriss, kiste, klumpen, kugel, misch, perspektive, platte, polster, rohr, stein,
+    stimmung, stoff, szene, tuch, verlauf,
+)
+from geraete import geraet_stellen, gefaltete_decke, sofa
+from haus import haus
+from hund_einsatz import hund_einsetzen
+from packen import teil_schreiben, webp
+from welten import (
+    HERBST, blume, blumenkuebel, busch, efeumauer, herbstblatt, laubbaum, stehlampe, tanne, waldrand, wolke, yucca, zaun,
+)
+
+GROESSE = (1600, 900)
+
+
+def boden(farbe, muster=None, z=0.0):
+    kiste((0, 10, z - 0.5), (60, 60, 1.0), stoff(farbe, matt=True, muster=muster), rund=0, linie=0)
+
+
+def himmel(stufen):
+    kiste((0, 60, 10), (160, 0.1, 60), verlauf(stufen), rund=0, linie=0)
+
+
+def wehende_decke(ort, b=1.5, h=0.75, dreh=0.0):
+    """Hellblaues Frottiertuch im Fahrtwind, hängt an der rechten oberen Ecke."""
+    m = stoff("#9cc8ee", schatten=0.74)
+
+    def fn(u, v):
+        s = (1 - u) ** 1.2
+        return ((u - 1) * b, 0.13 * s * math.sin(u * 9 + v * 2), h * (v - 1) * (0.8 + 0.2 * u) + 0.16 * s * math.sin(u * 7.5) + 0.1 * s)
+
+    with gruppe(ort, (0, dreh, 0)):
+        tuch(fn, m, 0.035, nu=60, nv=24)
+        for v0, v1 in ((0.1, 0.17), (0.22, 0.25), (0.83, 0.9)):
+            def streif(u, v, v0=v0, v1=v1):
+                x, y, z = fn(u, v0 + (v1 - v0) * v)
+                return (x, y - 0.022, z)
+            tuch(streif, stoff("#e8f5ff", matt=True), 0.004, nu=60, nv=2, linie=0)
+
+
+def staub(ort, n=4, g=0.12, start=0, farbe="#fff6e4"):
+    r = random.Random(start)
+    ballen = []
+    for i in range(n):
+        q = g * (1.05 - 0.17 * i)
+        ballen += [(ort[0] - i * g * 1.25, ort[1], ort[2] + q * 0.75, q), (ort[0] - i * g * 1.25 - q * 0.5, ort[1], ort[2] + q * (1.3 + 0.3 * r.random()), q * 0.6)]
+    klumpen(ballen, stoff(farbe, schatten=0.88), koernung=g * 0.14, linie=0.013)
+
+
+def vordergras(start):
+    """Dichte Grasbüschel am unteren Bildrand, ihr Fuss liegt ausserhalb des Bildes."""
+    r = random.Random(start)
+    for i in range(17):
+        grasbueschel((-2.7 + i * 0.34 + r.uniform(-0.1, 0.1), -3.0 + 0.1 * (i % 3), -0.02), r.uniform(0.2, 0.36), stoff(r.choice(("#5fa838", "#6fb845", "#549a32"))), i + start, 7, 0.05)
+
+
+def strich(x0, x1, y, z):
+    rohr([(x0, y, z), (x1, y, z)], [0.004, 0.016], stoff("#ffffff", matt=True), linie=0, je=1)
+
+
+def bild1():
+    """Ronja sitzt auf dem Sofa und schaut aus dem Fenster, rechts lauern schon die Geräte."""
+    perspektive((0.2, -8.6, 2.15), (0.2, 0, 1.52), 46)
+    kiste((0, 2.2, 2), (14, 0.1, 8), stoff("#a9bd97", matt=True, muster=("streifen", "#a1b58f", 4.5, 0, 0.5)), rund=0, linie=0)
+    boden("#cf9258", ("streifen", "#c4864c", 3.1, 1, 0.5))
+    kiste((0, 2.1, 0.16), (14, 0.12, 0.32), stoff("#fbf4e6"), rund=0.02)
+    # Fenster mit Garten
+    x, z, b, h = -0.75, 2.45, 3.0, 1.85
+    kiste((x, 2.1, z), (b + 0.3, 0.16, h + 0.3), stoff("#fffaf0"), rund=0.03)
+    kiste((x, 2.0, z), (b, 0.04, h), verlauf([(1.5, "#dff1f4"), (3.4, "#7fc4ec")]), rund=0, linie=0)
+    klumpen([(x - 1.0 + i * 0.22, 1.97, z + 0.5 + 0.07 * math.sin(i * 2), 0.14) for i in range(5)], stoff("#ffffff", matt=True), linie=0)
+    klumpen([(x + 0.7 + i * 0.18, 1.97, z + 0.25 + 0.05 * math.sin(i * 2), 0.1) for i in range(4)], stoff("#ffffff", matt=True), linie=0)
+    kiste((x, 1.965, z - h / 2 + 0.17), (b, 0.03, 0.34), stoff("#8fcb62", matt=True), rund=0, linie=0)
+    for i, (dx, g) in enumerate(((-1.15, 0.34), (-0.75, 0.24), (1.05, 0.4), (0.62, 0.25))):
+        klumpen([(x + dx + g * 0.6 * math.cos(w), 1.94, z - h / 2 + 0.35 + g * 0.7 + g * 0.4 * math.sin(w), g * 0.55) for w in [TAU * k / 6 for k in range(6)]], stoff(("#6fae4e", "#7dbb58")[i % 2]), koernung=0.03, linie=0.01)
+    for s in (-1, 0, 1):
+        kiste((x + s * (b / 2 - 0.03), 1.86, z), (0.1 if s else 0.16, 0.1, h), stoff("#fffaf0"), rund=0.015)
+    for dz in (-h / 2 + 0.03, h / 2 - 0.03, 0.38):
+        kiste((x, 1.86, z + dz), (b, 0.09, 0.09 if abs(dz) > 0.5 else 0.05), stoff("#fffaf0"), rund=0.012)
+    kiste((x, 1.75, z - h / 2 - 0.14), (b + 0.5, 0.45, 0.09), stoff("#b9763f"), rund=0.03)
+    for s in (-1, 1):
+        def vorhang(u, v, s=s):
+            raff = 1 - 0.32 * math.exp(-((v - 0.35) ** 2) / 0.02)
+            return (x + s * (b / 2 + 0.45 - (1 - u) * 0.72 * raff), 1.6 + 0.05 * math.sin(u * 26), z - h / 2 - 0.1 + v * (h + 0.42))
+        tuch(vorhang, stoff("#f7e3bb", schatten=0.82), 0.03, nu=50, nv=20)
+    rohr([(x - b / 2 - 0.6, 1.6, z + h / 2 + 0.34), (x + b / 2 + 0.6, 1.6, z + h / 2 + 0.34)], 0.04, stoff("#b9763f"))
+    # Sofa, Ronja von hinten auf dem Polster, daneben ihre Kuscheldecke
+    with gruppe((-0.75, 0.35, 0), groesse=2.75):
+        sofa(decke=False)
+    hund_einsetzen("ronja", "fenster", (-0.95, 0.15, 1.02), 108, 1.75)
+    with gruppe((0.28, -0.1, 1.0), (0, 0, -10), 0.95):
+        gefaltete_decke()
+    with gruppe((-1.95, -0.2, 1.28), (-12, -10, 0)):
+        polster((0, 0, 0), (0.62, 0.26, 0.56), stoff("#2f4a8a"), zipfel=0.1)
+    yucca((-3.15, 0.6, 0), 2.1, 3)
+    # Teppich aus Schaffell
+    r = random.Random(4)
+    klumpen([(-0.6 + 1.5 * math.cos(w) * q, -1.45 + 0.42 * math.sin(w) * q, 0.02, (0.2, 0.16, 0.05 * r.uniform(0.8, 1.2))) for w in [TAU * i / 26 for i in range(26)] for q in (0.1, 0.4, 0.7, 1.0)],
+            stoff("#fbf1dd", schatten=0.86, rausch=0.25, skala=9), koernung=0.035)
+    # Türrahmen rechts, die Geräte spähen herein
+    kiste((2.95, 1.9, 1.5), (1.75, 0.3, 3.0), stoff("#fffaf0"), rund=0.03)
+    kiste((2.95, 1.72, 1.42), (1.45, 0.06, 2.84), stoff("#6b5a66", matt=True), rund=0, linie=0)
+    geraet_stellen("backofen", (3.3, 1.3, 0), -24, 1.75, beine=0.1)
+    geraet_stellen("tumbler", (2.12, 1.45, 0), -20, 1.5, beine=0.3)
+    geraet_stellen("geschirrspueler", (2.55, 0.9, 0), -28, 1.55, beine=0.0)
+    geraet_stellen("waschmaschine", (3.1, 0.2, 0), -32, 1.45, beine=0.6)
+    kugel((1.55, -1.4, 0.13), 0.13, stoff("#d9ec3f", licht=0.4))
+
+
+def bild2():
+    """Die vier Geräte rennen mit der Decke durch den Garten davon."""
+    himmel([(-2, "#e9f6ee"), (6, "#bfe5f7"), (22, "#5fb2e8")])
+    perspektive((0.0, -9.5, 1.75), (0.0, 0, 1.45), 46)
+    for i, (x, z, g) in enumerate(((-9, 11.5, 3.2), (3, 13.5, 2.4), (13, 10.5, 3.4))):
+        wolke(x, z, g, y=45, start=i)
+    boden("#86c653")
+    stimmung("#d8edf0", 0.42, "#6c7a78", 1.6)
+    with gruppe((0, 24, 0), groesse=2.2):
+        for i in range(12):
+            busch((-9 + i * 1.6, 0, 0), 1.9, 1.3 + 0.3 * (i % 3), ("#7fb566", "#6fa35a", "#93bf6a")[i % 3], i)
+    stimmung("#e2eff0", 0.12, "#4a3a34", 1.2)
+    haus((-2.7, 9.5, 0), 1.16, 14)
+    stimmung("#e2eff0", 0.08, "#3a2a24", 1.1)
+    laubbaum((4.0, 7, 0), 4.3, "#79bd4c", 3)
+    laubbaum((-7.2, 7.5, 0), 4.0, "#8cc858", 4)
+    zaun(2.0, 7.6, 0, 0.95, 4.2, abstand=0.28, ueber=1)
+    busch((3.0, 3.6, 0), 1.3, 0.7, "#6fb445", 5, "#f7a8c0")
+    busch((-5.0, 4.2, 0), 1.6, 0.8, "#7abf4c", 6, "#ffffff")
+    stimmung()
+    # Kiesweg
+    platte([(-9, -1.0), (9, -1.35), (9, 0.75), (-9, 1.1)], 0.02, stoff("#e6d6b2", matt=True, muster=("punkte", "#d2bf96", 5.0, 1.0)), (0, 0, 0.0), (90, 0, 0), linie=0.012)
+    geraet_stellen("tumbler", (2.45, 0, 0), 32, 1.5, beine=0.2, neigen=6)
+    geraet_stellen("waschmaschine", (0.85, 0.15, 0), 30, 1.5, beine=0.7, neigen=7)
+    geraet_stellen("geschirrspueler", (-0.75, 0.05, 0), 28, 1.5, beine=0.3, neigen=6)
+    geraet_stellen("backofen", (-2.35, 0.1, 0), 26, 1.5, beine=0.85, neigen=7)
+    # Arm der Waschmaschine hält die Decke
+    wehende_decke((1.05, -0.42, 2.5), 2.6, 0.82, -5)
+    for a in ((1.2, -0.25, 0.95), (-0.95, -0.25, 0.95)):
+        rohr([a, (a[0] + 0.2, -0.55, 1.5), (a[0] - 0.05, -0.55, 2.2)], 0.045, "#4a3a3c", linie=0.018)
+        kugel((a[0] - 0.05, -0.56, 2.27), 0.095, stoff("#ffffff"), linie=0.018)
+    for i, x in enumerate((-3.0, -1.35, 0.25, 1.95)):
+        staub((x, -0.2, 0.0), 3, 0.14, i)
+    for i, (x, z) in enumerate(((-3.5, 1.9), (-3.65, 1.45), (-3.5, 1.05))):
+        strich(x - 0.75, x, -0.4, z)
+    vordergras(1)
+    for i, (x, f) in enumerate(((-2.3, "#ffffff"), (-2.0, "#ffe27a"), (1.7, "#f7a8c0"), (2.05, "#ffffff"))):
+        blume((x, -3.0, 0.0), 0.42, f, start=i)
+
+
+def bild3():
+    """Ronja hinterher, die Geräte verschwinden über den Hügel."""
+    himmel([(-2, "#fff1cf"), (6, "#cfe9f5"), (22, "#6db8ea")])
+    perspektive((0.0, -8.2, 1.35), (0.0, 0, 1.3), 46)
+    for i, (x, z, g) in enumerate(((-10, 12.5, 3.0), (6, 14, 2.6))):
+        wolke(x, z, g, y=45, start=i + 5)
+    boden("#8dca56")
+    stimmung("#dcecf0", 0.55, "#7f9aa0", 1.4)
+    for x, r in ((-14, 9), (2, 11), (17, 10)):
+        kugel((x, 34, -4.5), (r * 1.2, 3, r), stoff("#7fb27a", matt=True), linie=0)
+    stimmung("#e4f0e4", 0.25, "#5c6a50", 1.3)
+    kugel((4.2, 13, -1.6), (6.4, 4, 3.5), stoff("#8cc95a", matt=True), linie=0.03)
+    kugel((-6.5, 14, -2.0), (7, 4, 3.6), stoff("#7fbe50", matt=True), linie=0.03)
+    for i, (x, y, z, h) in enumerate(((-6.6, 10.8, 1.1, 2.4), (-5.2, 11, 0.95, 1.9), (-4.0, 11, 0.6, 2.2), (-7.9, 10.8, 1.1, 2.0))):
+        tanne((x, y, z), h, "#5f9a58", i)
+    laubbaum((-3.0, 7, 0), 3.2, "#e0a23c", 5)
+    stimmung()
+    # Weg schlängelt sich den Hügel hinauf
+    platte([(-9, -1.1), (9, -1.3), (9, 0.5), (-9, 0.8)], 0.02, stoff("#ecdcb6", matt=True, muster=("punkte", "#d6c398", 5.0, 1.0)), (0, 0, 0.0), (90, 0, 0), linie=0.012)
+    # Die Diebe auf der Hügelkuppe
+    stimmung("#e4f0e4", 0.1, "#3a2a24", 1.0)
+    for i, (n, x, z) in enumerate((("backofen", 2.35, 1.62), ("geschirrspueler", 3.3, 1.78), ("waschmaschine", 4.25, 1.83), ("tumbler", 5.2, 1.78))):
+        geraet_stellen(n, (x, 9.2, z - 0.02), 28, 0.98, beine=i * 0.27, neigen=8)
+    wehende_decke((4.45, 8.6, 3.1), 1.75, 0.55, -4)
+    stimmung()
+    hund_einsetzen("ronja", "lauf", (-0.85, 0, 0.05), -14, 2.9)
+    staub((-2.1, 0.1, 0), 5, 0.2, 3)
+    for z in (1.75, 1.35, 0.95):
+        strich(-3.6, -2.55, -0.2, z)
+    r = random.Random(4)
+    for i in range(9):
+        herbstblatt((r.uniform(-3.3, 3.4), -0.6, r.uniform(0.4, 2.6)), 0.16, HERBST[i % 5], r.uniform(-90, 90))
+    vordergras(2)
+    for i, (x, f) in enumerate(((-2.0, "#ffffff"), (1.3, "#f7a8c0"), (1.7, "#ffffff"), (2.1, "#ffe27a"))):
+        blume((x, -2.6, 0), 0.4, f, start=i + 2)
+
+
+def bild4():
+    """Alle sieben vor der Efeumauer, Ronja hat ihre Decke zurück."""
+    perspektive((0, -9.4, 1.75), (0, 0, 1.22), 46)
+    kiste((0, 9, 6), (60, 0.1, 30), verlauf([(-4, "#cfeaf7"), (8, "#86c8ee")]), rund=0, linie=0)
+    boden("#cdc4b6")
+    for i in range(16):
+        y = -4.4 + i * 0.36
+        for k in range(16):
+            x = -5.4 + k * 0.72 + (0.36 if i % 2 else 0)
+            kiste((x, y, 0.005), (0.7, 0.34, 0.03), stoff(misch("#d3cabb", "#bdb3a3", ((i * 7 + k * 5) % 6) / 6), matt=True), rund=0.012, linie=0.007)
+    efeumauer(-6.2, 6.2, 0, 2.35, 1.7, 8, efeu="#4c9040", stein_f="#d6c9b0", dicht=1.0)
+    r = random.Random(2)
+    klumpen([(-6 + 12 * i / 40, 1.75 + 0.1 * (i % 2), 2.95 + 0.25 * r.random(), 0.42) for i in range(41)] + [(-6 + 12 * i / 40, 1.6, 2.5 + 0.2 * r.random(), 0.3) for i in range(41)],
+            stoff("#4c9040", schatten=0.72, rausch=0.35, skala=7, licht=0.12), koernung=0.05)
+    for i in range(70):
+        x, z = r.uniform(-4.4, 4.4), r.uniform(2.25, 3.4)
+        platte([(0, -0.1), (0.075, -0.03), (0.1, 0.06), (0.035, 0.045), (0, 0.11), (-0.035, 0.045), (-0.1, 0.06), (-0.075, -0.03)], 0.012, stoff(r.choice(("#69b352", "#5aa347", "#3f7f36"))), (x, 1.12, z), (0, r.uniform(-40, 40), 0), linie=0.009)
+    hunde = ("yuki", "ronja", "gaius", "hera", "ivy", "tschiggi", "ava")
+    for i, name in enumerate(hunde):
+        x = -2.82 + i * 0.94
+        hund_einsetzen(name, "sitz", (x, 0.05 * (i % 2), 0.06 if name == "ronja" else 0.0), -72 + (3 - i) * 4, 1.7,
+                       phase=0.13 * i, zubehoer=("halstuch",) if name == "ronja" else None)
+    decke_x = -2.82 + 0.94
+    # Die Kuscheldecke liegt vor Ronja ausgebreitet
+    def fn(u, v):
+        return (decke_x - 0.62 + 1.25 * u, -0.95 + 1.3 * v, 0.05 + 0.02 * math.sin(u * 15 + v * 3) * (0.4 + 0.6 * abs(2 * v - 1)))
+    tuch(fn, stoff("#9cc8ee", schatten=0.8), 0.045, nu=50, nv=24)
+    for v0, v1 in ((0.08, 0.15), (0.2, 0.23)):
+        tuch(lambda u, v, a=v0, b=v1: (fn(u, a + (b - a) * v)[0], fn(u, a + (b - a) * v)[1], fn(u, a + (b - a) * v)[2] + 0.027), stoff("#e8f5ff", matt=True), 0.004, nu=50, nv=2, linie=0)
+    blumenkuebel((-3.72, 0.5, 0), 0.95, 1)
+    blumenkuebel((3.75, 0.5, 0), 0.95, 2, "#ffc93c")
+    for i, (x, f) in enumerate(((-2.2, "#ee3f52"), (-1.55, "#ff8aa0"), (-1.88, "#ee3f52"))):
+        platte(herz_umriss(0.17 - 0.03 * (i % 2)), 0.03, stoff(f), (x, -0.3, 1.6 + 0.17 * (i == 2) + 0.05 * i), (0, 12 * (i - 1), 0), linie=0.02, spitz=True)
+
+
+BILDER = {"1": bild1, "2": bild2, "3": bild3, "4": bild4}
+
+if __name__ == "__main__":
+    from PIL import Image
+
+    for n in gewaehlt(BILDER):
+        szene(32)
+        BILDER[n]()
+        webp(Image.open(bild(f"geschichte/{n}", GROESSE)).convert("RGB"), f"geschichte/{n}", 82)
+    teil_schreiben("welt", {"story": [f"geschichte/{n}.webp" for n in BILDER]})

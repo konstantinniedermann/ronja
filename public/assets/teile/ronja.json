@@ -1,0 +1,336 @@
+{
+ "ronja": {
+  "anims": {
+   "fall": {
+    "fps": 10,
+    "frames": [
+     "ronja_fall_00",
+     "ronja_fall_01",
+     "ronja_fall_02",
+     "ronja_fall_03"
+    ],
+    "loop": true
+   },
+   "fenster": {
+    "fps": 8,
+    "frames": [
+     "ronja_fenster_00",
+     "ronja_fenster_01",
+     "ronja_fenster_02",
+     "ronja_fenster_03",
+     "ronja_fenster_04",
+     "ronja_fenster_05",
+     "ronja_fenster_06",
+     "ronja_fenster_07"
+    ],
+    "loop": true
+   },
+   "lauf": {
+    "fps": 20,
+    "frames": [
+     "ronja_lauf_00",
+     "ronja_lauf_01",
+     "ronja_lauf_02",
+     "ronja_lauf_03",
+     "ronja_lauf_04",
+     "ronja_lauf_05",
+     "ronja_lauf_06",
+     "ronja_lauf_07",
+     "ronja_lauf_08",
+     "ronja_lauf_09",
+     "ronja_lauf_10",
+     "ronja_lauf_11"
+    ],
+    "loop": true
+   },
+   "pirouette": {
+    "fps": 27,
+    "frames": [
+     "ronja_pirouette_00",
+     "ronja_pirouette_01",
+     "ronja_pirouette_02",
+     "ronja_pirouette_03",
+     "ronja_pirouette_04",
+     "ronja_pirouette_05",
+     "ronja_pirouette_06",
+     "ronja_pirouette_07",
+     "ronja_pirouette_08",
+     "ronja_pirouette_09",
+     "ronja_pirouette_10",
+     "ronja_pirouette_11"
+    ],
+    "loop": true
+   },
+   "schmusen": {
+    "fps": 10,
+    "frames": [
+     "ronja_schmusen_00",
+     "ronja_schmusen_01",
+     "ronja_schmusen_02",
+     "ronja_schmusen_03",
+     "ronja_schmusen_04",
+     "ronja_schmusen_05",
+     "ronja_schmusen_06",
+     "ronja_schmusen_07",
+     "ronja_schmusen_08",
+     "ronja_schmusen_09",
+     "ronja_schmusen_10",
+     "ronja_schmusen_11"
+    ],
+    "loop": true
+   },
+   "sitz": {
+    "fps": 10,
+    "frames": [
+     "ronja_sitz_00",
+     "ronja_sitz_01",
+     "ronja_sitz_02",
+     "ronja_sitz_03",
+     "ronja_sitz_04",
+     "ronja_sitz_05",
+     "ronja_sitz_06",
+     "ronja_sitz_07",
+     "ronja_sitz_08",
+     "ronja_sitz_09",
+     "ronja_sitz_10",
+     "ronja_sitz_11"
+    ],
+    "loop": true
+   },
+   "sprung": {
+    "fps": 12,
+    "frames": [
+     "ronja_sprung_00",
+     "ronja_sprung_01",
+     "ronja_sprung_02",
+     "ronja_sprung_03"
+    ],
+    "loop": false
+   },
+   "treffer": {
+    "fps": 12,
+    "frames": [
+     "ronja_treffer_00",
+     "ronja_treffer_01",
+     "ronja_treffer_02",
+     "ronja_treffer_03"
+    ],
+    "loop": false
+   }
+  },
+  "atlas": [
+   "ronja_0.json"
+  ],
+  "frameSize": 256
+ },
+ "ronjaWeste": {
+  "anims": {
+   "fall": {
+    "fps": 10,
+    "frames": [
+     "ronjaWeste_fall_00",
+     "ronjaWeste_fall_01",
+     "ronjaWeste_fall_02",
+     "ronjaWeste_fall_03"
+    ],
+    "loop": true
+   },
+   "fenster": {
+    "fps": 8,
+    "frames": [
+     "ronjaWeste_fenster_00",
+     "ronjaWeste_fenster_01",
+     "ronjaWeste_fenster_02",
+     "ronjaWeste_fenster_03",
+     "ronjaWeste_fenster_04",
+     "ronjaWeste_fenster_05",
+     "ronjaWeste_fenster_06",
+     "ronjaWeste_fenster_07"
+    ],
+    "loop": true
+   },
+   "lauf": {
+    "fps": 20,
+    "frames": [
+     "ronjaWeste_lauf_00",
+     "ronjaWeste_lauf_01",
+     "ronjaWeste_lauf_02",
+     "ronjaWeste_lauf_03",
+     "ronjaWeste_lauf_04",
+     "ronjaWeste_lauf_05",
+     "ronjaWeste_lauf_06",
+     "ronjaWeste_lauf_07",
+     "ronjaWeste_lauf_08",
+     "ronjaWeste_lauf_09",
+     "ronjaWeste_lauf_10",
+     "ronjaWeste_lauf_11"
+    ],
+    "loop": true
+   },
+   "pirouette": {
+    "fps": 27,
+    "frames": [
+     "ronjaWeste_pirouette_00",
+     "ronjaWeste_pirouette_01",
+     "ronjaWeste_pirouette_02",
+     "ronjaWeste_pirouette_03",
+     "ronjaWeste_pirouette_04",
+     "ronjaWeste_pirouette_05",
+     "ronjaWeste_pirouette_06",
+     "ronjaWeste_pirouette_07",
+     "ronjaWeste_pirouette_08",
+     "ronjaWeste_pirouette_09",
+     "ronjaWeste_pirouette_10",
+     "ronjaWeste_pirouette_11"
+    ],
+    "loop": true
+   },
+   "schmusen": {
+    "fps": 10,
+    "frames": [
+     "ronjaWeste_schmusen_00",
+     "ronjaWeste_schmusen_01",
+     "ronjaWeste_schmusen_02",
+     "ronjaWeste_schmusen_03",
+     "ronjaWeste_schmusen_04",
+     "ronjaWeste_schmusen_05",
+     "ronjaWeste_schmusen_06",
+     "ronjaWeste_schmusen_07",
+     "ronjaWeste_schmusen_08",
+     "ronjaWeste_schmusen_09",
+     "ronjaWeste_schmusen_10",
+     "ronjaWeste_schmusen_11"
+    ],
+    "loop": true
+   },
+   "sitz": {
+    "fps": 10,
+    "frames": [
+     "ronjaWeste_sitz_00",
+     "ronjaWeste_sitz_01",
+     "ronjaWeste_sitz_02",
+     "ronjaWeste_sitz_03",
+     "ronjaWeste_sitz_04",
+     "ronjaWeste_sitz_05",
+     "ronjaWeste_sitz_06",
+     "ronjaWeste_sitz_07",
+     "ronjaWeste_sitz_08",
+     "ronjaWeste_sitz_09",
+     "ronjaWeste_sitz_10",
+     "ronjaWeste_sitz_11"
+    ],
+    "loop": true
+   },
+   "sprung": {
+    "fps": 12,
+    "frames": [
+     "ronjaWeste_sprung_00",
+     "ronjaWeste_sprung_01",
+     "ronjaWeste_sprung_02",
+     "ronjaWeste_sprung_03"
+    ],
+    "loop": false
+   },
+   "treffer": {
+    "fps": 12,
+    "frames": [
+     "ronjaWeste_treffer_00",
+     "ronjaWeste_treffer_01",
+     "ronjaWeste_treffer_02",
+     "ronjaWeste_treffer_03"
+    ],
+    "loop": false
+   }
+  },
+  "atlas": [
+   "ronjaWeste_0.json"
+  ],
+  "frameSize": 256
+ },
+ "sprites": {
+  "hund_ava": {
+   "atlas": "hund_ava_0.json",
+   "fps": 10,
+   "frames": [
+    "hund_ava_sitz_00",
+    "hund_ava_sitz_01",
+    "hund_ava_sitz_02",
+    "hund_ava_sitz_03",
+    "hund_ava_sitz_04",
+    "hund_ava_sitz_05",
+    "hund_ava_sitz_06",
+    "hund_ava_sitz_07"
+   ]
+  },
+  "hund_gaius": {
+   "atlas": "hund_gaius_0.json",
+   "fps": 10,
+   "frames": [
+    "hund_gaius_sitz_00",
+    "hund_gaius_sitz_01",
+    "hund_gaius_sitz_02",
+    "hund_gaius_sitz_03",
+    "hund_gaius_sitz_04",
+    "hund_gaius_sitz_05",
+    "hund_gaius_sitz_06",
+    "hund_gaius_sitz_07"
+   ]
+  },
+  "hund_hera": {
+   "atlas": "hund_hera_0.json",
+   "fps": 10,
+   "frames": [
+    "hund_hera_sitz_00",
+    "hund_hera_sitz_01",
+    "hund_hera_sitz_02",
+    "hund_hera_sitz_03",
+    "hund_hera_sitz_04",
+    "hund_hera_sitz_05",
+    "hund_hera_sitz_06",
+    "hund_hera_sitz_07"
+   ]
+  },
+  "hund_ivy": {
+   "atlas": "hund_ivy_0.json",
+   "fps": 10,
+   "frames": [
+    "hund_ivy_sitz_00",
+    "hund_ivy_sitz_01",
+    "hund_ivy_sitz_02",
+    "hund_ivy_sitz_03",
+    "hund_ivy_sitz_04",
+    "hund_ivy_sitz_05",
+    "hund_ivy_sitz_06",
+    "hund_ivy_sitz_07"
+   ]
+  },
+  "hund_tschiggi": {
+   "atlas": "hund_tschiggi_0.json",
+   "fps": 10,
+   "frames": [
+    "hund_tschiggi_sitz_00",
+    "hund_tschiggi_sitz_01",
+    "hund_tschiggi_sitz_02",
+    "hund_tschiggi_sitz_03",
+    "hund_tschiggi_sitz_04",
+    "hund_tschiggi_sitz_05",
+    "hund_tschiggi_sitz_06",
+    "hund_tschiggi_sitz_07"
+   ]
+  },
+  "hund_yuki": {
+   "atlas": "hund_yuki_0.json",
+   "fps": 10,
+   "frames": [
+    "hund_yuki_sitz_00",
+    "hund_yuki_sitz_01",
+    "hund_yuki_sitz_02",
+    "hund_yuki_sitz_03",
+    "hund_yuki_sitz_04",
+    "hund_yuki_sitz_05",
+    "hund_yuki_sitz_06",
+    "hund_yuki_sitz_07"
+   ]
+  }
+ }
+}
