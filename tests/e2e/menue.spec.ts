@@ -301,6 +301,32 @@ test('steht das Laden 20 Sekunden still, gibt es den Ladefehler und einen neuen 
   await expect(page.getByRole('dialog', { name: 'Pause' })).toBeVisible()
 })
 
+test('kommt das Programm erst nach dem Ladefehler an, startet nichts von selbst', async ({ page }) => {
+  await page.clock.install()
+  await page.addInitScript(() => {
+    const { ladeSpiel } = window.__ronjaAnschluesse!
+    const frei = new Promise<void>((r) => window.addEventListener('programm-da', () => r()))
+    window.__ronjaAnschluesse!.ladeSpiel = () => frei.then(() => ladeSpiel!())
+  })
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
+  await zuLevels(page)
+  await level(page, 1).click()
+  await expect(page.locator('.laden')).toBeVisible()
+  await page.clock.runFor(21_000)
+  const dialog = page.getByRole('dialog', { name: 'Das hat nicht geklappt' })
+  await expect(dialog).toBeVisible()
+  expect(fehler.splice(0)).toHaveLength(1)
+
+  await page.evaluate(() => window.dispatchEvent(new Event('programm-da')))
+  await page.clock.runFor(2_000)
+  await expect(dialog).toBeVisible()
+  expect((await aufrufe(page)).filter((a) => a.startsWith('play'))).toEqual([])
+
+  await knopf(page, 'Nochmal versuchen').click()
+  await gestartet(page, 1)
+  expect((await aufrufe(page)).filter((a) => a.startsWith('play'))).toEqual(['play 1'])
+})
+
 test('Pause gleich beim Fertigladen geht nicht verloren', async ({ page }) => {
   await page.addInitScript(() => void (window.__traege = true))
   await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])

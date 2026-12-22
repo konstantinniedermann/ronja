@@ -336,7 +336,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   }
 
   async function starte(id: LevelId, wiederholt = false) {
-    let nr = ++ladevorgang
+    const nr = ++ladevorgang
     const gilt = () => nr === ladevorgang
     aktuell = id
     const schirmHier = laden(id, zeigeLevels)
@@ -376,16 +376,17 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     } catch (e) {
       if (!gilt()) return
       console.error(e)
-      nr = ++ladevorgang
+      // Der gescheiterte Versuch gilt nie wieder, auch wenn sein Import doch noch ankommt.
+      const fehlerNr = ++ladevorgang
       ladend = undefined
       if (programmDa) verwirfSpiel()
       // Ein hängender Import darf den nächsten Versuch nicht mitreissen.
       else module = undefined
       if (wiederholt && !programmDa && (await erreichbar())) {
-        if (gilt()) location.reload()
+        if (fehlerNr === ladevorgang) location.reload()
         return
       }
-      if (!gilt()) return
+      if (fehlerNr !== ladevorgang) return
       zeigeDialog(ladefehler({ nochmal: () => void starte(id, true), levels: zeigeLevels }), zeigeLevels)
     } finally {
       clearTimeout(stillstand)
