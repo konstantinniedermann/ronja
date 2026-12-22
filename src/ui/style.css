@@ -380,6 +380,10 @@ input {
   width: 30%;
   translate: -50% 0;
 }
+/* Ronja sässe sonst kurz in der Luft. */
+.buehne:not(.steht) .am-fenster {
+  visibility: hidden;
+}
 /* Sitzstelle aus grafik/geschichte.py (SITZ) */
 .gerendert .am-fenster {
   bottom: 28.6%;

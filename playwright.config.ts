@@ -24,11 +24,13 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport, hasTouch: true } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport, hasTouch: true } },
   ],
-  webServer: extern
-    ? undefined
-    : {
-        command: `npx vite preview --base /ronja/ --port ${port} --strictPort`,
-        url: `http://localhost:${port}/ronja/`,
-        reuseExistingServer: false,
-      },
+  // tools/e2e.mjs hat den Server schon gestartet (RONJA_SERVER).
+  webServer:
+    extern || process.env.RONJA_SERVER
+      ? undefined
+      : {
+          command: `npx vite preview --base /ronja/ --port ${port} --strictPort`,
+          url: `http://localhost:${port}/ronja/`,
+          reuseExistingServer: false,
+        },
 })

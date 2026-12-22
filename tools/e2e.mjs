@@ -9,7 +9,6 @@ import { preview } from 'vite'
 
 // Ohne Schrägstrich am Ende führte «./» eine Ebene zu hoch.
 let url = process.env.RONJA_URL?.replace(/\/*$/, '/')
-const fremd = Boolean(url)
 let server
 if (!url) {
   if (spawnSync('npm', ['run', 'build', '--silent'], { stdio: 'inherit' }).status !== 0) process.exit(1)
@@ -24,7 +23,7 @@ const LEISTUNG = '@leistung'
 function laufe(name, browser, weitere) {
   const argumente = ['playwright', 'test', '--project', browser, '--output', `test-results/${name}`]
   const p = spawn('npx', [...argumente, ...weitere], {
-    env: { ...process.env, RONJA_URL: url, RONJA_FREMD: fremd ? '1' : '' },
+    env: { ...process.env, ...(server && { RONJA_SERVER: '1' }) },
   })
   let text = ''
   p.stdout.on('data', (d) => (text += d))
@@ -33,6 +32,8 @@ function laufe(name, browser, weitere) {
     p.on('close', (code) => {
       const kurz = text.match(/\d+ (passed|skipped|flaky)[^\n]*/g)?.join(', ')
       console.log(`${name}: ${code === 0 && kurz ? kurz : text}`)
+      const weg = [...text.matchAll(/^ +- +\d+ (.*)$/gm)].map((m) => `  übersprungen: ${m[1]}`)
+      if (code === 0 && weg.length) console.log(weg.join('\n'))
       fertig(code === 0)
     }),
   )

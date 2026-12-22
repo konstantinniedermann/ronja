@@ -362,7 +362,8 @@ const FOLGEN = [
   ['ziel', 0, 'ziel', -8, 24, 3],
   ['ziel-berge', 5, 'ziel', -8, 24, 3],
   ['finale', 5, 'ziel', -2, 34, 3],
-  ['finale-flucht', 5, 'ziel', -2, 18, 3],
+  ['finale-flucht', 5, 'ziel', -2, 24, 3],
+  ['finale-ruhig-flucht', 5, 'ziel', -2, 24, 3],
   ['umarmung-luft', 1, 'checkpoint', -8, 36, 2],
   ['ziel-luft', 1, 'ziel', -8, 20, 3],
   ['weste', 3, 'sprung', -2, 24, 2],
@@ -403,40 +404,44 @@ function mitGeraet(id) {
   throw new Error(`Kein Lauf mit Gerät am Ziel in Level ${id}`)
 }
 for (const [name, id, ereignis, ab, n, schritt] of FOLGEN) {
-  const gruppe = `bewegung-${name}`
-  if (!filter.length || !passt(`${gruppe}-844`)) continue
-  auftraege.push({
-    gruppe,
-    b: 844,
-    h: 390,
-    speicher: VIELE,
-    schmal: true,
-    async tun(page, foto) {
-      const band = name.endsWith('-luft')
-        ? ausDerLuft(id, ereignis)
-        : name.endsWith('-flucht')
-          ? mitGeraet(id)
-          : bandFuer(id)
-      let tick = 0
-      spieleBand(LEVELS[id], band, undefined, (s) => {
-        if (!tick && (!ereignis || s.events.some((e) => e.type === ereignis))) tick = s.tick
-      })
-      await insLevel(page, id)
-      await spieleAb(page, id, band)
-      for (let i = 0; i < n; i++) {
-        const t = tick + ab + i * schritt
-        if (ereignis === 'ziel' && t >= tick) {
-          await page.evaluate(() => window.__ronja.tempo(1))
-          await page.waitForTimeout(50)
-          await page.evaluate(() => window.__ronja.tempo(0.05))
-        } else await spieleBis(page, t)
-        // Am Levelende steht die Kamera, Ronja läuft nach rechts zum Ziel.
-        const x = ereignis === 'ziel' ? 510 : 90
-        const ganz = name.startsWith('finale')
-        await foto(String(i).padStart(2, '0'), ganz ? undefined : { x, y: 60, width: 330, height: 330 })
-      }
-    },
-  })
+  // Im Finale fährt die Kamera: Da zählt jede Grösse.
+  for (const [b, h] of name === 'finale' ? GROESSEN : [[844, 390]]) {
+    const gruppe = `bewegung-${name}${b === 844 ? '' : `-${b}`}`
+    if (!filter.length || !passt(`${gruppe}-844`)) continue
+    auftraege.push({
+      gruppe,
+      b,
+      h,
+      ruhig: name.includes('ruhig'),
+      speicher: VIELE,
+      schmal: true,
+      async tun(page, foto) {
+        const band = name.endsWith('-luft')
+          ? ausDerLuft(id, ereignis)
+          : name.endsWith('-flucht')
+            ? mitGeraet(id)
+            : bandFuer(id)
+        let tick = 0
+        spieleBand(LEVELS[id], band, undefined, (s) => {
+          if (!tick && (!ereignis || s.events.some((e) => e.type === ereignis))) tick = s.tick
+        })
+        await insLevel(page, id)
+        await spieleAb(page, id, band)
+        for (let i = 0; i < n; i++) {
+          const t = tick + ab + i * schritt
+          if (ereignis === 'ziel' && t >= tick) {
+            await page.evaluate(() => window.__ronja.tempo(1))
+            await page.waitForTimeout(50)
+            await page.evaluate(() => window.__ronja.tempo(0.05))
+          } else await spieleBis(page, t)
+          // Am Levelende steht die Kamera, Ronja läuft nach rechts zum Ziel.
+          const x = ereignis === 'ziel' ? 510 : 90
+          const ganz = name.startsWith('finale')
+          await foto(String(i).padStart(2, '0'), ganz ? undefined : { x, y: 60, width: 330, height: 330 })
+        }
+      },
+    })
+  }
 }
 if (passt('notch-844'))
   for (const [name, seiten] of [
@@ -482,6 +487,7 @@ async function nimmAuf(a) {
     viewport: { width: a.b, height: a.h },
     deviceScaleFactor: dichte,
     hasTouch: true,
+    reducedMotion: a.ruhig ? 'reduce' : 'no-preference',
   })
   page.setDefaultTimeout(30_000)
   const melde = (text) => meldungen.push(`${a.gruppe}: ${text}`)

@@ -80,7 +80,7 @@ function bild(klasse: string, waehle: (m: Teilmanifest) => string | undefined): 
   return el
 }
 
-/** Hintergrund des Titelbilds. Fehlt er, kommt die gezeichnete Stube. */
+/** Hintergrund des Titelbilds. Fehlt er, kommt die gezeichnete Stube. Bis dahin bleibt die Bühne ganz leer. */
 export function titelBild(ersatz: () => Node): HTMLDivElement {
   const el = document.createElement('div')
   el.className = 'buehne'
@@ -89,10 +89,13 @@ export function titelBild(ersatz: () => Node): HTMLDivElement {
     .then(
       (geladen) => {
         geladen.alt = ''
-        el.classList.add('gerendert')
+        el.classList.add('gerendert', 'steht')
         el.prepend(geladen)
       },
-      () => el.prepend(ersatz()),
+      () => {
+        el.classList.add('steht')
+        el.prepend(ersatz())
+      },
     )
   return el
 }

@@ -44,9 +44,10 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Blinken nur nach Treffer oder Sturz, nach dem Schmusen ein sanftes Leuchten.
 - Warnschild mit Ausrufezeichen über Waschmaschine, Geschirrspüler, Backofen und erwachendem Tumbler, dazu Rütteln oder Aufblähen.
 - Der Tumbler rollt auf seinen Rädern und dreht sich nicht als Ganzes, passend zur Grafik aus Task 7.
-- Finale in Level 5: Geräte in Sicht fliehen hüpfend, die Decke neben dem Ziel fliegt hoch und legt sich über Ronja. Dauert rund zwei Sekunden, ein Tipp kürzt ab.
+- Finale in Level 5: Geräte in Sicht fliehen hüpfend, die Decke neben dem Ziel fliegt hoch und legt sich über Ronja. Dauert rund zwei Sekunden, ein Tipp kürzt ab. Die Kamera fährt dabei 1,6-fach heran, die Anzeige bleibt fest. Bei reduzierter Bewegung ein Schnitt statt der Fahrt, Geräte und Decke blenden über, kein Konfetti.
+- Beim Schmusen am Checkpoint fährt die Kamera nicht heran: Hin und zurück in unter einer Sekunde wirkt unruhig, und gleich danach wird wieder gespielt.
 - Gespeichert wird bei der Zielberührung (`onZiel`), gezeigt nach der Feier (`onFinish`).
-- «Weiterspielen» zählt eine Sekunde herunter; nach «Nochmal!» und beim Levelstart nicht, weil Ronja dort frei steht.
+- «Weiterspielen» zählt eine Sekunde herunter, auch mitten in der Umarmung am Checkpoint; nach «Nochmal!» und beim Levelstart nicht, weil Ronja dort frei steht.
 - Hinweise stehen in einer festen Leiste zwischen Anzeige und Pause-Knopf. Rund zwei Sekunden vor einer Stufe hilft in jedem Level eine tippende Hand.
 - In der Umarmung bleibt Ronja bis zum Kontakt in Sprung- oder Fallpose, dann harter Wechsel; Herzen erst ab da.
 - Mittelbilder und Abgrund sind nötige Bilder, sobald das Manifest sie nennt. Titelbild und das scharfe Bild von Ronja haben im Menü einen Rückfall.
@@ -107,7 +108,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Eine neue Punktmeldung löst alte ab, die sie überdecken würde.
 - Fehlt ein Menübild, wird es zweimal neu versucht; danach bleibt die Fläche leer und alles bedienbar.
 - Die Leistung wird getrennt von den übrigen Browsertests gemessen, die Grenze bleibt bei 8 ms.
-- Gegen eine fremde Adresse (`RONJA_URL`) laufen nur die Tests, die etwas über diese Adresse aussagen: Menüs, Levels, Ladegrösse, Leistung.
+- Gegen eine fremde Adresse (`RONJA_URL`) laufen nur die Tests, die etwas über diese Adresse aussagen: Menüs, Levels, Weggehen nach dem Ziel, CSP, Aussetzer beim Laden, Ladegrösse, Leistung. Die übrigen nennt `npm run e2e` am Schluss als übersprungen.
 
 ## Laden und Speichern
 - Scheitert ein nötiges Bild nach drei Versuchen, startet das Level nicht, sondern bietet «Nochmal versuchen» an. Ersatzgrafik gibt es nur im Entwicklungsserver.

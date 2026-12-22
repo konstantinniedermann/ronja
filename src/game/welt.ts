@@ -156,12 +156,13 @@ export class Welt {
     }
   }
 
-  zeichne(a: Ansicht, kam: Kamera, zeit: number, dt: number): void {
+  /** `nah`: Vergrösserung durch die Kamera */
+  zeichne(a: Ansicht, kam: Kamera, nah: number, zeit: number, dt: number): void {
     const hub = kam.ruhe - kam.y
     this.ferne.tilePositionX = ferneLinks(this.level.world, kam.x, a) % EBENE_BREITE
     this.vorne.tilePositionX = ((kam.x * TIEFE.vorne) / this.vorne.tileScaleX) % EBENE_BREITE
     this.vorne.y = hub * TIEFE.vorne
-    this.zeichneMitte(a, kam.x, hub * TIEFE.mitte)
+    this.zeichneMitte(a, a.zoom * nah, kam.x, hub * TIEFE.mitte)
 
     const n = this.spalten.length
     const links = Math.floor(kam.x / TILE) - 1
@@ -186,9 +187,9 @@ export class Welt {
     }
   }
 
-  private zeichneMitte(a: Ansicht, x: number, y: number): void {
+  private zeichneMitte(a: Ansicht, zoom: number, x: number, y: number): void {
     const s = a.hoehe / 1024
-    const liste = stuecke((x * TIEFE.mitte) / s, a.breite * a.zoom, s * a.zoom, this.mitteBilder.length)
+    const liste = stuecke((x * TIEFE.mitte) / s, a.breite * zoom, s * zoom, this.mitteBilder.length)
     liste.forEach((t, i) => {
       this.mitte[i] ??= this.szene.add
         .image(0, 0, this.mitteBilder[0]!)
@@ -198,8 +199,8 @@ export class Welt {
       const b = this.mitte[i]
       const key = this.mitteBilder[t.nr]!
       if (b.texture.key !== key) b.setTexture(key)
-      b.setPosition(t.x / a.zoom, y)
-        .setDisplaySize(t.breite / a.zoom, a.hoehe + 1)
+      b.setPosition(t.x / zoom, y)
+        .setDisplaySize(t.breite / zoom, a.hoehe + 1)
         .setVisible(true)
     })
     for (let i = liste.length; i < this.mitte.length; i++) this.mitte[i]!.setVisible(false)

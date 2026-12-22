@@ -202,6 +202,51 @@ test('nach der Pause zählt es rund eine Sekunde herunter, eine neue Pause gilt 
   expect(ms).toBeLessThan(2500)
 })
 
+/** Bildpunkte im Gold des Countdowns, dort wo er steht. */
+async function gold(page: Page): Promise<number> {
+  const { width, height } = page.viewportSize()!
+  const clip = { x: width / 2 - 70, y: height * 0.42 - 60, width: 140, height: 120 }
+  const bild = (await page.screenshot({ clip })).toString('base64')
+  return page.evaluate(async (b64) => {
+    const img = new Image()
+    img.src = `data:image/png;base64,${b64}`
+    await img.decode()
+    const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height })
+    const s = c.getContext('2d')!
+    s.drawImage(img, 0, 0)
+    const d = s.getImageData(0, 0, c.width, c.height).data
+    let n = 0
+    for (let i = 0; i < d.length; i += 4)
+      if (d[i]! > 235 && Math.abs(d[i + 1]! - 217) < 14 && Math.abs(d[i + 2]! - 61) < 25) n++
+    return n
+  }, bild)
+}
+const pausiereUndWeiter = async (page: Page) => {
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await page.waitForTimeout(100)
+  await page.evaluate(() => window.__p.spiel.resume())
+  await page.waitForTimeout(250)
+}
+
+test('der Countdown ist auch zu sehen, solange die Blende noch zu ist', async ({ page, seite }) => {
+  void seite
+  await starte(page, FREI)
+  await wartetBis(page, 1)
+  await pausiereUndWeiter(page)
+  expect(await gold(page)).toBeGreaterThan(300)
+  // Ist er vorbei, ist auch die Blende offen.
+  await page.waitForTimeout(1300)
+  expect(await gold(page)).toBeLessThan(100)
+})
+
+test('auch nach einer Pause in der Umarmung am Checkpoint zählt es herunter', async ({ page, seite }) => {
+  void seite
+  await starte(page, minilevel, DURCH)
+  await page.waitForFunction(() => window.__ronja!.zustand()?.status === 'schmust', null, { polling: 'raf' })
+  await pausiereUndWeiter(page)
+  expect(await gold(page)).toBeGreaterThan(300)
+})
+
 test('der Pause-Knopf pausiert und löst keinen Sprung aus', async ({ page, seite }) => {
   void seite
   await spiele(page, FREI)

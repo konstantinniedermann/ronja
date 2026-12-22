@@ -15,6 +15,7 @@ import { Kamera } from './kamera'
 import { Kunst } from './kunst'
 import { hudMasse, type Notch } from './masse'
 import type { Messung } from './messung'
+import { FERN, naehe, type Naehe } from './naehe'
 import { Objekte } from './objekte'
 import { RonjaBild } from './ronja'
 import { SCHRIFT, schriftAnlegen } from './schrift'
@@ -61,6 +62,10 @@ const ENDE_LEER = 1
 /** Countdown nach einer Pause */
 const ANLAUF = 1.05
 const LAENGSTES_BILD = 100
+/** So hoch reicht Ronjas Bild über ihre Füsse. */
+const RONJA_HOCH = 100
+/** Bildmitte am Ende der Fahrt: so weit über der Bank */
+const NAH_HOCH = 105
 const BUNT = [0xff5d73, 0xffd93d, 0x5ec8f2, 0x7ed36a, 0xc58bf2]
 const GOLD = 0xffd93d
 
@@ -91,6 +96,11 @@ export class SpielSzene extends Phaser.Scene {
 
   private a: Ansicht = berechneAnsicht(844, 390, 1)
   private readonly kam: Kamera
+  /** Zweite Kamera für alles Feste, nur solange die erste näher heranfährt */
+  private vorneKam: Phaser.Cameras.Scene2D.Camera | null = null
+  private nah: Naehe = FERN
+  /** Sekunden seit dem Kontakt am Ziel, -1 davor */
+  private seitZiel = -1
   private kunst!: Kunst
   private welt!: Welt
   private objekte!: Objekte
@@ -119,6 +129,9 @@ export class SpielSzene extends Phaser.Scene {
     this.pausiert = false
     this.danach = null
     this.amZiel = false
+    this.vorneKam = null
+    this.nah = FERN
+    this.seitZiel = -1
     this.lader = null
     this.raender = []
     this.bandStelle = 0
@@ -167,14 +180,14 @@ export class SpielSzene extends Phaser.Scene {
     const { level, kunst } = this
     this.fx = new Effekte(this)
     this.welt = new Welt(this, level, kunst, !this.u.ruhig())
-    this.objekte = new Objekte(this, level, kunst, this.fx)
+    this.objekte = new Objekte(this, level, kunst, this.fx, this.u.ruhig())
     this.ronja = new RonjaBild(this, level, kunst)
     this.hud = new Hud(this, kunst)
     this.countdown = this.add
       .bitmapText(0, 0, SCHRIFT, '', 150)
       .setOrigin(0.5)
       .setScrollFactor(0)
-      .setDepth(EBENE.blase)
+      .setDepth(EBENE.countdown)
       .setTint(GOLD)
       .setVisible(false)
     this.stau = new Stau()
@@ -257,7 +270,10 @@ export class SpielSzene extends Phaser.Scene {
     this.u.tap.cancelAll()
   }
   private zaehleHerunter(): void {
-    if (this.phase === 'laeuft' && this.neu.status === 'laeuft') this.anlauf = ANLAUF
+    const { status, entities } = this.neu
+    const amZiel = entities.some((e) => e.kind === 'ziel' && e.phase === 'aktiv')
+    if (this.phase === 'laeuft' && (status === 'laeuft' || (status === 'schmust' && !amZiel)))
+      this.anlauf = ANLAUF
   }
   nochmal(): void {
     if (this.phase !== 'fertig' || this.neu.status !== 'leer') return
@@ -332,7 +348,8 @@ export class SpielSzene extends Phaser.Scene {
     this.anlauf = Math.max(0, this.anlauf - ms / 1000)
     if (this.anlauf > 0) {
       this.u.tap.cancelAll()
-      this.zeichne(0, 0)
+      // Alles steht, nur die Blende geht weiter auf.
+      this.zeichne(0, 0, ms / 1000)
       return
     }
     const dt = (ms / 1000) * this.u.tempo
@@ -451,7 +468,7 @@ export class SpielSzene extends Phaser.Scene {
       ende: 0.2,
       um: 26,
     })
-    if (!this.amZiel) return
+    if (!this.amZiel || this.u.ruhig()) return
     this.fx.streue(F.schnipsel, 3, p.x, p.y - 210, {
       winkel: Math.PI / 2,
       weite: 2.6,
@@ -510,7 +527,14 @@ export class SpielSzene extends Phaser.Scene {
         fx.streue(F.stern, 8, x, y - 40, { tempo: 280, dauer: 0.6, gross: 0.42, g: 300 })
         fx.staub(x, y - 24, 4)
         if (kette >= 2)
-          fx.zeigePunkte(`${hud.serienText(kette)} +${(kette - 1) * PUNKTE.serie}`, x, y - 118, GOLD, 1.15)
+          fx.zeigePunkte(
+            `${hud.serienText(kette)} +${(kette - 1) * PUNKTE.serie}`,
+            x,
+            y - 118,
+            GOLD,
+            1.15,
+            true,
+          )
         fx.zeigePunkte(`+${PUNKTE.ko}`, x, y - 74)
         ronja.stosse(0.24)
         this.kam.wackle(5)
@@ -576,6 +600,7 @@ export class SpielSzene extends Phaser.Scene {
     fx.streue(F.herz, 9, x, y - 112, { weite: 3.6, tempo: 210, dauer: 0.9, gross: 0.46, g: 60 })
     if (neu.entities.some((e) => e.kind === 'ziel' && e.phase === 'aktiv')) {
       this.amZiel = true
+      this.seitZiel = 0
       this.objekte.feiere()
     } else if (hud.unterwegs.herzen > 0) {
       const ziel = hud.zielHerz(neu.hearts - 1)
@@ -608,7 +633,7 @@ export class SpielSzene extends Phaser.Scene {
     return null
   }
   /** dt: Zeit für alles Bewegte, dtKamera läuft auch beim kurzen Innehalten weiter. */
-  private zeichne(dt: number, dtKamera: number): void {
+  private zeichne(dt: number, dtKamera: number, dtBlende = dt): void {
     const { a, alt, neu, kam } = this
     this.zeit += dt
     const t = this.takt.anteil
@@ -619,18 +644,51 @@ export class SpielSzene extends Phaser.Scene {
     if (this.phase !== 'sturz')
       kam.folge(a, this.level.width * TILE, x, Math.min(y, this.boden), this.boden, dtKamera)
     this.cameras.main.setScroll(kam.x + kam.wackelX, kam.y + kam.wackelY)
+    this.fahreHeran(dt)
 
-    this.welt.zeichne(a, kam, this.zeit, dt)
+    this.welt.zeichne(a, kam, this.nah.k, this.zeit, dt)
     this.objekte.zeichne(alt, neu, t, kam.x, a, this.zeit, dt)
     this.ronja.zeichne(neu, x, y, t, this.zeit, dt)
-    this.fx.bewege(dt)
+    this.fx.bewege(dt, { x, oben: y - RONJA_HOCH })
     this.hud.zeichne(this.danach ?? neu, this.zeit, dt)
     this.hinweise.zeichne(neu, a, this.zeit, dt)
-    this.blende.zeichne(a, x - kam.x, Math.min(y - 24 - kam.y, a.hoehe - 40), dt)
+    this.blende.zeichne(a, x - kam.x, Math.min(y - 24 - kam.y, a.hoehe - 40), dtBlende)
     this.zeichneCountdown()
+    this.verteile()
     const rot = this.schreck
     rot.setVisible(rot.alpha > 0.02)
     if (rot.visible) rot.alpha *= Math.exp(-dt * 4)
+  }
+
+  /** Im Finale rückt die Welt näher; die Anzeige bleibt, wo sie ist. */
+  private fahreHeran(dt: number): void {
+    if (this.seitZiel < 0 || this.level.id !== LETZTES_LEVEL) return
+    this.seitZiel += dt
+    const { a, kam } = this
+    const p = this.neu.player
+    this.nah = naehe(this.seitZiel, p.x - kam.x, p.y - NAH_HOCH - kam.y, a, this.u.ruhig())
+    const { k, x, y } = this.nah
+    if (k === 1) return
+    const zoom = a.zoom * k
+    // Ein grösseres, verschobenes Fenster: So vergrössert sich alles samt Hintergrund um denselben Punkt.
+    this.cameras.main
+      .setZoom(zoom)
+      .setViewport(
+        -Math.round(x * zoom),
+        -Math.round(y * zoom),
+        Math.ceil(a.breite * zoom),
+        Math.ceil(a.hoehe * zoom),
+      )
+    this.vorneKam ??= this.cameras.add(0, 0, 1, 1).setOrigin(0, 0)
+    this.vorneKam.setViewport(0, 0, this.scale.width, this.scale.height).setZoom(a.zoom)
+  }
+
+  /** Jede Kamera zeichnet nur ihren Teil. Auch Bilder, die gerade erst entstanden sind. */
+  private verteile(): void {
+    const vorne = this.vorneKam
+    if (!vorne) return
+    for (const o of this.children.list as (Phaser.GameObjects.GameObject & { depth: number })[])
+      o.cameraFilter = o.depth >= EBENE.rand ? this.cameras.main.id : vorne.id
   }
 
   private zeichneCountdown(): void {

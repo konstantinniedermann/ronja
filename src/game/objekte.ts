@@ -74,6 +74,8 @@ export class Objekte {
     private readonly level: LevelDef,
     kunst: Kunst,
     private readonly fx: Effekte,
+    /** Das Gerät wünscht wenig Bewegung: Im Finale blendet alles über, nichts hüpft oder pendelt. */
+    private readonly ruhig: boolean,
   ) {
     this.belegt = level.entities.map(() => null)
     this.folgen = level.entities.map(({ kind }) => {
@@ -294,7 +296,15 @@ export class Objekte {
         return
     }
 
-    const flieht = this.flucht >= 0 && GERAETE.has(e.kind)
+    const weicht = this.flucht >= 0 && GERAETE.has(e.kind)
+    const flieht = weicht && !this.ruhig
+    if (weicht && this.ruhig) {
+      folge = folgen.ruhe
+      sx = sy = 1
+      warnt = dx = dy = dreh = 0
+      b.setAlpha(Math.max(0, 1 - this.flucht / 0.6))
+      f.schatten.setAlpha(0.45 * b.alpha)
+    }
     if (flieht) {
       // Kurz erschrecken, dann hüpfend nach links davon.
       const t = Math.max(0, this.flucht - 0.15)
@@ -312,7 +322,7 @@ export class Objekte {
     b.setPosition(x + dx, y + dy)
       .setScale(S * sx, S * sy)
       .setRotation(dreh)
-    if (e.vx !== 0 || flieht) this.lege(f, e, x + dx)
+    if (flieht || (e.vx !== 0 && !weicht)) this.lege(f, e, x + dx)
 
     f.schild.setVisible(warnt > 0)
     if (warnt > 0) {
@@ -360,13 +370,24 @@ export class Objekte {
     if (!da) return
     if (this.feier >= 0) this.feier += dt
     const froh = this.feier >= 0
-    zeigeBild(this.gast, this.gastFolge, bildNummer(this.gastFolge, zeit * (froh ? 1.7 : 1)))
-    this.gast.setPosition(x + 80, y - (froh ? Math.abs(Math.sin(this.feier * 8)) * 20 : 0)).setScale(S)
+    zeigeBild(this.gast, this.gastFolge, bildNummer(this.gastFolge, zeit * (froh && !this.ruhig ? 1.7 : 1)))
+    this.gast
+      .setPosition(x + 80, y - (froh && !this.ruhig ? Math.abs(Math.sin(this.feier * 8)) * 20 : 0))
+      .setScale(S)
     if (this.decke && froh) this.bewegeDecke(this.decke, x, y)
   }
 
   /** Die fliehenden Geräte lassen die Decke los: Sie fliegt hoch, schwebt pendelnd herab und legt sich über Ronja. */
   private bewegeDecke(b: Phaser.GameObjects.Image, x: number, y: number): void {
+    if (this.ruhig) {
+      // Blendet neben der Bank aus und über Ronja wieder ein.
+      const t = this.feier / 0.5
+      zeigeBild(b, this.deckeFolge!, t < 1 ? 0 : this.deckeFolge!.frame.length - 1)
+      b.setPosition(x + (t < 1 ? DECKE.start : DECKE.x), y + (t < 1 ? 0 : DECKE.y))
+        .setAlpha(Math.min(1, Math.abs(1 - t)))
+        .setDepth(t < 1 ? EBENE.mensch + 0.6 : EBENE.effekt)
+      return
+    }
     const hoch = Math.min(1, Math.max(0, (this.feier - 0.15) / 0.45))
     const ab = Math.min(1, Math.max(0, (this.feier - 0.6) / 1))
     const liegt = Math.max(0, this.feier - 1.6)

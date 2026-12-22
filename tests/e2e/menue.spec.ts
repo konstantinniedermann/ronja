@@ -149,6 +149,28 @@ test('Titelbild: das scharfe Bild von Ronja geht vor, sonst kommt die Figur aus 
   fehler.length = 0 // das absichtlich fehlende Bild
 })
 
+test('Ronja erscheint auf dem Titelbild erst mit dem Hintergrund, sonst mit dem Ersatz', async ({ page }) => {
+  let weiter = () => {}
+  await page.route('**/assets/geschichte/titel.webp', async (r) => {
+    await new Promise<void>((ok) => (weiter = ok))
+    await r.continue()
+  })
+  const figur = page.locator('.am-fenster')
+  await page.goto('./')
+  await expect.poll(() => figur.evaluate((c: HTMLCanvasElement) => c.hidden)).toBe(false)
+  await expect(figur).toBeHidden()
+  weiter()
+  await expect(figur).toBeVisible()
+  await expect(page.locator('.buehne.gerendert')).toBeVisible()
+
+  await page.unroute('**/assets/geschichte/titel.webp')
+  await page.route('**/assets/geschichte/titel.webp', (r) => r.abort())
+  await page.goto('./')
+  await expect(figur).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.buehne .zeichnung')).toBeVisible()
+  fehler.length = 0 // das absichtlich fehlende Bild
+})
+
 test('gesperrtes Level startet nicht und sagt, was zuerst kommt', async ({ page }) => {
   await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
   await zuLevels(page)

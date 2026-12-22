@@ -19,6 +19,8 @@ export const EBENE = {
   hud: 20,
   blase: 24,
   blende: 30,
+  /** Auch über der zugehenden oder noch geschlossenen Blende */
+  countdown: 31,
 } as const
 
 interface Teil {
@@ -37,6 +39,8 @@ interface Punkte {
   alter: number
   y: number
   gross: number
+  /** Weicht nach oben aus, wo Ronja ist. */
+  ueberRonja: boolean
 }
 interface Flieger {
   bild: Phaser.GameObjects.Image
@@ -74,6 +78,7 @@ const zufall = (a: number, b: number) => a + Math.random() * (b - a)
 const FLUG = 0.5
 const PUNKTE_DAUER = 1
 const PURZEL_DAUER = 1.1
+const RONJA_HALB = 45
 
 export class Effekte {
   private readonly teile: Teil[]
@@ -105,6 +110,7 @@ export class Effekte {
       alter: PUNKTE_DAUER,
       y: 0,
       gross: 1,
+      ueberRonja: false,
     }))
     this.flieger = Array.from({ length: 12 }, () => ({
       bild: bild(FX, EBENE.hud + 1).setScrollFactor(0),
@@ -159,11 +165,12 @@ export class Effekte {
     this.streue(F.staub, n, x, y - 4, { winkel, weite: 1.6, tempo, dauer: 0.42, gross: 0.34, g: -60, um: 8 })
   }
 
-  zeigePunkte(text: string, x: number, y: number, farbe = 0xffffff, gross = 1): void {
+  zeigePunkte(text: string, x: number, y: number, farbe = 0xffffff, gross = 1, ueberRonja = false): void {
     let p = this.punkte[0]!
     for (const q of this.punkte) if (q.alter > p.alter) p = q
     p.alter = 0
     p.gross = gross
+    p.ueberRonja = ueberRonja
     p.y = y
     // Zwei gleichzeitige Meldungen am selben Ort nicht übereinander
     for (const q of this.punkte)
@@ -207,7 +214,8 @@ export class Effekte {
       .setVisible(true)
   }
 
-  bewege(dt: number): void {
+  /** `ronja`: Mitte und Oberkante ihres Bildes. */
+  bewege(dt: number, ronja: { x: number; oben: number }): void {
     for (const t of this.teile) {
       if (!t.bild.visible) continue
       t.alter += dt
@@ -231,6 +239,14 @@ export class Effekte {
       const auf = Math.min(1, p.alter / 0.12)
       p.text.setScale(p.gross * (auf < 1 ? 0.4 + auf * 0.85 : 1 + Math.max(0, 0.25 - (a - 0.12) * 2)))
       p.text.y = p.y - 52 * (1 - (1 - a) * (1 - a))
+      if (p.ueberRonja && Math.abs(p.text.x - ronja.x) < p.text.width / 2 + RONJA_HALB) {
+        const hoechstens = ronja.oben - p.text.height / 2
+        // Bleibt oben, auch wenn sie wieder sinkt.
+        if (p.text.y > hoechstens) {
+          p.y -= p.text.y - hoechstens
+          p.text.y = hoechstens
+        }
+      }
       p.text.alpha = a < 0.7 ? 1 : (1 - a) / 0.3
       if (a >= 1) p.text.setVisible(false)
     }

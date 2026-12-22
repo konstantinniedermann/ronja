@@ -77,9 +77,10 @@ export const LANDSCHAFT = svg(
   <path fill="#b2e08f" d="M-5 180q110-60 230-24t230-6 180 20 170-16v230H-5z"/>
   ${tanne(196, 176, 0.8, '#5f9c5c')}${tanne(222, 180, 1, '#4d8a56')}${laubbaum(256, 184, 0.8, '#e0632f', '#f58d4a')}${laubbaum(296, 178, 0.7, '#f0a22e', '#ffc860')}
   <path fill="#8dcb68" d="M-5 236q130-40 270-12t270-10 270 6v160H-5z"/>
-  <path fill="#4db9de" d="M404 214q44 0 30 30t-10 60 26 76h-104q-10-50 14-82t44-84z"/><path class="l" stroke="#d8f6ff" d="M402 268q8-6 16 0t16 0M376 320q8-6 16 0t16 0"/>
+  <!-- Frei bleiben: die Sterne unter jedem Ort (ORTE in levelauswahl.ts) -->
+  <path fill="#4db9de" d="M440 240q44 0 30 30t-10 50 26 76h-104q-10-50 14-76t44-80z"/><path class="l" stroke="#d8f6ff" d="M436 290q8-6 16 0t16 0M410 338q8-6 16 0t16 0"/>
   <path class="o" fill="#fff" fill-opacity=".9" d="M600 218q60-8 205 0v160H690q-80-30-52-80t-38-80z"/>
-  ${tanne(782, 236, 1, '#3f7d70', true)}${tanne(640, 226, 0.7, '#5a9a86', true)}
+  ${tanne(793, 236, 1, '#3f7d70', true)}${tanne(690, 334, 0.7, '#5a9a86', true)}
   <path fill="#6fb850" d="M-5 322q90-30 190-2t176 66v20H-5z"/><path fill="#e9f5fc" d="M560 384q70-54 245-38v40H560z"/>
   ${laubbaum(20, 340, 0.9, '#5fae4b', '#86cf6b')}`,
 )

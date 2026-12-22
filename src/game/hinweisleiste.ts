@@ -14,6 +14,8 @@ const NACH_TIPP = 0.5
 const INNEN = 20
 const SCHRIFT = 25
 const KLEINSTE = 19
+/** Phaser misst die Schrift ohne Reserve, sonst fehlen unten Teile von p und g. */
+const RESERVE = 5
 
 export class Hinweisleiste {
   private readonly grund: Phaser.GameObjects.NineSlice
@@ -46,6 +48,7 @@ export class Hinweisleiste {
         fontStyle: '800',
         color: TINTE,
         align: 'center',
+        padding: { top: RESERVE, bottom: RESERVE },
       })
       .setOrigin(0.5)
       .setScrollFactor(0)
@@ -120,13 +123,15 @@ export class Hinweisleiste {
     const t = this.text.setText(HINWEISE[textKey]!)
     let gross = SCHRIFT
     do t.setFontSize(gross).setWordWrapWidth(weit)
-    while ((t.height > hoehe - 6 || t.width > weit) && --gross >= KLEINSTE)
+    while ((t.height - RESERVE * 2 > hoehe - 10 || t.width > weit) && --gross >= KLEINSTE)
     const hoch = t.height
-    for (let b = t.width - 12; b > 120; b -= 12)
-      if (t.setWordWrapWidth(b).height > hoch) {
-        t.setWordWrapWidth(b + 12)
-        break
-      }
-    this.grund.setSize((t.width + INNEN * 2) * 2, Math.min(hoehe, Math.max(56, hoch + 14)) * 2)
+    // Zurück geht es auf die letzte Breite, die sicher passte, nicht auf die gemessene: Da rundet jeder Browser anders.
+    let passt = weit
+    for (let b = t.width - 12; b > 120 && t.setWordWrapWidth(b).height <= hoch; b -= 12) passt = b
+    t.setWordWrapWidth(passt)
+    this.grund.setSize(
+      (t.width + INNEN * 2) * 2,
+      Math.min(hoehe, Math.max(56, t.height - RESERVE * 2 + 18)) * 2,
+    )
   }
 }
