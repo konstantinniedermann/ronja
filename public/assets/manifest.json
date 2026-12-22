@@ -256,6 +256,22 @@
   ],
   "frameSize": 256
  },
+ "schluss": {
+  "atlas": "geschichte/schluss_0.json",
+  "fps": 8,
+  "frames": [
+   "schluss_00",
+   "schluss_01",
+   "schluss_02",
+   "schluss_03",
+   "schluss_04",
+   "schluss_05",
+   "schluss_06",
+   "schluss_07"
+  ],
+  "loop": true
+ },
+ "schlussGrund": "geschichte/4_grund.webp",
  "sprites": {
   "backofen": {
    "atlas": "objekte_0.json",

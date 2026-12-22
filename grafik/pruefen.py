@@ -124,6 +124,34 @@ def titel_ronja(s, oeffne):
     return dateien
 
 
+def schluss(m, oeffne):
+    """Grund + erstes Bild der Folge ergibt story[3]; alle Bilder passen in den ganzen Ausschnitt."""
+    s = m["schluss"]
+    pruefe(len(s["frames"]) == 8 and s["fps"] == 8, "schluss: 8 Bilder mit 8 Bildern je Sekunde")
+    daten = json.loads((ASSETS / s["atlas"]).read_text())
+    blattpfad = str(Path(s["atlas"]).parent / daten["meta"]["image"])
+    blatt = oeffne(blattpfad).convert("RGBA")
+    pruefe(max(blatt.size) <= 4096, "schluss: Blatt grösser als 4096")
+    grund, ganz = (oeffne(p).convert("RGBA") for p in (m["schlussGrund"], m["story"][3]))
+    pruefe(grund.size == ganz.size == (1600, 900), "schluss: Grösse des Grunds")
+    for name in s["frames"]:
+        f = daten["frames"][name]
+        a, z = f["frame"], f["spriteSourceSize"]
+        pruefe(f["sourceSize"] == {"w": 1600, "h": 900}, f"{name}: Ausschnitt")
+        pruefe(z["x"] > 0 and z["y"] > 0 and z["x"] + z["w"] < 1600 and z["y"] + z["h"] < 900, f"{name}: Hunde am Bildrand abgeschnitten")
+        if name == s["frames"][0]:
+            lage = Image.new("RGBA", (1600, 900))
+            lage.paste(blatt.crop((a["x"], a["y"], a["x"] + a["w"], a["y"] + a["h"])), (z["x"], z["y"]))
+            diff = ImageChops.difference(Image.alpha_composite(grund, lage).convert("L"), ganz.convert("L"))
+            # Kompression streut einzelne Punkte; eine Verschiebung um 1 px träfe jede Kontur
+            anteil = sum(diff.histogram()[60:]) / (1600 * 900)
+            pruefe(anteil < 0.001, f"schluss: {anteil:.2%} der Punkte weichen von story[3] ab")
+            print(f"schluss                  Abweichung {anteil:.3%}")
+    summe = sum((ASSETS / p).stat().st_size for p in (s["atlas"], blattpfad, m["schlussGrund"]))
+    pruefe(summe < 900_000, f"schluss: {summe / 1000:.0f} KB, erlaubt sind 900 KB")
+    print(f"schluss                  {summe / 1000:.0f} KB")
+
+
 def masse():
     """SIZE aus der Simulation, in Weltpixeln."""
     text = (WURZEL / "src" / "sim" / "constants.ts").read_text()
@@ -185,6 +213,7 @@ def main():
     for name in UI:
         pruefe(oeffne(m["ui"][name]).size == (128, 128), f"Symbol {name}: Grösse")
     pruefe(len(m["story"]) == 4, "Geschichte: vier Bilder")
+    schluss(m, oeffne)
     pruefe(oeffne(m["karte"]).size == (2048, 1152), "Karte: Grösse")
     pruefe(oeffne(m["titel"]).size == (2048, 1152), "Titelbild: Grösse")
     ronja = titel_ronja(m["titelRonja"], oeffne)

@@ -8,6 +8,8 @@ Alle Hunde kommen über `hund_einsetzen`; nach dem Tausch des Modells genügt ei
 import math
 import random
 
+from PIL import Image
+
 from formen import (
     ARBEIT, TAU, bild, gewaehlt, grasbueschel, gruppe, herz_umriss, kiste, klumpen, kugel, misch, perspektive, platte, polster, rohr,
     stimmung, stoff, szene, tuch, verlauf,
@@ -266,9 +268,33 @@ def bild3():
         blume((x, -3.65, 0), 0.44, f, start=i + 2)
 
 
+# Bild 4 besteht aus Grund und Hunden: Im Schluss bewegen sich die Hunde als Bildfolge über demselben Grund.
+# Reihenfolge laut Spec, dazu das Bild der Folge, in dem der Hund blinzelt: jeder in einem anderen, keiner im ersten.
+REIHE = (("yuki", 3), ("ronja", 6), ("gaius", 1), ("hera", 5), ("ivy", 2), ("tschiggi", 7), ("ava", 4))
+SCHLUSS = 8  # Bilder, zugleich Bilder pro Sekunde
+
+
+def platz(i):
+    """Standort des i-ten Hunds. Ronja sitzt auf ihrer Decke und etwas weiter hinten."""
+    ronja = REIHE[i][0] == "ronja"
+    return (-2.82 + i * 0.94, 0.25 if ronja else 0.05 * (i % 2), 0.06 if ronja else 0.0)
+
+
+def kamera4():
+    perspektive((0, -9.4, 2.5), (0, 0, 0.91), 46)
+
+
+def reihe(bild_nr):
+    kamera4()
+    for i, (name, blinzelt) in enumerate(REIHE):
+        # Die Pose `sitz` schliesst die Augen um Phase 0.66
+        hund_einsetzen(name, "sitz", platz(i), -72 + (3 - i) * 4, 1.7, phase=(0.66 + (bild_nr - blinzelt) / SCHLUSS) % 1.0,
+                       zubehoer=("halstuch",) if name == "ronja" else None)
+
+
 def bild4():
-    """Alle sieben vor der Efeumauer, Ronja hat ihre Decke zurück."""
-    perspektive((0, -9.4, 1.75), (0, 0, 1.22), 46)
+    """Der Platz vor der Efeumauer ohne Hunde, mit Ronjas ausgebreiteter Decke."""
+    kamera4()
     kiste((0, 9, 6), (60, 0.1, 30), verlauf([(-4, "#cfeaf7"), (8, "#86c8ee")]), rund=0, linie=0)
     boden("#cdc4b6")
     for i in range(16):
@@ -296,22 +322,53 @@ def bild4():
             t = k / n
             seite = -1 if k % 2 else 1
             blatt(x + bogen * t ** 1.3 + seite * 0.055 * (1 - 0.7 * t), 1.1, 2.2 - l * t, 0.85 - 0.35 * t, seite * -28)
-    hunde = ("yuki", "ronja", "gaius", "hera", "ivy", "tschiggi", "ava")
-    for i, name in enumerate(hunde):
-        x = -2.82 + i * 0.94
-        hund_einsetzen(name, "sitz", (x, 0.05 * (i % 2), 0.06 if name == "ronja" else 0.0), -72 + (3 - i) * 4, 1.7,
-                       phase=0.13 * i, zubehoer=("halstuch",) if name == "ronja" else None)
-    decke_x = -2.82 + 0.94
-    # Die Kuscheldecke liegt vor Ronja ausgebreitet
-    def fn(u, v):
-        return (decke_x - 0.62 + 1.25 * u, -0.95 + 1.3 * v, 0.05 + 0.02 * math.sin(u * 15 + v * 3) * (0.4 + 0.6 * abs(2 * v - 1)))
-    tuch(fn, stoff("#9cc8ee", schatten=0.8), 0.045, nu=50, nv=24)
-    for v0, v1 in ((0.08, 0.15), (0.2, 0.23)):
-        tuch(lambda u, v, a=v0, b=v1: (fn(u, a + (b - a) * v)[0], fn(u, a + (b - a) * v)[1], fn(u, a + (b - a) * v)[2] + 0.027), stoff("#e8f5ff", matt=True), 0.004, nu=50, nv=2, linie=0)
+    # Weicher Schatten unter jedem Hund
+    for i, (name, _) in enumerate(REIHE):
+        if name != "ronja":
+            x, y, _ = platz(i)
+            kugel((x, y - 0.02, 0.025), (0.44, 0.36, 0.006), stoff("#a39888", matt=True), linie=0)
+    # Die Kuscheldecke: Ronja sitzt hinten darauf, davor ist das Herz ganz zu sehen
+    mx = platz(1)[0]
+
+    def fn(u, v, h=0.0):
+        breit = 0.62 + 0.12 * (1 - v)
+        wurf = 0.022 * math.sin(u * 14 + v * 4) * abs(2 * v - 1) ** 2 + 0.01 * math.sin(v * 9 + 1) * abs(2 * u - 1) ** 4
+        return (mx + (2 * u - 1) * breit, -1.3 + 1.85 * v + 0.02 * math.sin(u * 9), 0.05 + wurf + h)
+
+    def auflage(u0, u1, v0, v1, farbe, h):
+        tuch(lambda u, v: fn(u0 + (u1 - u0) * u, v0 + (v1 - v0) * v, h), stoff(farbe, matt=True), 0.004, nu=50, nv=30, linie=0)
+
+    tuch(fn, stoff("#8fc0ec", schatten=0.8), 0.05, nu=60, nv=40)
+    auflage(0.05, 0.95, 0.045, 0.955, "#e8f5ff", 0.029)
+    auflage(0.075, 0.925, 0.075, 0.925, "#9fcdf2", 0.033)
+    # In die Tiefe gestreckt und mit tiefer Kerbe, damit es in der flachen Ansicht ein Herz bleibt
+    kissen = [(mx + 0.02 + px, -0.72 + pz * 1.45 - 0.13 * max(0.0, 1 - abs(px) / 0.13) * (pz > 0)) for px, pz in herz_umriss(0.58, 72)]
+    with gruppe((0, 0, 0.14), (-90, 0, 0)):
+        platte(kissen, 0.012, stoff("#ee3f52", matt=True), linie=0.012, spitz=True)
     blumenkuebel((-3.72, 0.5, 0), 0.95, 1)
     blumenkuebel((3.75, 0.5, 0), 0.95, 2, "#ffc93c")
     for i, (x, f) in enumerate(((-2.2, "#ee3f52"), (-1.55, "#ff8aa0"), (-1.88, "#ee3f52"))):
-        platte(herz_umriss(0.17 - 0.03 * (i % 2)), 0.03, stoff(f), (x, -0.3, 1.6 + 0.17 * (i == 2) + 0.05 * i), (0, 12 * (i - 1), 0), linie=0.02, spitz=True)
+        platte(herz_umriss(0.17 - 0.03 * (i % 2)), 0.03, stoff(f), (x, 0.6, 1.78 + 0.17 * (i == 2) + 0.05 * i), (0, 12 * (i - 1), 0), linie=0.02, spitz=True)
+
+
+def schluss():
+    """Grund, Hunde als Bildfolge und beides zusammen als Bild 4."""
+    szene(32)
+    bild4()
+    grund = Image.open(bild("geschichte/4_grund", GROESSE)).convert("RGBA")
+    bilder = {}
+    for k in range(SCHLUSS):
+        szene(32)
+        reihe(k)
+        bilder[f"schluss_{k:02d}"] = bild(f"geschichte/schluss_{k:02d}", GROESSE)
+    webp(Image.alpha_composite(grund, Image.open(bilder["schluss_00"]).convert("RGBA")).convert("RGB"), "geschichte/4", 82)
+    seiten = atlas("geschichte/schluss", bilder, 82, seite_max=4096)
+    if len(seiten) != 1:
+        raise SystemExit("Die Hunde des Schlussbilds brauchen mehr als eine Atlasseite")
+    teil_schreiben("welt", {
+        "schlussGrund": webp(grund.convert("RGB"), "geschichte/4_grund", 82),
+        "schluss": {"atlas": seiten[0], "frames": list(bilder), "fps": SCHLUSS},
+    })
 
 
 def titel_ronja():
@@ -330,14 +387,12 @@ def titel_ronja():
     teil_schreiben("welt", {"titelRonja": {"atlas": seiten[0], "frames": list(bilder), "fps": fps}})
 
 
-BILDER = {"1": bild1, "2": bild2, "3": bild3, "4": bild4, "titel": titel, "ronja": titel_ronja}
+BILDER = {"1": bild1, "2": bild2, "3": bild3, "4": schluss, "titel": titel, "ronja": titel_ronja}
 
 if __name__ == "__main__":
-    from PIL import Image
-
     for n in gewaehlt(BILDER):
-        if n == "ronja":  # baut ihre Szenen selbst
-            titel_ronja()
+        if n in ("ronja", "4"):  # bauen ihre Szenen selbst
+            BILDER[n]()
             continue
         szene(32)
         BILDER[n]()
