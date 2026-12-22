@@ -48,6 +48,15 @@ def kachel(ziel, welt, art, spalte, zeile):
     ziel.alpha_composite(im.crop((c * 96, 0, c * 96 + 96, 96)), (spalte * 96, 2 * H - (zeile + 1) * 96))
 
 
+def streifen(pfad, x):
+    """Eine Kachelbreite aus einer Füllung, die sich alle 512 Bildpunkte wiederholt."""
+    im = lade(pfad)
+    aus = Image.new("RGBA", (2 * K, 4 * K))
+    for start in (0, im.width):
+        aus.paste(im, (start - x % im.width, 0))
+    return aus
+
+
 def szene(welt, abschnitt=0, versatz=230):
     """abschnitt: welches Bild der mittleren Ebene vorne steht, danach folgen die übrigen wie im Spiel."""
     w = M["worlds"][welt]
@@ -66,7 +75,15 @@ def szene(welt, abschnitt=0, versatz=230):
     if "abgrund" in w:
         for x in range(0, 2 * B, 512):
             ziel.alpha_composite(lade(w["abgrund"]).crop((0, 0, min(512, 2 * B - x), 4 * K)), (x, 2 * (H - BODEN)))
+    # Senke: Boden eine Kachel tiefer, dahinter die helle Rückwand. Am Bach steht sie auch über dem Wasser.
+    senke = {3, 4}
+    for c in sorted(senke | (luecke if fluessig else set())):
+        x = c * 2 * K
+        ziel.alpha_composite(streifen(w["senke"], x), (x, 2 * (H - BODEN)))
     for c in range(B // K):
+        if c in senke:
+            kachel(ziel, welt, "boden_oben", c, 0)
+            continue
         if c in luecke:
             if fluessig:
                 kachel(ziel, welt, fluessig, c, 0)
@@ -83,12 +100,12 @@ def szene(welt, abschnitt=0, versatz=230):
     for c in (6, 7, 8):
         kachel(ziel, welt, "einweg", c, 4)
     deko = w["deko"]
-    for i, x in enumerate((70, 215, 330, 455, 700, 830, 1010, 1150)):
+    for i, x in enumerate((50, 95, 330, 455, 700, 830, 1010, 1150)):
         setze(ziel, deko[i % len(deko)], x, BODEN)
-    setze(ziel, "checkpoint", 60, BODEN, 1, welt)
-    setze(ziel, "waschmaschine", 235, BODEN, 1)
+    setze(ziel, "checkpoint", 40, BODEN, 1, welt)
+    setze(ziel, "waschmaschine", 285, BODEN, 1)
     setze(ziel, "backofen_aktiv", 445, BODEN, 2)
-    setze(ziel, "ronja", 150, BODEN, 1, welt)
+    setze(ziel, "ronja", 112, BODEN, 1, welt)
     setze(ziel, "tumbler", 660, BODEN, 1)
     setze(ziel, "geschirrspueler_aktiv", 770, BODEN, 2)
     setze(ziel, "sofa", 910, BODEN, 0, welt)

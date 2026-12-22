@@ -22,10 +22,11 @@ def webp(bild, name, qualitaet=88):
     return f"{name}.webp"
 
 
-def atlas(name, bilder, qualitaet=88):
+def atlas(name, bilder, qualitaet=88, seite_max=SEITE):
     """bilder: {bildname: Pfad oder Image}. Beschneidet, packt in Zeilen, schreibt Phaser-JSON-Hash.
 
     Gibt [json-Pfade] zurück; bei Bedarf mehrere Seiten <name>_0, <name>_1, ...
+    seite_max über SEITE nur für Bildfolgen der Menüs, die nie auf die Grafikkarte kommen.
     """
     teile = []
     for bildname, quelle in bilder.items():
@@ -33,14 +34,14 @@ def atlas(name, bilder, qualitaet=88):
         kasten = im.getchannel("A").getbbox() or (0, 0, 1, 1)
         teile.append((bildname, im.crop(kasten), kasten, im.size))
     teile.sort(key=lambda t: (-t[1].height, t[0]))
-    seiten, x, y, zeile = [], SEITE, SEITE, 0
+    seiten, x, y, zeile = [], seite_max, seite_max, 0
     for bildname, im, kasten, ganz in teile:
         b, h = im.size
-        if b + 2 * RAND > SEITE or h + 2 * RAND > SEITE:
-            raise ValueError(f"{bildname} ist grösser als {SEITE} px")
-        if x + b + RAND > SEITE:
+        if b + 2 * RAND > seite_max or h + 2 * RAND > seite_max:
+            raise ValueError(f"{bildname} ist grösser als {seite_max} px")
+        if x + b + RAND > seite_max:
             x, y, zeile = RAND, y + zeile + RAND, h
-        if not seiten or y + h + RAND > SEITE:
+        if not seiten or y + h + RAND > seite_max:
             seiten.append([])
             x, y, zeile = RAND, RAND, h
         seiten[-1].append((bildname, im, kasten, ganz, x, y))

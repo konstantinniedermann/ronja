@@ -76,16 +76,26 @@ def abschnitte(welt, w, oeffne):
     print(f"{welt + ', mittlere Ebene':24} Naht höchstens {schlimmste:4.1f}")
 
 
-def abgrund(welt, pfad, im):
-    pruefe(im.size == (512, 512), f"{pfad}: Grösse")
+def fuellung(pfad, im, groesse):
+    """Gemeinsames von Abgrund und Senke: kachelbar, unter der Kante deckend, letzte Zeile einfarbig."""
+    pruefe(im.size == groesse, f"{pfad}: Grösse")
     im = im.convert("RGBA")
     nahtlos(pfad, im)
-    a = im.getchannel("A")
-    oben = a.crop((0, 0, im.width, 2)).getextrema()
-    pruefe(oben[0] < 128, f"{pfad}: Oberkante ist eine gerade Linie")
-    pruefe(a.crop((0, 48, im.width, im.height)).getextrema()[0] == 255, f"{pfad}: unterhalb der Kante durchsichtig")
+    pruefe(im.getchannel("A").crop((0, 48, im.width, im.height)).getextrema()[0] == 255, f"{pfad}: unterhalb der Kante durchsichtig")
     letzte = im.convert("RGB").crop((0, im.height - 1, im.width, im.height))
     pruefe(max(b - t for t, b in letzte.getextrema()) <= 6, f"{pfad}: unterste Zeile nicht einfarbig")
+    return im
+
+
+def senke(pfad, im):
+    im = fuellung(pfad, im, (512, 256))
+    hell = ImageStat.Stat(im.convert("L").crop((0, 24, im.width, 96))).mean[0]
+    pruefe(hell > 150, f"{pfad}: Helligkeit {hell:.0f}, zu nah am Abgrund")
+
+
+def abgrund(welt, pfad, im):
+    im = fuellung(pfad, im, (512, 512))
+    pruefe(im.getchannel("A").crop((0, 0, im.width, 2)).getextrema()[0] < 128, f"{pfad}: Oberkante ist eine gerade Linie")
 
     def hell(y0, y1):
         return ImageStat.Stat(im.convert("L").crop((0, y0, im.width, y1))).mean[0]
@@ -112,6 +122,34 @@ def titel_ronja(s, oeffne):
     pruefe(summe <= 300_000, f"titelRonja: {summe / 1000:.0f} KB, erlaubt sind 300 KB")
     print(f"titelRonja               {summe / 1000:.0f} KB")
     return dateien
+
+
+def schluss(m, oeffne):
+    """Grund + erstes Bild der Folge ergibt story[3]; alle Bilder passen in den ganzen Ausschnitt."""
+    s = m["schluss"]
+    pruefe(len(s["frames"]) == 8 and s["fps"] == 8, "schluss: 8 Bilder mit 8 Bildern je Sekunde")
+    daten = json.loads((ASSETS / s["atlas"]).read_text())
+    blattpfad = str(Path(s["atlas"]).parent / daten["meta"]["image"])
+    blatt = oeffne(blattpfad).convert("RGBA")
+    pruefe(max(blatt.size) <= 4096, "schluss: Blatt grösser als 4096")
+    grund, ganz = (oeffne(p).convert("RGBA") for p in (m["schlussGrund"], m["story"][3]))
+    pruefe(grund.size == ganz.size == (1600, 900), "schluss: Grösse des Grunds")
+    for name in s["frames"]:
+        f = daten["frames"][name]
+        a, z = f["frame"], f["spriteSourceSize"]
+        pruefe(f["sourceSize"] == {"w": 1600, "h": 900}, f"{name}: Ausschnitt")
+        pruefe(z["x"] > 0 and z["y"] > 0 and z["x"] + z["w"] < 1600 and z["y"] + z["h"] < 900, f"{name}: Hunde am Bildrand abgeschnitten")
+        if name == s["frames"][0]:
+            lage = Image.new("RGBA", (1600, 900))
+            lage.paste(blatt.crop((a["x"], a["y"], a["x"] + a["w"], a["y"] + a["h"])), (z["x"], z["y"]))
+            diff = ImageChops.difference(Image.alpha_composite(grund, lage).convert("L"), ganz.convert("L"))
+            # Kompression streut einzelne Punkte; eine Verschiebung um 1 px träfe jede Kontur
+            anteil = sum(diff.histogram()[60:]) / (1600 * 900)
+            pruefe(anteil < 0.001, f"schluss: {anteil:.2%} der Punkte weichen von story[3] ab")
+            print(f"schluss                  Abweichung {anteil:.3%}")
+    summe = sum((ASSETS / p).stat().st_size for p in (s["atlas"], blattpfad, m["schlussGrund"]))
+    pruefe(summe < 900_000, f"schluss: {summe / 1000:.0f} KB, erlaubt sind 900 KB")
+    print(f"schluss                  {summe / 1000:.0f} KB")
 
 
 def masse():
@@ -175,6 +213,8 @@ def main():
     for name in UI:
         pruefe(oeffne(m["ui"][name]).size == (128, 128), f"Symbol {name}: Grösse")
     pruefe(len(m["story"]) == 4, "Geschichte: vier Bilder")
+    schluss(m, oeffne)
+    pruefe(oeffne(m["karte"]).size == (2048, 1152), "Karte: Grösse")
     pruefe(oeffne(m["titel"]).size == (2048, 1152), "Titelbild: Grösse")
     ronja = titel_ronja(m["titelRonja"], oeffne)
     dateien.update(ronja)
@@ -196,6 +236,7 @@ def main():
         pruefe(("abgrund" in w) == (welt in LUECKEN), f"{welt}: Abgrund fehlt oder ist überflüssig")
         if "abgrund" in w:
             abgrund(welt, w["abgrund"], oeffne(w["abgrund"]))
+        senke(w["senke"], oeffne(w["senke"]))
         for art in KACHELN:
             im = oeffne(w["tiles"][art])
             if art.startswith("rand"):

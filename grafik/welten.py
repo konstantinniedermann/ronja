@@ -1,6 +1,6 @@
 """Sechs Welten: je drei nahtlose Ebenen, Bodenbilder, Klippenränder und Deko.
 
-grafik/blender.sh grafik/welten.py [haus garten wald bach dorf berge] [--nur=ebenen|mitte|abgrund|boden|deko|ort]
+grafik/blender.sh grafik/welten.py [haus garten wald bach dorf berge] [--nur=ebenen|mitte|abgrund|senke|boden|deko|ort]
 Szenen sind periodisch: Alles wird im Abstand der Bildbreite wiederholt, darum passen die Kanten von selbst.
 Hintergrund bleibt durch Dunst, dünne und farbige Konturen blasser als die Spielebene.
 """
@@ -1412,14 +1412,26 @@ def ort_garten():
 
 
 def ort_wald():
-    kiste((0, 30, 1), (9, 0.1, 9), verlauf([(0.2, "#fff0c4"), (1.9, "#f2c987")]), rund=0, linie=0)
-    for x, q in ((-0.78, 0.07), (-0.5, 0.045), (0.55, 0.05), (0.82, 0.075)):
-        rohr([(x, 10, 0), (x, 10, 2.4)], q, stoff("#d9b184", matt=True), linie=0)
-    kugel((0, 5, -2.3), (4, 1, 2.58), stoff("#b5863c", matt=True), linie=0.02, fein=4)
-    laubbaum((0, 0, 0.12), 1.68, "#ec8a2c", 9, "#6d4a35", breit=1.12)
+    """Der grosse Baum steht ganz links, die Mitte bleibt eine helle Lichtung: Dort sitzt oft Ronja davor."""
+    kiste((0, 30, 1), (9, 0.1, 9), verlauf([(0.2, "#fff0c4"), (1.9, "#f6d59a")]), rund=0, linie=0)
+    for x, q in ((-0.28, 0.035), (0.02, 0.03), (0.3, 0.035)):
+        rohr([(x, 20, 0), (x, 20, 2.4)], q, stoff("#ecd0a0", matt=True), linie=0)
+    kugel((0, 8, -2.3), (4, 1, 2.62), stoff("#d2a555", matt=True), linie=0.016, fein=4)
+    kugel((0, 5, -2.6), (4, 1, 2.72), stoff("#b5863c", matt=True), linie=0.02, fein=4)
+    # Waldrand in der Ferne als ruhiges, blasses Band
+    stimmung("#fbe3b4", 0.5, "#a8794e", 0.5)
+    laub([(-1.0 + 0.2 * i, 15, 0.42 + 0.05 * math.sin(i * 2.1), 0.17) for i in range(11)], stoff("#e8a040", schatten=0.86, rausch=0.25, skala=4), 4, korn=0.05, dichte=20, koernung=0.025, linie=0.01)
+    stimmung()
+    # Grosser Stamm links, Krone oben links aus dem Bild hinaus
+    rohr([(-0.78, 0, -0.1), (-0.72, 0, 0.7), (-0.76, 0, 1.9)], [0.2, 0.14, 0.12], stoff("#6d4a35", schatten=0.7), linie=0.026)
+    rohr([(-0.72, 0, 1.05), (-0.5, 0, 1.28), (-0.38, 0, 1.36)], [0.06, 0.04, 0.03], stoff("#6d4a35", schatten=0.7), linie=0.022)
+    laub([(-0.92, -0.3, 1.5, 0.3), (-0.62, -0.35, 1.66, 0.29), (-0.3, -0.3, 1.8, 0.25), (0.02, -0.25, 1.95, 0.2), (-0.42, -0.4, 1.5, 0.17)],
+         stoff("#ec8a2c", schatten=0.76, rausch=0.25, skala=4), 9, korn=0.06, dichte=30, koernung=0.028, linie=0.024)
+    pilz((0.4, -0.5, 0.06), 0.24)
+    pilz((0.56, -0.55, 0.05), 0.15)
     r = random.Random(3)
     for i in range(16):
-        herbstblatt((r.uniform(-0.9, 0.9), -1, r.uniform(0.0, 0.2)), 0.13, HERBST[i % 5], r.uniform(-90, 90))
+        herbstblatt((r.uniform(-0.9, 0.9), -1, r.uniform(-0.02, 0.16)), 0.13, HERBST[i % 5], r.uniform(-90, 90))
 
 
 def ort_bach():
@@ -1448,16 +1460,17 @@ def ort_dorf():
     dorfhaus((-0.52, 10, 0.2), 1.05, 0.85, "#f6cf96", "#c2573a", start=0, tuer=False)
     dorfhaus((0.62, 11, 0.2), 1.1, 1.05, "#cfe0cf", "#b04c34", "#5a7f62", start=1, tuer=False)
     kiste((0, 6, -0.8), (6, 0.1, 2.05), stoff("#d3c6b0", matt=True), rund=0, linie=0.014)
-    with gruppe((-0.06, 0, 0.07), groesse=1.52):
+    with gruppe((0.02, 0, 0.07), (0, 0, 180), 1.45):
         brunnen((0, 0, 0))
 
 
 def ort_berge():
     kiste((0, 30, 1), (9, 0.1, 9), verlauf([(0.2, "#e2f0fb"), (1.9, "#4f9fe0")]), rund=0, linie=0)
-    gipfel(0.12, 0.05, 2.1, 1.62, 20, 6, fels="#7d92b8")
-    gipfel(-0.78, 0.05, 1.2, 0.85, 19, 8, fels="#8da1c4")
+    # Der Gipfel steht links der Mitte, sonst trägt Ronja davor einen spitzen Hut
+    gipfel(-0.42, 0.05, 2.0, 1.56, 20, 6, fels="#7d92b8")
+    gipfel(0.72, 0.05, 1.5, 0.8, 19, 8, fels="#8da1c4")
     kugel((0.1, 10, -1.55), (2.6, 1, 1.95), stoff("#ffffff", schatten=0.86), linie=0.02, fein=4)
-    tanne((-0.6, 5, 0.12), 0.98, "#3f8580", 2, schnee=1)
+    tanne((-0.7, 5, 0.12), 0.9, "#3f8580", 2, schnee=1)
     tanne((0.68, 5, 0.1), 0.78, "#4a918a", 5, schnee=1)
     fels_schnee((0.12, 3, 0.06), 0.5, 0.3, 4)
 
@@ -1539,6 +1552,18 @@ def abgrund(welt):
     teil_schreiben("welt", {"worlds": {welt: {**_alt(welt), "abgrund": webp(oeffnen(p), f"boden/{welt}_abgrund", 90)}}})
 
 
+def senke(welt):
+    """Rückwand der Senken, 512 × 256, Oberkante auf der Bodenlinie."""
+    from senke import SENKE, B as breite
+
+    szene(48)
+    SENKE[welt]()
+    # Kein Motiv reicht bis zur letzten Zeile, darunter läuft ihre Farbe weiter.
+    wiederholen(breite)
+    p = bild(f"boden/{welt}_senke", (512, 256), neigung=0, standlinie=256, mitte_x=breite / 2)
+    teil_schreiben("welt", {"worlds": {welt: {**_alt(welt), "senke": webp(oeffnen(p), f"boden/{welt}_senke", 90)}}})
+
+
 def boden(welt):
     fuell, einweg = BOEDEN[welt]
     art = {}
@@ -1589,6 +1614,6 @@ def deko(welt):
 if __name__ == "__main__":
     nur = next((a.split("=")[1] for a in sys.argv if a.startswith("--nur=")), None)
     for welt in gewaehlt(EBENEN):
-        for name, fn in (("ebenen", ebenen), ("mitte", mitte), ("abgrund", abgrund), ("boden", boden), ("deko", deko), ("ort", ort)):
+        for name, fn in (("ebenen", ebenen), ("mitte", mitte), ("abgrund", abgrund), ("senke", senke), ("boden", boden), ("deko", deko), ("ort", ort)):
             if nur in (None, name):
                 fn(welt)
