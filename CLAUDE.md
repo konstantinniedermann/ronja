@@ -10,7 +10,7 @@ Handyspiel im Browser. Spezifikation: `docs/spec.md`, Umsetzungsplan: `docs/plan
 - Das Repo ist öffentlich: keine Adresse, kein Link zum Hausmodell, keine privaten Angaben. Ein Push auf `main` veröffentlicht.
 
 ## Befehle
-`make help` zeigt alle Befehle (entsteht in Task 1 des Plans).
+`make help` zeigt alle Befehle.
 
 ## Context-Scopes
 | Aufgabe | Pfade |

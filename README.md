@@ -50,3 +50,5 @@ Alle Bilder entstehen aus Skripten in `grafik/` (Blender als Python-Modul), auch
 | `tests/` | Tests für Logik, Levels und Browser |
 
 Mehr dazu in [docs/entwicklung.md](docs/entwicklung.md) und [docs/spec.md](docs/spec.md).
+
+Die Lizenzen der verwendeten Software stehen in [public/lizenzen.txt](public/lizenzen.txt).

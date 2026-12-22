@@ -46,7 +46,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Der Tumbler rollt auf seinen Rädern und dreht sich nicht als Ganzes, passend zur Grafik aus Task 7.
 - Die Kuscheldecke liegt in Level 5 links neben dem Ziel und fliegt auf den Schoss.
 - Etwas Wetter je Ort (Laub, Schnee, Glitzer), aus bei `prefers-reduced-motion`.
-- `rand_links`/`rand_rechts` nur an der obersten Bodenkachel, darunter ein gezeichneter Schatten mit Kontur.
+- `rand_links`/`rand_rechts` an der obersten Bodenkachel, darunter die Bilder mit `_tief`; fehlen sie, ein gezeichneter Schatten mit Kontur.
 - Effektzeichen (Staub, Sterne, Finger, Sprechblase) entstehen im Browser in `zeichen.ts`, nicht als Dateien in `public/assets/`.
 - Die Schrift im Spiel folgt der CSS-Schrift des Elternelements, damit sie zu den Menüs passt.
 
