@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.local
+NOTES.local.md
+.DS_Store
+*.db
+*.db-*
+test-results/
+playwright-report/
+.claude/worktrees/
+__pycache__/
+# Originalfotos bleiben lokal (GPS-Daten, Personen)
+fotos/*
+!fotos/README.md

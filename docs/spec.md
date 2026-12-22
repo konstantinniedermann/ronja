@@ -1,0 +1,119 @@
+# Ronja – Spezifikation
+Stand 2026-12-22. «Vorgabe» stammt vom Auftraggeber, alles andere ist Entscheid des Planers.
+
+## 1. Ziel
+**Vorgabe:** Jump'n'Run mit der Hündin Ronja, für Kinder und Erwachsene, spielbar auf einem normalen Handy, einfache Steuerung. Tutorial plus 5 Levels mit steigender Schwierigkeit, Leaderboard. Familie und Freunde spielen per Link. Ronja und die Welt entstehen als 3D-Modelle in Blender im Comicstil. Nach der Umsetzungs-Session ist das Spiel fertig.
+
+**Erfolg:** Ein Kind schafft Tutorial und Level 1 ohne Erklärung. Erwachsene wollen in Level 5 und bei den Bonuszielen nochmals ran. Wer Ronja kennt, erkennt sie sofort.
+
+**Nicht-Ziele:** App Store, Mehrspieler, Endgegner, Level-Editor, Käufe, Werbung, Tracking, Benutzerkonten.
+**Wäre ein Misserfolg:** Ronja sieht aus wie irgendein Hund. Tippen fühlt sich verzögert an. Kinder bleiben hängen.
+
+## 2. Geschichte
+Ronja liegt auf dem Sofa und schaut aus dem Fenster. Da machen sich Waschmaschine, Tumbler, Geschirrspüler und Backofen mit ihrer Kuscheldecke davon. Ronja hinterher! Im letzten Level bekommt sie die Decke zurück. Erzählt wird mit 3 Bildern am Anfang und 1 am Schluss, je höchstens ein Satz, überspringbar.
+
+## 3. Steuerung und Bewegung
+**Vorgabe:** Querformat. Ronja läuft von selbst, Tippen = Springen, länger halten = höher.
+- Der ganze Bildschirm ist die Taste. Am Computer: Leertaste oder Mausklick.
+- **Pirouette:** Zweites Tippen in der Luft. Ronja stellt sich auf die Hinterbeine und dreht sich: Zusatzhüpfer, langsamerer Fall, Geräte gehen k.o. Einmal pro Sprung. Früh ausgelöst trägt sie höher (rund 236 statt 147 px), das ist die Technik für Könner. Pflichtwege kommen ohne aus, ausser an der Lehrstelle im Tutorial.
+- Ein Tipp bis 6 Ticks vor der Landung zählt als nächster Sprung, nicht als Pirouette.
+- Vor einer Wand bleibt Ronja stehen und kann aus dem Stand hochspringen. Das kostet kein Herz.
+- Pause-Knopf oben rechts. Automatische Pause bei App-Wechsel und im Hochformat (Hinweis «Bitte Handy drehen»).
+
+| Wert | Zahl |
+|---|---|
+| Simulationstakt | 60 Hz fest |
+| Kachel / Bildhöhe | 48 px / 540 px, Breite 960 bis 1200 je nach Handy |
+| Trefferfläche Ronja | 60 × 44 px |
+| Schwerkraft / maximale Fallgeschwindigkeit | 2400 px/s² / 900 px/s |
+| Reihenfolge je Tick | Eingabe → Schwerkraft → Bewegung → Berührungen |
+| Absprung | −860 px/s; beim Loslassen auf höchstens −350 gekappt. Gilt nur für selbst ausgelöste Sprünge, nie nach Abprall, Sofa oder Pirouette. Mindesthöhe 48 px, auch bei gepuffertem Tipp |
+| Pirouette | vy = min(vy, −420), 27 Ticks, Schwerkraft × 0.6 |
+| Nachsicht nach Kante / Tipp-Puffer | je 6 Ticks |
+| Abprall von Gerät / Sofa | −620 / −1050 px/s |
+| Unverwundbar nach Treffer | 90 Ticks |
+
+## 4. Spielelemente
+- **Mensch (Checkpoint):** Ronja springt von selbst in die Arme, Herzchen fliegen, +1 Herz (max. 3). Dauer 60 Ticks, zählt nicht zur Zeit.
+- **Ziel:** Mensch auf Sofa oder Bank. Ronja springt auf den Schoss und schmust.
+- **Knochen:** 10 Punkte. **Kuschelkissen:** 3 pro Level, versteckt oder schwierig, 250 Punkte.
+- **Serie:** Mehrere Geräte k.o. ohne Bodenkontakt geben Zusatzpunkte: das 2. +50, das 3. +100, das 4. +150 und so weiter. Hier holen Könner den Vorsprung.
+- **Sofa:** Trampolin.
+- **Abgrund, Wasser:** −1 Herz, zurück zum letzten Checkpoint. Besiegte Geräte bleiben weg, die übrigen starten neu. Jeder Herzverlust beendet «fehlerfrei».
+- **Keine Sackgassen:** Pflichtstufen höchstens 2 Kacheln hoch, tiefere Gruben enden immer im Abgrund.
+- **Geräte:** Von oben oder mit Pirouette k.o. (50 Punkte), sonst −1 Herz. Comic-Gesichter, frech statt gruselig.
+
+| Gerät | Verhalten |
+|---|---|
+| Waschmaschine | hüpft im Schleudergang auf der Stelle, alle 90 Ticks |
+| Tumbler | rollt Ronja mit 80 px/s entgegen, sobald sie näher als 672 px ist |
+| Geschirrspüler | Klappe 60 Ticks offen, 60 zu; offen ist sie 48 px lang und trifft auch von oben |
+| Backofen | Hitzestoss 96 px nach links, 45 Ticks an, 75 aus, 20 Ticks Vorwarnung durch Glühen |
+
+**Kein Herz mehr:** «Nochmal!» am letzten Checkpoint mit 3 Herzen. Gesammeltes bleibt, Herz- und Fehlerfrei-Bonus entfallen.
+
+## 5. Levels
+**Vorgabe:** Haus, Garten, dann Vorschlag des Planers. Weil das sechs Orte sind, ist das Haus das Tutorial. Das Haus ist ein Fantasiehaus, ausser es liegen Vorlagen in `fotos/`.
+
+| Nr. | Ort | Tempo px/s | Länge Kacheln | Checkpoints | Neu |
+|---|---|---|---|---|---|
+| 0 | Haus (Tutorial) | 240 | 200 | 2 | Tippen, Halten, Pirouette, Mensch, Waschmaschine |
+| 1 | Garten | 260 | 244 | 2 | Lücken, Tumbler, Sofa |
+| 2 | Wald | 285 | 297 | 3 | Einweg-Plattformen, Geschirrspüler |
+| 3 | Bach | 310 | 355 | 3 | Wasser, bewegte Plattformen |
+| 4 | Dorf | 335 | 419 | 4 | Dächer, Backofen, Gerätekombinationen |
+| 5 | Berge im Schnee | 360 | 525 | 4 | Eis (hier: Absprung-Nachsicht 0), alles kombiniert |
+
+Neues kommt zuerst gefahrlos, dann mit Risiko, dann kombiniert. Level n+1 öffnet sich nach Abschluss von n. Das Tutorial ist überspringbar und erklärt mit kurzen Einblendungen; die erste Lücke wartet, bis getippt wird.
+
+## 6. Punkte und Sterne
+`Knochen×10 + Kissen×250 + K.o.×50 + Serie×50 + Herzen×100 + (fehlerfrei ? 500 : 0) + max(0, round((Richtzeit − Zeit) × 20))`
+Serie = Summe von (n−1) über das n-te k.o. jeder Serie. Bei Gleichstand liegt das frühere Resultat vorn. Zeiten in Sekunden, Richtzeit = Länge × 48 / Tempo × 1.25. Sterne: 1 Ziel erreicht, 1 fehlerfrei, 1 alle Kissen. Das Tutorial zählt nicht für die Bestenliste.
+
+## 7. Bestenliste
+**Vorgabe:** online, gemeinsam, nur Spitznamen.
+- Ansichten: Gesamt (Summe der besten Resultate) und je Level, Top 20 plus eigener Rang.
+- Spitzname 2 bis 12 Zeichen, eindeutig, kleine Sperrliste, Hinweis «Nimm nicht deinen richtigen Namen». Gefragt wird erst nach dem ersten gewerteten Level.
+- Wiedererkennung über ein zufälliges Token auf dem Gerät. Gespeichert werden nur Token-Hash, Spitzname und Resultate. IP-Adressen nur flüchtig für die Begrenzung (30 Einsendungen pro Minute).
+- Der Client schickt Einzelwerte, der Server prüft sie gegen die Leveldaten und rechnet selbst. Das hält Scherze ab, keine ernsthaften Betrüger.
+- Ohne Netz bleibt alles spielbar, Resultate werden nachgereicht.
+- Seite mit `noindex`. Einträge löschen: `make lb-loeschen NAME=…`.
+
+## 8. Bild und Ton
+- **Stil:** Comic mit zwei Helligkeitsstufen und dunkler Kontur, belegt durch `docs/referenz/blender-machbarkeit.png`. Das ist die Technik, nicht das Qualitätsziel: Ronja bekommt einen durchgehenden Körper mit Skelett und ausdrucksvolle Augen.
+- **Ronja nach den Fotos:** struppiges, halblanges Fell in Creme bis hellem Beige, heller auf Stirn und Schnauze, wärmer an Rücken und Pfoten. Hängeohren in zwei Farben, eines grau, eines rostbraun mit dunkler Spitze: **das Erkennungsmerkmal**. Runde dunkle Augen, schwarze Nase, zottiger Bart, fransige Rute, schwarzes Brustgeschirr. Die Struppigkeit entsteht durch gezackte Fellbüschel in der Silhouette, nicht durch Einzelhaare.
+- **Ohrseite:** Die zwei Fotos widersprechen sich, eines ist wohl gespiegelt. Bis zur Antwort gilt: Ronjas rechtes Ohr ist grau. Das Rechts-Links steht als ein Wert in `ronja.json`.
+- **Achtung Verwechslung:** Auf den Fotos sind auch die Schwestern Yuki (unten in der Box) und Ivy (rechts, blauer Mantel). Sie sind keine Vorlage für Ronja, haben aber einen Gastauftritt im Schlussbild.
+- **Kuscheldecke:** hellblaues Frottiertuch wie auf dem Foto.
+- **Animationen (Bilder):** lauf 12, sprung 4, fall 4, pirouette 12, sitz 12, schmusen 12, treffer 4, fenster 8. 256 × 256 px, transparent.
+- **Welten:** je 3 Ebenen mit Tiefenwirkung (2048 × 1024, nahtlos wiederholbar) plus Boden- und Dekoteile.
+- **Ton:** Musik und Geräusche im Browser erzeugt, keine fremden Dateien. Ein Schalter, Zustand wird gemerkt.
+- Fotos gehen an keinen externen Dienst, für Blender ist das nicht nötig.
+
+## 9. Bildschirme
+Titel → Levelauswahl → Spiel → Resultat → Bestenliste. Dazu Pause, Spitzname, Dreh-Hinweis.
+```
+┌────────────────────────────────────────────┐
+│ ♥♥♥   🦴 12   Kissen ●●○            [ II ] │
+│                      o o o                 │
+│          o o       ▬▬▬▬▬▬▬                 │
+│   Ronja →                     [Tumbler]    │
+│▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓    ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓│
+└────────────────────────────────────────────┘
+```
+Symbole sind gerenderte Grafiken, keine Emojis. Tippflächen mindestens 48 CSS-Pixel, Notch wird ausgespart, Gefahr nie nur durch Farbe erkennbar, `prefers-reduced-motion` schaltet Bildwackeln ab.
+
+## 10. Technik und Qualität
+- Begründung: `docs/adr/0001-techstack.md`.
+- Ziel iOS Safari ab 17 und Chrome Android der letzten zwei Jahre. 60 Bilder/s auf einem Mittelklasse-Handy.
+- Titelbild ≤ 4 MB, alles zusammen ≤ 15 MB. Zum Homescreen hinzufügbar, danach offline spielbar.
+- iPhone-Safari kennt kein echtes Vollbild und keine Drehsperre. Darum Dreh-Hinweis und Homescreen-Tipp.
+- **Schaffbarkeit bewiesen:** Ein Bot beendet jedes Level fehlerfrei, und jedes Kissen ist erreichbar.
+
+## 11. Freigaben
+Mit dem Ja zu diesem Dokument freigegeben:
+1. **npm:** phaser; nur für die Entwicklung vite, typescript (6.0.x), vitest, @playwright/test, @types/node, eslint, @eslint/js, typescript-eslint, eslint-config-prettier, prettier.
+2. **Grafikwerkzeuge, isoliert über `uv run --with`:** bpy 5.2.5, pillow.
+3. **Blender ohne Bash-Sandbox:** In der Sandbox stürzt es beim Start ab. Gilt nur für Skripte aus `grafik/`.
+
+Weiterhin einzeln gefragt: das Anlegen der Fly-App (laufende Kosten) und jeder Deploy.
