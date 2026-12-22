@@ -1,0 +1,70 @@
+{
+ "merkmale": [
+  "struppiges, halblanges Fell in Creme bis hellem Beige",
+  "Stirn und Schnauze fast weiss, um die Augen beige",
+  "Rücken und Pfoten wärmer",
+  "beide Hängeohren grau mit dunklen Spitzen und Fransen, symmetrisch",
+  "grosse dunkle Augen, grosse schwarze Nase, kleiner Bart",
+  "wilder Haarschopf auf dem Kopf",
+  "buschige Rute, rollt sich beim Laufen nach oben ein",
+  "schlanke Beine",
+  "schwarzes Brustgeschirr"
+ ],
+ "groesse": 0.95,
+ "masse": {
+  "laenge": 1.0,
+  "rumpf": 1.0,
+  "bein": 1.0,
+  "beindick": 0.9,
+  "hals": 1.0,
+  "kopf": 1.12,
+  "kopf_breit": 1.0,
+  "schnauze": 0.09,
+  "schnauze_dick": 1.0,
+  "nase": 1.1,
+  "auge": 0.038,
+  "rute": 0.3,
+  "rutendick": 0.04,
+  "ringel": 1.0
+ },
+ "farben": {
+  "fell": "#efdcb9",
+  "ruecken": "#d6b27c",
+  "bauch": "#f3e5c9",
+  "brust": "#fbf2df",
+  "stirn": "#fdf7ea",
+  "wangen": "#f4e4c5",
+  "augenrand": "#e3c59a",
+  "schnauze": "#fefaf1",
+  "beine": "#f1dfbd",
+  "pfoten": "#e8c896",
+  "rutenspitze": "#fbf1dc",
+  "zehen": "#7a5a3c"
+ },
+ "fell": {
+  "koerper": 0.085,
+  "hals": 0.11,
+  "kopf": 0.065,
+  "schopf": 0.9,
+  "beine": 0.05,
+  "rute": 0.1,
+  "bart": 0.05,
+  "breite": 0.036,
+  "abstand": 0.42
+ },
+ "ohr": {
+  "typ": "haenge",
+  "laenge": 0.18,
+  "breite": 0.115,
+  "farbe": "#a39d9a",
+  "ansatz": "#c9c0b3",
+  "spitze": "#45403f",
+  "innen": "#7d7473",
+  "fransen": 0.065,
+  "spitze_ab": 0.5
+ },
+ "geschirr": {
+  "farbe": "#232226",
+  "rand": "#3b3a40"
+ }
+}

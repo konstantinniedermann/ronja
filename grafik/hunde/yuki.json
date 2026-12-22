@@ -1,0 +1,65 @@
+{
+ "merkmale": [
+  "wie Ronja, aber Ohren hell und cremefarben",
+  "etwas lockigeres, rundum cremefarbenes Fell",
+  "Geschirr schwarz mit pinkem Rand",
+  "im Bach mit Schwimmweste"
+ ],
+ "groesse": 0.95,
+ "masse": {
+  "laenge": 1.0,
+  "rumpf": 1.0,
+  "bein": 1.0,
+  "beindick": 0.9,
+  "hals": 1.0,
+  "kopf": 1.12,
+  "kopf_breit": 1.0,
+  "schnauze": 0.09,
+  "schnauze_dick": 1.0,
+  "nase": 1.1,
+  "auge": 0.038,
+  "rute": 0.3,
+  "rutendick": 0.04,
+  "ringel": 1.0
+ },
+ "farben": {
+  "fell": "#f1dfc0",
+  "ruecken": "#e6cda3",
+  "bauch": "#f3e5c9",
+  "brust": "#fbf2df",
+  "stirn": "#fdf7ea",
+  "wangen": "#f4e4c5",
+  "augenrand": "#ecd4ae",
+  "schnauze": "#fefaf1",
+  "beine": "#f1dfbd",
+  "pfoten": "#eed6ae",
+  "rutenspitze": "#fbf1dc",
+  "zehen": "#7a5a3c"
+ },
+ "fell": {
+  "koerper": 0.085,
+  "hals": 0.11,
+  "kopf": 0.065,
+  "schopf": 0.7,
+  "beine": 0.05,
+  "rute": 0.1,
+  "bart": 0.05,
+  "breite": 0.04,
+  "abstand": 0.42
+ },
+ "ohr": {
+  "typ": "haenge",
+  "laenge": 0.17,
+  "breite": 0.115,
+  "farbe": "#e9cb98",
+  "ansatz": "#f3e2c2",
+  "spitze": "#d3a96e",
+  "innen": "#e0b898",
+  "fransen": 0.065,
+  "spitze_ab": 0.5
+ },
+ "geschirr": {
+  "farbe": "#232226",
+  "rand": "#e8548f"
+ }
+}

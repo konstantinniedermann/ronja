@@ -1,0 +1,68 @@
+{
+ "merkmale": [
+  "goldbraun, halblanges Fell",
+  "seitlich abstehende Kippohren",
+  "helle Schnauze und Brust",
+  "dunkelblaues Geschirr"
+ ],
+ "groesse": 0.92,
+ "masse": {
+  "laenge": 1.0,
+  "rumpf": 0.93,
+  "bein": 1.0,
+  "beindick": 0.85,
+  "hals": 1.1,
+  "kopf": 1.04,
+  "kopf_breit": 0.93,
+  "schnauze": 0.105,
+  "schnauze_dick": 0.86,
+  "nase": 1.1,
+  "auge": 0.037,
+  "rute": 0.3,
+  "rutendick": 0.04,
+  "ringel": 1.0
+ },
+ "farben": {
+  "fell": "#dda45c",
+  "ruecken": "#c58440",
+  "bauch": "#efcf9d",
+  "brust": "#f3dbb2",
+  "stirn": "#d99e58",
+  "wangen": "#edcb98",
+  "augenrand": "#c98c48",
+  "schnauze": "#f0d9b5",
+  "beine": "#e3b272",
+  "pfoten": "#efd0a0",
+  "rutenspitze": "#eccb96",
+  "zehen": "#6b4526"
+ },
+ "fell": {
+  "koerper": 0.06,
+  "hals": 0.075,
+  "kopf": 0.034,
+  "schopf": 0.35,
+  "beine": 0.036,
+  "rute": 0.085,
+  "bart": 0.03,
+  "breite": 0.033,
+  "abstand": 0.42
+ },
+ "ohr": {
+  "typ": "kipp",
+  "laenge": 0.165,
+  "breite": 0.125,
+  "farbe": "#b5692c",
+  "ansatz": "#cf8d49",
+  "spitze": "#8d4d1f",
+  "innen": "#dd9f80",
+  "fransen": 0,
+  "spitze_ab": 0.6,
+  "spreiz": 60,
+  "knick": 105,
+  "knickstelle": 0.42
+ },
+ "geschirr": {
+  "farbe": "#26355f",
+  "rand": "#4a62a0"
+ }
+}

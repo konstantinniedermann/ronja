@@ -1,0 +1,71 @@
+{
+ "merkmale": [
+  "Mutter, fuchsrot, kurzhaarig und schlank",
+  "sehr grosse Stehohren, innen rosa",
+  "weisser Brustfleck, helle Schnauzenspitze",
+  "Ringelrute mit heller Spitze",
+  "dunkles Geschirr mit orangem Muster"
+ ],
+ "groesse": 1.0,
+ "masse": {
+  "laenge": 1.0,
+  "rumpf": 0.86,
+  "bein": 1.0,
+  "beindick": 0.82,
+  "hals": 1.2,
+  "kopf": 1.0,
+  "kopf_breit": 0.9,
+  "schnauze": 0.125,
+  "schnauze_dick": 0.82,
+  "nase": 1.1,
+  "auge": 0.036,
+  "rute": 0.33,
+  "rutendick": 0.026,
+  "ringel": 2.0,
+  "brustfleck": 0.85
+ },
+ "farben": {
+  "fell": "#c9743a",
+  "ruecken": "#ad5723",
+  "bauch": "#d98d52",
+  "brust": "#fdf3e4",
+  "stirn": "#c87239",
+  "wangen": "#cf7e44",
+  "augenrand": "#b8642c",
+  "schnauze": "#e2a877",
+  "beine": "#cb783e",
+  "pfoten": "#dd9a62",
+  "rutenspitze": "#efd3a8",
+  "zehen": "#5a2f16"
+ },
+ "fell": {
+  "koerper": 0.016,
+  "hals": 0.02,
+  "kopf": 0.012,
+  "schopf": 0.1,
+  "beine": 0.01,
+  "rute": 0.036,
+  "bart": 0.008,
+  "breite": 0.024,
+  "abstand": 0.25,
+  "dichte": 0.8
+ },
+ "ohr": {
+  "typ": "steh",
+  "laenge": 0.2,
+  "breite": 0.15,
+  "farbe": "#bf6a31",
+  "ansatz": "#c9743a",
+  "spitze": "#a04f1f",
+  "innen": "#eeb096",
+  "fransen": 0,
+  "spitze_ab": 0.6,
+  "spreiz": 30,
+  "knick": 0
+ },
+ "geschirr": {
+  "farbe": "#2a2526",
+  "rand": "#4a3a33",
+  "muster": "#d97a2a"
+ }
+}
