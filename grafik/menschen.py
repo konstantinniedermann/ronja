@@ -5,6 +5,7 @@ grafik/blender.sh grafik/menschen.py [checkpoint checkpoint_berge ziel_haus ziel
 import math
 from functools import partial
 
+import stil
 from formen import (
     ARBEIT, TAU, bild, gewaehlt, gruppe, herz_umriss, kiste, klumpen, kugel, platte, polster, ring, rohr, stoff, szene,
     zylinder,
@@ -205,8 +206,9 @@ if __name__ == "__main__":
         for umarmt in (False, True):
             for i in range(BILDER):
                 szene()
+                stil.kamera(groesse, neigung=7)  # vor dem Bau, Ronjas Kontur richtet sich nach ihr
                 bau(i / BILDER, umarmt)
-                bild(f"menschen/{sprite_name(figur, umarmt)}_{i}", groesse, neigung=7)
+                bild(f"menschen/{sprite_name(figur, umarmt)}_{i}", groesse)
     namen = [sprite_name(f, u) for f in FIGUREN for u in (False, True)]
     seiten = atlas("menschen", {f"{n}_{i}": ARBEIT / "menschen" / f"{n}_{i}.png" for n in namen for i in range(BILDER)})
     if len(seiten) != 1:

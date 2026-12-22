@@ -1045,7 +1045,7 @@ def einweg_berge():
                 stoff(misch("#8d9ab3", "#76839c", r.random()), schatten=0.72), (x, 0.05, -0.03), i + 90, linie=0.016)
         n = 5
         zapfen_ = [(h - 2 * h * (k + u) / n, -0.055 - 0.05 * r.uniform(0.6, 1.2) * math.sin(math.pi * u)) for k in range(n) for u in (0.1, 0.35, 0.65, 0.9)]
-        platte([(-h, -0.03), (-h + 0.02, -0.017), (h - 0.02, -0.017), (h, -0.03)] + zapfen_, 0.2, stoff("#ffffff", matt=True), (x, -0.12, 0), linie=0.016)
+        platte([(-h, -0.03), (-h + 0.02, -0.017), (h - 0.02, -0.017), (h, -0.03)] + zapfen_, 0.03, stoff("#ffffff", matt=True), (x, -0.2, 0), linie=0.014)
 
 
 def wasser_kachel():
@@ -1101,7 +1101,7 @@ def rand_bild(welt, seite, tief=False):
     p.append((x - seite * breit, -0.012))
     platte(p, 0.1, stoff(oben, matt=True), (0, 0.1, 0), linie=0.018)
     # Innen geht der Belag ohne Kontur in die Kachel über: der senkrechte Strich wird überdeckt.
-    kiste((x - seite * breit, 0.0, -0.014 - dicke * 0.29), (0.05, 0.02, dicke * 0.58), stoff(oben, matt=True), rund=0, linie=0)
+    kiste((x - seite * breit, 0.0, -0.014 - dicke * 0.42), (0.056, 0.02, dicke * 0.84), stoff(oben, matt=True), rund=0, linie=0)
     hell, hoehe = LICHTKANTE[welt]
     kiste((x - seite * (0.018 + breit + 0.025) / 2, -0.03, -0.014 - hoehe / 2), (breit + 0.007, 0.02, hoehe), stoff(misch(oben, "#ffffff", hell), matt=True), rund=0, linie=0)
 
@@ -1374,7 +1374,7 @@ def ort_garten():
     kugel((0, 14, -1.75), (3, 1, 2.2), stoff("#86cc4c", matt=True), linie=0.02, fein=4)
     laubbaum((-0.8, 13, 0.3), 1.15, "#6cb545", 3)
     laubbaum((0.88, 13, 0.3), 1.0, "#7fc24f", 4)
-    haus((0.09, 9, 0.24), 0.4, 14)
+    haus((0.17, 9, 0.34), 0.355, 14)
     with gruppe((0, 0, 0.0), groesse=0.8):
         for i in range(9):
             platte([(-0.1, 0), (0.1, 0), (0.1, 0.33), (0, 0.44), (-0.1, 0.33)], 0.05, stoff(("#e2b67c", "#d3a468")[i % 2]), (-1.12 + i * 0.28, 1, -0.05), rund=0.01, linie=0.024)

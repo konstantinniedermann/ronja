@@ -76,7 +76,9 @@ def aufstellung(name, bild, kanten, groesse):
         frei = 32 if art == "checkpoint" else 16 if name.endswith("_ko") else 8
         pruefe(b - 8 <= rechts - links <= b + frei, f"{bild}: {rechts - links:.0f} px breit, SIZE {b}")
     pruefe(abs(rechts - b / 2) <= (16 if art == "checkpoint" else 12 if name.endswith("_ko") else 6), f"{bild}: rechte Kante bei {rechts:.0f} px, SIZE {b / 2:.0f}")
-    pruefe(h - 4 <= oben <= h + (16 if name.endswith("_ko") else 10), f"{bild}: {oben:.0f} px hoch, SIZE {h}")
+    # Sterne beim k.o. und das Kopfteil des Liegestuhls ragen über die Trefferfläche, die Liegefläche selbst nicht.
+    hoch = 16 if name.endswith("_ko") else 18 if name == "sofa_garten" else 10
+    pruefe(h - 4 <= oben <= h + hoch, f"{bild}: {oben:.0f} px hoch, SIZE {h}")
 
 
 def main():
