@@ -20,7 +20,7 @@ const ERLAUBT = new Set([
   'https://phaser.io',
   'https://phaser.io/',
 ])
-const EIGENE_SEITE = /^(https:)?\/\/konstantinniedermann\.github\.io([/?#]|$)/i
+const EIGENE_SEITE = /^https:\/\/konstantinniedermann\.github\.io\/ronja\//
 const fremd = (ziel) => nichtRelativ(ziel) && !ERLAUBT.has(ziel) && !EIGENE_SEITE.test(ziel)
 
 const HTML_ATTRIBUT =
@@ -51,10 +51,10 @@ function htmlZiele(text) {
     const wert = m[1] ?? m[2] ?? m[3]
     if (/^\s*data:/i.test(wert)) return []
     // srcset: mehrere Ziele; content: auch «0; url=…» bei Weiterleitungen.
-    return wert.split(/,\s*|;\s*url=/i)
+    return wert.split(/,\s*|;\s*url=/i).map((ziel) => ziel.trim().split(/\s+/)[0])
   })
-  const skripte = [...ohneKommentare.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
-  return [...attribute, ...cssZiele(ohneKommentare), ...skripte.flatMap((m) => jsZiele(m[1]))]
+  // JavaScript steckt auch in on*-Attributen und javascript:-Zielen, darum der ganze Text.
+  return [...attribute, ...cssZiele(ohneKommentare), ...jsZiele(ohneKommentare)]
 }
 
 function cssZiele(text) {
