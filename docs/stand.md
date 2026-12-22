@@ -6,10 +6,10 @@ Protokoll mit Commits und Reviews: `.superpowers/sdd/plan/progress.md` (nicht in
 |---|---|
 | 0 Gerüst | fertig |
 | 1 Simulation | fertig |
-| 2 Levels und Bot | läuft (Worktree task-2-levels) |
+| 2 Levels und Bot | gebaut, im Review (Worktree task-2-levels) |
 | 3 Bestenliste, Pages | fertig |
-| 4 Darstellung | gebaut, Korrekturen nach Review (Worktree task-4-darstellung) |
-| 5 Menüs | gebaut, Korrekturen nach Review (Worktree task-5-menues) |
+| 4 Darstellung | fertig |
+| 5 Menüs | fertig |
 | 6 Ronja | gebaut, Korrekturen nach Review (Worktree task-6-ronja) |
 | 7 Welt | läuft (Worktree task-7-welt) |
 | 8 Ton | fertig |
