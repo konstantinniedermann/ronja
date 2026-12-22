@@ -30,23 +30,29 @@ test('alles zusammen höchstens 15 MB', () => {
   expect(bytes).toBeLessThanOrEqual(15_000_000)
 })
 
-test('kein Bild grösser als 2048 × 2048', async ({ page }) => {
+/** Nur im Menü auf einem Canvas gezeigt, nie als Textur auf der Grafikkarte; dort gilt die Grenze von 4096. */
+const NUR_MENUE = 'assets/geschichte/schluss_0.webp'
+
+test('kein Bild grösser als 2048 × 2048, der Bogen des Schlussbilds höchstens 4096', async ({ page }) => {
   test.skip(...nurLokal)
   const bilder = dateien()
     .filter((d) => /\.(png|webp)$/.test(d))
     .map((d) => relative('dist', d).split(sep).join('/'))
   expect(bilder.length).toBeGreaterThan(50)
   await page.goto('./')
-  const zuGross = await page.evaluate(async (liste) => {
-    const funde: string[] = []
-    for (const pfad of liste) {
-      const bild = new Image()
-      bild.src = pfad
-      await bild.decode()
-      if (bild.naturalWidth > 2048 || bild.naturalHeight > 2048)
-        funde.push(`${pfad}: ${bild.naturalWidth} × ${bild.naturalHeight}`)
-    }
-    return funde
-  }, bilder)
+  const zuGross = await page.evaluate(
+    async ([liste, nurMenue]) => {
+      const funde: string[] = []
+      for (const pfad of liste) {
+        const bild = new Image()
+        bild.src = pfad
+        await bild.decode()
+        if (Math.max(bild.naturalWidth, bild.naturalHeight) > (pfad === nurMenue ? 4096 : 2048))
+          funde.push(`${pfad}: ${bild.naturalWidth} × ${bild.naturalHeight}`)
+      }
+      return funde
+    },
+    [bilder, NUR_MENUE] as const,
+  )
   expect(zuGross).toEqual([])
 })

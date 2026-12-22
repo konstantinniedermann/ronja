@@ -116,6 +116,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - «Überspringen» steht rund fünf Sekunden im Tutorial und verschwindet bei einem Sturz sofort; danach geht es über die Pause.
 - Die Orte der Levelauswahl liegen relativ zum Kartenbild. Neben einer Notch rücken die äussersten auf dem Weg nach innen. Auf Bildschirmen schmaler als 16:9 dehnt sich die Karte, damit alle Orte sichtbar bleiben.
 - Das Schlussbild ist ganz zu sehen, darum steht der Text daneben statt darunter.
+- Der Bildbogen des Schlussbilds darf grösser als 2048 × 2048 sein (höchstens 4096): Er wird nur im Menü auf ein Canvas gezeichnet und kommt nie als Textur auf die Grafikkarte.
 - Eine Pause, während sich die Blende nach einem Sturz schliesst, geht ohne Countdown weiter, wie nach jedem Sturz.
 - Eine Unterbrechung vor dem Levelstart gilt als Pause, ausser man ist vor der Levelwahl zurück.
 
