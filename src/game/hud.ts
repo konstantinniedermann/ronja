@@ -6,16 +6,10 @@ import { SPIEL } from '../ui/texte'
 import type { Ansicht } from './ansicht'
 import { EBENE } from './effekte'
 import type { Kunst } from './kunst'
+import { PILLEN, type HudMasse } from './masse'
 import { SCHRIFT } from './schrift'
 
-export interface Notch {
-  oben: number
-  rechts: number
-  links: number
-}
 const KISSEN = 3
-/** Kleinste Tippfläche in CSS-Pixeln (Spec §9) plus Reserve */
-const KNOPF_CSS = 52
 
 type Bild = Phaser.GameObjects.Image
 
@@ -35,7 +29,7 @@ export class Hud {
   private readonly stoss = { herz: 0, knochen: 0, kissen: 0, serie: 0 }
   private serieAlpha = 0
   /** Unterwegs zur Anzeige, zählen erst bei der Ankunft */
-  readonly unterwegs = { knochen: 0, kissen: 0 }
+  readonly unterwegs = { herzen: 0, knochen: 0, kissen: 0 }
 
   constructor(szene: Phaser.Scene, kunst: Kunst) {
     const fest = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(
@@ -67,31 +61,23 @@ export class Hud {
     this.pause = fest(szene.add.image(0, 0, kunst.ui('pause')))
   }
 
-  richteEin(a: Ansicht, notch: Notch): void {
-    const k = (this.k = Math.min(1.5, Math.max(1, 0.72 / a.css)))
-    const links = Math.max(a.rand, notch.links / a.css) + 14
-    const rechts = a.breite - Math.max(a.rand, notch.rechts / a.css) - 12
-    const y = notch.oben / a.css + 12 + 24 * k
-    let x = links
-    const pille = (i: number, breite: number) => {
-      this.pillen[i]!.setPosition(x, y)
-        .setSize((breite * k) / (0.5 * k), 96)
-        .setScale(0.5 * k)
-      const anfang = x
-      x += (breite + 10) * k
-      return anfang
-    }
-    const h = pille(0, 134)
+  richteEin(a: Ansicht, m: HudMasse): void {
+    const k = (this.k = m.k)
+    const { y } = m
+    const [h, n, p] = m.pillen
+    this.pillen.forEach((b, i) =>
+      b
+        .setPosition(m.pillen[i]!, y)
+        .setSize(PILLEN[i]! * 2, 96)
+        .setScale(0.5 * k),
+    )
     this.herzen.forEach((b, i) => b.setPosition(h + (27 + i * 40) * k, y))
-    const n = pille(1, 130)
     this.knochen.setPosition(n + 30 * k, y)
     this.zahl.setPosition(n + 54 * k, y - 1).setFontSize(30 * k)
-    const p = pille(2, 144)
     this.kissen.forEach((b, i) => b.setPosition(p + (30 + i * 42) * k, y))
-    this.serie.setPosition(a.breite / 2, y + 62 * k)
-
-    const d = Math.max(56, KNOPF_CSS / a.css)
-    this.knopf = { x: rechts - d / 2, y: Math.max(y, notch.oben / a.css + 8 + d / 2), r: d / 2 }
+    this.serie.setPosition(a.breite / 2, m.leiste.oben + m.leiste.hoehe + 26 * k)
+    this.knopf = m.knopf
+    const d = m.knopf.r * 2
     this.scheibe.setPosition(this.knopf.x, this.knopf.y).setDisplaySize(d, d)
     this.pause.setPosition(this.knopf.x, this.knopf.y)
     this.passe(this.pause, d * (this.pause.texture.key === 'pauseknopf' ? 1 : 0.62))
@@ -118,10 +104,11 @@ export class Hud {
     const g = this.gezeigt
     const st = this.stoss
     for (const k of ['herz', 'knochen', 'kissen', 'serie'] as const) st[k] = Math.max(0, st[k] - dt * 3)
-    if (s.hearts !== g.herzen) {
+    const herzen = s.hearts - this.unterwegs.herzen
+    if (herzen !== g.herzen) {
       if (g.herzen >= 0) st.herz = 1
-      g.herzen = s.hearts
-      this.herzen.forEach((b, i) => b.setTexture(i < s.hearts ? this.key.herz : this.key.herz_leer))
+      g.herzen = herzen
+      this.herzen.forEach((b, i) => b.setTexture(i < herzen ? this.key.herz : this.key.herz_leer))
     }
     const knochen = s.bones - this.unterwegs.knochen
     if (knochen !== g.knochen) {
@@ -137,7 +124,7 @@ export class Hud {
     }
     // Das letzte Herz klopft: wenig Leben erkennt man auch ohne Farbe.
     this.herzen.forEach((b, i) => {
-      const klopft = s.hearts === 1 && i === 0 ? Math.max(0, Math.sin(zeit * 7)) * 0.16 : 0
+      const klopft = herzen === 1 && i === 0 ? Math.max(0, Math.sin(zeit * 7)) * 0.16 : 0
       this.passe(b, 36 * this.k * (1 + klopft + Math.sin(st.herz * Math.PI) * 0.35))
       b.rotation = Math.sin(st.herz * 18) * st.herz * 0.2
     })

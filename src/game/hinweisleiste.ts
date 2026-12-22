@@ -1,32 +1,35 @@
-// Hinweise als Sprechblase, dazu der tippende Finger, wenn das Spiel wartet.
+// Hinweise in einer festen Leiste oben, dazu der tippende Finger, wenn das Spiel wartet oder Ronja ansteht.
 import type Phaser from 'phaser'
 import type { LevelDef, SimState } from '../shared/types'
 import { HINWEISE } from '../ui/texte'
 import type { Ansicht } from './ansicht'
 import { EBENE } from './effekte'
+import type { HudMasse } from './masse'
+import type { Stau } from './stau'
 import { TINTE } from './stift'
 
-const DAUER = 4.2
+/** Sekunden */
+export const DAUER = 4.2
 const NACH_TIPP = 0.5
-const INNEN = 22
-const TEXTBREITE = 430
+const INNEN = 20
+const SCHRIFT = 25
+const KLEINSTE = 19
 
-export class Sprechblase {
+export class Hinweisleiste {
   private readonly grund: Phaser.GameObjects.NineSlice
-  private readonly zipfel: Phaser.GameObjects.Image
   private readonly text: Phaser.GameObjects.Text
   private readonly finger: Phaser.GameObjects.Image
   private readonly ringe: Phaser.GameObjects.Image[]
+  private platz: HudMasse['leiste'] = { links: 0, rechts: 400, oben: 0, hoehe: 72 }
+  private gezeigt = ''
   private gesehen = 0
   private rest = 0
   private auf = 0
-  private breite = 0
-  private hoehe = 0
-  private oben = 0
 
   constructor(
     szene: Phaser.Scene,
     private readonly level: LevelDef,
+    private readonly stau: Stau,
     schriftart: string,
   ) {
     const bild = (key: string) =>
@@ -36,19 +39,13 @@ export class Sprechblase {
       .setScrollFactor(0)
       .setDepth(EBENE.blase)
       .setVisible(false)
-    this.zipfel = bild('zipfel')
-      .setOrigin(0.3, 0)
-      .setDepth(EBENE.blase + 0.1)
-      .setScale(0.5)
     this.text = szene.add
       .text(0, 0, '', {
         fontFamily: schriftart,
-        fontSize: '27px',
+        fontSize: `${SCHRIFT}px`,
         fontStyle: '800',
         color: TINTE,
         align: 'center',
-        wordWrap: { width: TEXTBREITE },
-        lineSpacing: 2,
       })
       .setOrigin(0.5)
       .setScrollFactor(0)
@@ -60,18 +57,21 @@ export class Sprechblase {
       .setDepth(EBENE.blase + 0.3)
   }
 
-  richteEin(a: Ansicht, obenCss: number): void {
-    this.oben = obenCss / a.css + 78 * Math.min(1.5, Math.max(1, 0.72 / a.css))
+  richteEin(a: Ansicht, platz: HudMasse['leiste']): void {
+    this.platz = platz
     this.text.setResolution(a.zoom)
+    if (this.gezeigt) this.setze(this.gezeigt)
   }
 
-  /** Nach Rückkehr zum Checkpoint kommen Hinweise nochmals. */
-  zeichne(s: SimState, a: Ansicht, ronjaX: number, zeit: number, dt: number): void {
+  zeichne(s: SimState, a: Ansicht, zeit: number, dt: number): void {
+    // Nach Rückkehr zum Checkpoint kommen Hinweise nochmals.
     const n = s.hintsDone.length
     if (n > this.gesehen) this.zeige(this.level.hints[s.hintsDone[n - 1]!]!.textKey)
     this.gesehen = n
+    const hilfe = this.stau.hilfe
+    if (hilfe && (this.gezeigt !== hilfe || this.rest <= 0)) this.zeige(hilfe)
 
-    const wartet = s.status === 'wartet'
+    const wartet = s.status === 'wartet' || hilfe !== null
     if (wartet) this.rest = NACH_TIPP
     else this.rest -= dt
     const ziel = this.rest > 0 ? 1 : 0
@@ -79,24 +79,13 @@ export class Sprechblase {
     // Beim Schliessen früher weg, sonst bleibt ein winziger Strich stehen.
     const da = this.auf > (ziel ? 0.02 : 0.2)
     this.grund.setVisible(da)
-    this.zipfel.setVisible(da)
     this.text.setVisible(da)
     if (da) {
-      const links = a.rand + 16 + this.breite / 2
-      const x = Math.min(
-        Math.max(ronjaX + this.breite * 0.28, links),
-        a.breite - a.rand - 16 - this.breite / 2,
-      )
-      const y = this.oben + this.hoehe / 2 + Math.sin(zeit * 2.4) * 2
-      const g = this.auf * (1 + 0.12 * Math.sin(this.auf * Math.PI))
-      this.grund.setPosition(x, y).setScale(0.5 * g)
-      this.text.setPosition(x, y).setScale(g)
-      this.zipfel
-        .setPosition(
-          x + (Math.max(ronjaX + 14, x - this.breite / 2 + 34) - x) * g,
-          y + (this.hoehe / 2 - 4.2) * g,
-        )
-        .setScale(0.5 * g)
+      const { links, rechts, oben, hoehe } = this.platz
+      const x = (links + rechts) / 2
+      const y = oben + hoehe / 2
+      this.grund.setPosition(x, y).setScale(0.5 * this.auf)
+      this.text.setPosition(x, y).setScale(this.auf)
     }
 
     this.finger.setVisible(wartet)
@@ -117,20 +106,27 @@ export class Sprechblase {
   }
 
   private zeige(textKey: string): void {
-    const text = HINWEISE[textKey]
-    if (!text) return
-    this.text.setWordWrapWidth(TEXTBREITE).setText(text)
-    // Zeilen ähnlich lang statt eines einzelnen Worts am Schluss.
-    const hoch = this.text.height
-    for (let b = this.text.width - 12; b > 120; b -= 12)
-      if (this.text.setWordWrapWidth(b).height > hoch) {
-        this.text.setWordWrapWidth(b + 12)
-        break
-      }
-    this.breite = this.text.width + INNEN * 2
-    this.hoehe = this.text.height + INNEN * 1.4
-    this.grund.setSize(this.breite * 2, this.hoehe * 2)
+    if (!HINWEISE[textKey]) return
+    this.gezeigt = textKey
+    this.setze(textKey)
     this.rest = DAUER
     this.auf = 0
+  }
+
+  /** Text einpassen: höchstens zwei ähnlich lange Zeilen, sonst kleinere Schrift. */
+  private setze(textKey: string): void {
+    const { links, rechts, hoehe } = this.platz
+    const weit = rechts - links - INNEN * 2
+    const t = this.text.setText(HINWEISE[textKey]!)
+    let gross = SCHRIFT
+    do t.setFontSize(gross).setWordWrapWidth(weit)
+    while ((t.height > hoehe - 6 || t.width > weit) && --gross >= KLEINSTE)
+    const hoch = t.height
+    for (let b = t.width - 12; b > 120; b -= 12)
+      if (t.setWordWrapWidth(b).height > hoch) {
+        t.setWordWrapWidth(b + 12)
+        break
+      }
+    this.grund.setSize((t.width + INNEN * 2) * 2, Math.min(hoehe, Math.max(56, hoch + 14)) * 2)
   }
 }

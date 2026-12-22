@@ -1,6 +1,6 @@
 import { audio } from '../../audio/audio'
 import { punkteTeile, stars, type PunkteArt } from '../../shared/score'
-import { GAST, type LevelDef, type RunResult } from '../../shared/types'
+import { GAST, LETZTES_LEVEL, type LevelDef, type RunResult } from '../../shared/types'
 import { ortBild, ronja, sprite, wenigBewegung } from '../bilder'
 import { h, knopf, spaeter, zahl } from '../dom'
 import { symbol, type SymbolName } from '../symbole'
@@ -64,9 +64,9 @@ export function resultat(o: {
       punkte: teile[art],
       el: h(
         'li',
-        {},
+        { title: MENUE.teile[art] },
         symbol(ZEILEN[art]),
-        h('span', {}, MENUE.teile[art]),
+        h('span', { class: 'nur-vorlesen' }, MENUE.teile[art]),
         h('b', {}, `+${zahl(teile[art])}`),
       ),
     }))
@@ -89,21 +89,39 @@ export function resultat(o: {
       'div',
       { class: 'decke resultat-tafel' },
       stempel,
-      h('h2', { id: 'resultat-titel' }, alle ? MENUE.perfekt : MENUE.geschafft),
+      h(
+        'h2',
+        { id: 'resultat-titel', class: 'schleife' },
+        symbol('pfote'),
+        h('span', {}, lauf.level === LETZTES_LEVEL ? MENUE.finale : alle ? MENUE.perfekt : MENUE.geschafft),
+        symbol('pfote'),
+      ),
       h('ul', { class: 'ergebnis-sterne' }, ...sterne.map((s) => s.el)),
       gewertet
         ? h(
             'div',
             { class: 'punkte' },
-            h('ul', { class: 'zeilen' }, ...zeilen.map((z) => z.el)),
             h(
-              'div',
+              'p',
               { class: 'summe' },
-              h('span', {}, MENUE.punkte),
               summe,
-              !neuerBestwert &&
-                bestwert !== undefined &&
-                h('span', { class: 'bestwert' }, MENUE.bestwert(zahl(bestwert))),
+              h(
+                'span',
+                { class: 'summe-text' },
+                h('span', {}, MENUE.punkte),
+                !neuerBestwert &&
+                  bestwert !== undefined &&
+                  h('span', { class: 'bestwert' }, MENUE.bestwert(zahl(bestwert))),
+              ),
+            ),
+            h(
+              'ul',
+              // Mehr als vier teilen sich gleichmässig auf zwei Reihen auf.
+              {
+                class: 'zeilen',
+                style: `--je: ${zeilen.length > 4 ? Math.ceil(zeilen.length / 2) : zeilen.length}`,
+              },
+              ...zeilen.map((z) => z.el),
             ),
           )
         : h('p', { class: 'tutorial-fertig' }, MENUE.tutorialFertig),
@@ -112,9 +130,9 @@ export function resultat(o: {
       'div',
       { class: 'fussleiste' },
       knopf(MENUE.levelauswahl, o.levels, { symbol: 'karte', rund: true }),
-      knopf(MENUE.nochmalSpielen, o.nochmal, { symbol: 'nochmal' }),
-      gewertet && knopf(MENUE.teilen, o.teilen, { symbol: 'teilen' }),
-      gewertet && knopf(MENUE.bestenliste, o.bestenliste, { symbol: 'pokal' }),
+      gewertet && knopf(MENUE.bestenliste, o.bestenliste, { symbol: 'pokal', rund: true }),
+      gewertet && knopf(MENUE.teilen, o.teilen, { symbol: 'teilen', rund: true }),
+      knopf(MENUE.nochmalSpielen, o.nochmal, { symbol: 'nochmal', art: 'still' }),
       knopf(MENUE.weiter, o.weiter, { symbol: 'weiter', art: 'haupt' }),
     ),
     h('p', { class: 'nur-vorlesen', role: 'status' }, gewertet && `${zahl(score)} ${MENUE.punkte} ${im}`),

@@ -67,5 +67,7 @@ export const LAUF: RunResult = {
   noHit: true,
   helped: false,
 }
+export const beruehreZiel = (page: Page, r: Partial<RunResult>) =>
+  page.evaluate((lauf) => window.__attrappe!.cb.onZiel(lauf), { ...LAUF, ...r })
 export const beende = (page: Page, r: Partial<RunResult>) =>
   page.evaluate((lauf) => window.__attrappe!.cb.onFinish(lauf), { ...LAUF, ...r })

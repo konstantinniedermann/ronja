@@ -3,20 +3,24 @@ import Phaser from 'phaser'
 import { TILE } from '../sim/constants'
 import { continueRun, createSim, step, toResult } from '../sim/sim'
 import { PUNKTE } from '../shared/score'
-import type { Input, LevelDef, SimEvent, SimState } from '../shared/types'
+import { SPIEL } from '../ui/texte'
+import { LETZTES_LEVEL, type Input, type LevelDef, type SimEvent, type SimState } from '../shared/types'
 import { berechneAnsicht, type Ansicht } from './ansicht'
 import { Blende, Ladeanzeige } from './blende'
 import { EBENE, Effekte } from './effekte'
 import type { TapInput } from './eingabe'
-import { Hud, type Notch } from './hud'
+import { Hinweisleiste } from './hinweisleiste'
+import { Hud } from './hud'
 import { Kamera } from './kamera'
 import { Kunst } from './kunst'
+import { hudMasse, type Notch } from './masse'
 import type { Messung } from './messung'
 import { Objekte } from './objekte'
 import { RonjaBild } from './ronja'
-import { schriftAnlegen } from './schrift'
-import { Sprechblase } from './sprechblase'
+import { SCHRIFT, schriftAnlegen } from './schrift'
+import { Stau } from './stau'
 import { Takt } from './takt'
+import { kontakt, umarmung } from './umarmung'
 import type { GameCallbacks } from './vertrag'
 import { Welt } from './welt'
 import { F, zeichenAnlegen } from './zeichen'
@@ -50,7 +54,12 @@ const AUF = 0.42
 const HALT_KO = 0.05
 const HALT_TREFFER = 0.07
 const ENDE_ZIEL = 1.5
+/** Im letzten Level: Die Geräte fliehen, die Decke fällt. Ein Tipp geht weiter, aber nicht der letzte Sprungtipp. */
+const ENDE_FINALE = 2.3
+const FINALE_MINDESTENS = 0.5
 const ENDE_LEER = 1
+/** Countdown nach einer Pause */
+const ANLAUF = 1.05
 const LAENGSTES_BILD = 100
 const BUNT = [0xff5d73, 0xffd93d, 0x5ec8f2, 0x7ed36a, 0xc58bf2]
 const GOLD = 0xffd93d
@@ -73,6 +82,8 @@ export class SpielSzene extends Phaser.Scene {
   private zeit = 0
   private halt = 0
   private rest = 0
+  /** Sekunden bis es nach einer Pause weitergeht */
+  private anlauf = 0
   private boden = 0
   private herzTakt = 0
   private gehuepft = false
@@ -86,7 +97,9 @@ export class SpielSzene extends Phaser.Scene {
   private ronja!: RonjaBild
   private fx!: Effekte
   private hud!: Hud
-  private blase!: Sprechblase
+  private countdown!: Phaser.GameObjects.BitmapText
+  private stau!: Stau
+  private hinweise!: Hinweisleiste
   private blende!: Blende
   private schreck!: Phaser.GameObjects.Image
   private raender: Phaser.GameObjects.Image[] = []
@@ -109,7 +122,7 @@ export class SpielSzene extends Phaser.Scene {
     this.lader = null
     this.raender = []
     this.bandStelle = 0
-    this.halt = this.rest = this.zeit = 0
+    this.halt = this.rest = this.zeit = this.anlauf = 0
     this.takt.leeren()
     this.neueGroesse = this.frisch = true
     this.u.messung.leeren()
@@ -157,7 +170,15 @@ export class SpielSzene extends Phaser.Scene {
     this.objekte = new Objekte(this, level, kunst, this.fx)
     this.ronja = new RonjaBild(this, level, kunst)
     this.hud = new Hud(this, kunst)
-    this.blase = new Sprechblase(this, level, this.u.schriftart)
+    this.countdown = this.add
+      .bitmapText(0, 0, SCHRIFT, '', 150)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(EBENE.blase)
+      .setTint(GOLD)
+      .setVisible(false)
+    this.stau = new Stau()
+    this.hinweise = new Hinweisleiste(this, level, this.stau, this.u.schriftart)
     this.schreck = this.add
       .image(0, 0, 'schreck', '0')
       .setOrigin(0)
@@ -194,7 +215,10 @@ export class SpielSzene extends Phaser.Scene {
 
   /** Nimmt das Spiel gerade Tipps an? */
   get spielt(): boolean {
-    return !this.pausiert && (this.phase === 'laeuft' || this.phase === 'sturz')
+    return !this.pausiert && (this.phase === 'laeuft' || this.phase === 'sturz' || this.imFinale)
+  }
+  private get imFinale(): boolean {
+    return this.phase === 'ende' && this.neu.status === 'ziel' && this.level.id === LETZTES_LEVEL
   }
   /** Läuft etwas, das eine Pause anhalten kann? */
   get haltbar(): boolean {
@@ -220,15 +244,20 @@ export class SpielSzene extends Phaser.Scene {
   wecke(): void {
     this.bilderBisSchlaf = 2
   }
+  /** Nach einer Pause. Mitten im Lauf zählt es erst herunter, damit niemand überrumpelt wird. */
   setzeFort(): void {
     if (this.phase === 'fehler') {
       this.scene.restart(this.auftrag!)
       return
     }
     this.pausiert = false
+    this.zaehleHerunter()
     // Die Zeit der Pause zählt nicht; der angefangene Tick bleibt, sonst spränge das Bild zurück.
     this.frisch = true
     this.u.tap.cancelAll()
+  }
+  private zaehleHerunter(): void {
+    if (this.phase === 'laeuft' && this.neu.status === 'laeuft') this.anlauf = ANLAUF
   }
   nochmal(): void {
     if (this.phase !== 'fertig' || this.neu.status !== 'leer') return
@@ -236,6 +265,7 @@ export class SpielSzene extends Phaser.Scene {
     this.ronja.blinke(true)
     this.erscheine()
     this.setzeFort()
+    this.anlauf = 0
   }
   groesseGeaendert(): void {
     this.neueGroesse = true
@@ -266,8 +296,9 @@ export class SpielSzene extends Phaser.Scene {
     this.cameras.main.setViewport(0, 0, b, h).setOrigin(0, 0).setZoom(a.zoom).setScroll(0, 0)
     if (!this.welt || this.lader || this.phase === 'laden') return
     this.welt.richteEin(a)
-    this.hud.richteEin(a, this.u.notch())
-    this.blase.richteEin(a, this.u.notch().oben)
+    const masse = hudMasse(a, this.u.notch())
+    this.hud.richteEin(a, masse)
+    this.hinweise.richteEin(a, masse.leiste)
     this.schreck.setDisplaySize(a.breite, a.hoehe)
     this.raender.forEach((r, i) =>
       r
@@ -298,6 +329,12 @@ export class SpielSzene extends Phaser.Scene {
     }
     this.bilderBisSchlaf = 2
 
+    this.anlauf = Math.max(0, this.anlauf - ms / 1000)
+    if (this.anlauf > 0) {
+      this.u.tap.cancelAll()
+      this.zeichne(0, 0)
+      return
+    }
     const dt = (ms / 1000) * this.u.tempo
     const ruht = this.laufe(dt)
     this.zeichne(ruht ? 0 : dt, dt)
@@ -320,7 +357,10 @@ export class SpielSzene extends Phaser.Scene {
     if (this.phase === 'ende') {
       this.rest -= dt
       if (this.neu.status === 'ziel') this.feiere(dt)
-      if (this.rest <= 0) this.beende()
+      const tippt = tap.wartend
+      tap.cancelAll()
+      if (this.rest <= 0 || (tippt && this.imFinale && this.rest < ENDE_FINALE - FINALE_MINDESTENS))
+        this.beende()
       return false
     }
 
@@ -339,7 +379,7 @@ export class SpielSzene extends Phaser.Scene {
       this.ronja.stosse(0.12)
       this.fx.streue(F.funke, 3, p.x, p.y - 6, { tempo: 90, dauer: 0.3, gross: 0.4 })
     }
-    if (this.neu.status === 'schmust') this.feiere(dt)
+    if (umarmung(this.neu)?.phase === 'arme') this.feiere(dt)
     return false
   }
 
@@ -362,10 +402,14 @@ export class SpielSzene extends Phaser.Scene {
       if (e.type === 'ko') kos--
       this.zeigeEreignis(e, s.chain - kos)
       this.u.cb.onEvent(e)
+      // Ab der Berührung ändert sich nichts mehr am Resultat; wer jetzt geht, behält es.
+      if (e.type === 'ziel') this.u.cb.onZiel(toResult(s, this.level))
     }
+    if (kontakt(s)) this.zeigeKontakt()
+    this.stau.tick(s)
     if (s.status === 'ziel' || s.status === 'leer') {
       this.phase = 'ende'
-      this.rest = s.status === 'ziel' ? ENDE_ZIEL : ENDE_LEER
+      this.rest = s.status === 'leer' ? ENDE_LEER : this.imFinale ? ENDE_FINALE : ENDE_ZIEL
       this.u.tap.cancelAll()
     } else if (this.phase === 'sturz') {
       // Das Spiel ist schon wieder am Checkpoint; gezeigt wird noch der Sturz.
@@ -488,15 +532,8 @@ export class SpielSzene extends Phaser.Scene {
       case 'checkpoint':
       case 'ziel':
         ronja.blinke(false)
-        fx.streue(F.herz, 9, x, y - 112, { weite: 3.6, tempo: 210, dauer: 0.9, gross: 0.46, g: 60 })
-        if (e.type === 'ziel') {
-          this.amZiel = true
-          this.objekte.feiere()
-        } else if (this.neu.hearts > this.alt.hearts) {
-          const ziel = hud.zielHerz(this.neu.hearts - 1)
-          const f = { key: ['fx'], frame: [F.herz], fps: 1, loop: true }
-          fx.fliege(f, ...this.imBild(x, y - 80), ziel.x, ziel.y, 0.6, () => {})
-        }
+        // Alles Weitere erst, wenn sie in den Armen ist: zeigeKontakt.
+        hud.unterwegs.herzen = this.neu.hearts - this.alt.hearts
         break
       case 'sofa':
         this.objekte.stoss(e.id)
@@ -529,6 +566,21 @@ export class SpielSzene extends Phaser.Scene {
       }
       case 'leer':
         break
+    }
+  }
+
+  /** Ronja ist in den Armen angekommen. */
+  private zeigeKontakt(): void {
+    const { fx, hud, neu } = this
+    const { x, y } = neu.player
+    fx.streue(F.herz, 9, x, y - 112, { weite: 3.6, tempo: 210, dauer: 0.9, gross: 0.46, g: 60 })
+    if (neu.entities.some((e) => e.kind === 'ziel' && e.phase === 'aktiv')) {
+      this.amZiel = true
+      this.objekte.feiere()
+    } else if (hud.unterwegs.herzen > 0) {
+      const ziel = hud.zielHerz(neu.hearts - 1)
+      const f = { key: ['fx'], frame: [F.herz], fps: 1, loop: true }
+      fx.fliege(f, ...this.imBild(x, y - 80), ziel.x, ziel.y, 0.6, () => (hud.unterwegs.herzen = 0))
     }
   }
 
@@ -573,10 +625,24 @@ export class SpielSzene extends Phaser.Scene {
     this.ronja.zeichne(neu, x, y, t, this.zeit, dt)
     this.fx.bewege(dt)
     this.hud.zeichne(this.danach ?? neu, this.zeit, dt)
-    this.blase.zeichne(neu, a, x - kam.x, this.zeit, dt)
+    this.hinweise.zeichne(neu, a, this.zeit, dt)
     this.blende.zeichne(a, x - kam.x, Math.min(y - 24 - kam.y, a.hoehe - 40), dt)
+    this.zeichneCountdown()
     const rot = this.schreck
     rot.setVisible(rot.alpha > 0.02)
     if (rot.visible) rot.alpha *= Math.exp(-dt * 4)
+  }
+
+  private zeichneCountdown(): void {
+    const da = this.anlauf > 0 && !this.pausiert
+    this.countdown.setVisible(da)
+    if (!da) return
+    const n = SPIEL.countdown.length
+    const stelle = (1 - this.anlauf / ANLAUF) * n
+    const nr = Math.min(n - 1, Math.floor(stelle))
+    this.countdown
+      .setText(SPIEL.countdown[nr]!)
+      .setPosition(this.a.breite / 2, this.a.hoehe * 0.42)
+      .setScale(1.25 - (stelle - nr) * 0.35)
   }
 }

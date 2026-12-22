@@ -15,6 +15,7 @@ export const HINWEISE: Record<string, string> = {
   surfbrett: 'Das Surfbrett trägt dich übers Wasser.',
   backofen: 'Der Ofen glüht? Gleich wird es heiss!',
   eis: 'Auf Eis: Spring vor der Kante!',
+  stufe: 'Tippen: Ronja springt hoch!',
 }
 
 /** Anzeige während des Spiels. */
@@ -23,6 +24,8 @@ export const SPIEL = {
   laden: 'Ronja kommt gleich …',
   serie: 'Serie',
   ladefehler: 'Das Level liess sich nicht laden.',
+  /** Nach einer Pause, zusammen rund eine Sekunde */
+  countdown: ['3', '2', '1'],
 }
 
 /** Menüs. */
@@ -81,6 +84,7 @@ export const MENUE = {
 
   geschafft: 'Geschafft!',
   perfekt: 'Perfekt!',
+  finale: 'Decke gerettet!',
   gastFreut: (name: string) => `${name} wedelt dir zu`,
   stern: { ziel: 'Am Ziel', fehlerfrei: 'Fehlerfrei', kissen: 'Alle Kissen' },
   punkte: 'Punkte',

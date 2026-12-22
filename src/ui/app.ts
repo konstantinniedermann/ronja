@@ -2,7 +2,7 @@
 import { audio } from '../audio/audio'
 import type { GameHandle, StartGame } from '../game/vertrag'
 import { stars } from '../shared/score'
-import type { LevelDef, LevelId, RunResult } from '../shared/types'
+import { LETZTES_LEVEL, type LevelDef, type LevelId, type RunResult } from '../shared/types'
 import { LEVEL_VORGABEN } from '../sim/constants'
 import { benenne, eintragen, pruefeNick } from './bestenliste'
 import { ladeVor, wenigBewegung } from './bilder'
@@ -43,7 +43,6 @@ const TIPPSPERRE_MS = 400
 const TIPPSPERRE_NACH_LAUF_MS = 600
 /** So lange darf das Laden stillstehen, bis es als gescheitert gilt. */
 const STILLSTAND_MS = 20_000
-const LETZTES_LEVEL: LevelId = 5
 
 export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): void {
   const anschluesse = { ...STANDARD, ...ersatz }
@@ -65,6 +64,8 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   let ladend: { fortschritt(anteil: number): void; gescheitert(e: Error): void } | undefined
   /** Nur in diesem Zustand gelten Meldungen aus dem Spiel. */
   let imLauf = false
+  /** Resultat dieses Laufs, sobald es gespeichert ist */
+  let gespeichert: ResultatDaten | undefined
   let aktuell: LevelId = 0
   let ladevorgang = 0
   let nachNameGefragt = false
@@ -299,6 +300,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
             if (ladend) ladend.gescheitert(new Error('Level nicht geladen'))
             else if (imLauf) zeigePause()
           },
+          onZiel: amZiel,
           onFinish: beendet,
           onEmpty: () => imLauf && zeigeNochmal(),
           onEvent: (e) => imLauf && audio.play(e.type),
@@ -323,6 +325,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   }
 
   function spiele(id: LevelId) {
+    gespeichert = undefined
     bereit = false
     spiel?.play(id)
   }
@@ -467,15 +470,22 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     zeigeDialog(el, zeigeLevels, { sperre: TIPPSPERRE_NACH_LAUF_MS })
   }
 
-  function beendet(lauf: RunResult) {
-    if (!imLauf || !levels) return
-    imLauf = false
-    spiel?.pause()
-    root.classList.remove('spielt')
+  /** Speichert den Lauf bei der Berührung des Ziels; gezeigt wird das Resultat erst nach der Feier. */
+  function amZiel(lauf: RunResult): ResultatDaten | undefined {
+    if (!imLauf || !levels) return undefined
+    if (gespeichert) return gespeichert
     const level = levels[lauf.level]
     const { profil, score, neuerBestwert } = eintragen(aktiv(), lauf, level, Date.now())
     aendere(profil)
-    const daten = { lauf, level, score, neuerBestwert, bestwert: profil.best[lauf.level]?.score }
+    return (gespeichert = { lauf, level, score, neuerBestwert, bestwert: profil.best[lauf.level]?.score })
+  }
+
+  function beendet(lauf: RunResult) {
+    const daten = amZiel(lauf)
+    if (!daten) return
+    imLauf = false
+    spiel?.pause()
+    root.classList.remove('spielt')
     if (lauf.level < LETZTES_LEVEL) return zeigeResultat(daten)
     const schluss = geschichte(SCHLUSS, () => zeigeResultat(daten))
     zeige(schluss, () => zeigeResultat(daten), TIPPSPERRE_NACH_LAUF_MS)

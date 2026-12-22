@@ -2,6 +2,7 @@
 // Koordinaten: px, y nach unten, Zeile 0 oben. Alle Positionen (auch Ronja) meinen die Mitte der Unterkante.
 
 export type LevelId = 0 | 1 | 2 | 3 | 4 | 5
+export const LETZTES_LEVEL: LevelId = 5
 export type WorldId = 'haus' | 'garten' | 'wald' | 'bach' | 'dorf' | 'berge'
 export type EnemyKind = 'waschmaschine' | 'tumbler' | 'geschirrspueler' | 'backofen'
 export type TileKind = 'leer' | 'boden' | 'einweg' | 'wasser' | 'eis'
@@ -158,8 +159,15 @@ export type RandArt = 'rand_links' | 'rand_rechts' | 'rand_links_tief' | 'rand_r
 export interface WorldArt {
   /** hinten, Mitte, vorne; je 2048 × 1024, waagrecht nahtlos, die hinterste deckend */
   layers: [string, string, string]
+  /** Weitere Bilder der mittleren Ebene. Gezeigt wird layers[1], mitte[0], mitte[1], … und von vorn; jede Kante passt an jede. */
+  mitte?: string[]
   /** Bilddateien 384 × 96 (4 Kacheln breit, nahtlos): Kachel in Spalte c zeigt Ausschnitt c % 4 */
   tiles: Record<TileArt, string> & Partial<Record<RandArt, string>>
+  /**
+   * Füllung der Bodenlücken, 512 × 512, waagrecht nahtlos, Massstab wie `tiles`. Beginnt an der Bodenoberkante
+   * mit einer unregelmässigen Kante; die unterste Zeile ist einfarbig und wird nach unten fortgesetzt.
+   */
+  abgrund?: string
   /** Schlüssel in `sprites`. rand_*: 96 × 96, transparent, über der äussersten Bodenkachel */
   deko: string[]
 }
@@ -173,6 +181,8 @@ export interface Manifest {
   /** Vorschaubild je Welt für die Levelauswahl, 384 × 384 */
   orte: Record<WorldId, string>
   story: [string, string, string, string]
+  /** Hintergrund des Titelbilds ohne Ronja, 2048 × 1152 */
+  titel?: string
   ui: Record<UiArt, string>
 }
 

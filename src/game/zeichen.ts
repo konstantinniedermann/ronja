@@ -1,4 +1,4 @@
-// Feste Zeichen für Effekte und Anzeige: Staub, Sterne, Warnschild, Finger, Sprechblase.
+// Feste Zeichen für Effekte und Anzeige: Staub, Sterne, Warnschild, Finger, Hinweisleiste.
 import type Phaser from 'phaser'
 import { TINTE, bogen, fuelle, herzPfad, kasten, oval, sternPfad, strich, type Stift } from './stift'
 
@@ -119,15 +119,6 @@ export function zeichenAnlegen(t: Phaser.Textures.TextureManager): void {
     s.fill()
   })
   bogen(t, 'blase', 96, 96, 1, (s) => kasten(s, 5, 5, 86, 86, 32, '#fffdf6', 8))
-  bogen(t, 'zipfel', 64, 56, 1, (s) => {
-    s.beginPath()
-    s.moveTo(8, 0)
-    s.quadraticCurveTo(14, 34, 4, 50)
-    s.quadraticCurveTo(40, 38, 54, 0)
-    fuelle(s, '#fffdf6', 8)
-    s.fillStyle = '#fffdf6'
-    s.fillRect(0, 0, 64, 5)
-  })
   bogen(t, 'pauseknopf', 128, 128, 1, (s) => {
     oval(s, 64, 64, 56, 56, '#fffdf6', 9)
     kasten(s, 43, 39, 14, 50, 6, TINTE, 0)

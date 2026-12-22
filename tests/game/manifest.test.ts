@@ -27,7 +27,13 @@ function hatBilder(seiten: string[], bilder: string[]): boolean {
 
 it('jede Bilddatei im Manifest existiert', () => {
   const dateien = [
-    ...Object.values(m.worlds).flatMap((w) => [...w.layers, ...Object.values(w.tiles)]),
+    ...Object.values(m.worlds).flatMap((w) => [
+      ...w.layers,
+      ...Object.values(w.tiles),
+      ...(w.mitte ?? []),
+      ...(w.abgrund ? [w.abgrund] : []),
+    ]),
+    ...(m.titel ? [m.titel] : []),
     ...Object.values(m.orte),
     ...m.story,
     ...Object.values(m.ui),

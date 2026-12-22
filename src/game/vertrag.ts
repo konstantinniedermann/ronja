@@ -4,6 +4,9 @@ import type { LevelId, RunResult, SimEvent } from '../shared/types'
 export interface GameCallbacks {
   /** Kommt es statt `onLaden(1)`, liess sich das Level nicht laden. */
   onPause(grund: 'knopf' | 'app' | 'hochformat'): void
+  /** Genau einmal je Lauf, sobald Ronja das Ziel berührt: Das Resultat steht fest und soll jetzt gespeichert werden. */
+  onZiel(r: RunResult): void
+  /** Dasselbe Resultat nach der Feier: jetzt zeigen. Bleibt aus, wer vorher geht. */
   onFinish(r: RunResult): void
   onEmpty(): void
   /** Die Menüs spielen dazu den Ton ab. */
@@ -15,6 +18,7 @@ export interface GameHandle {
   play(id: LevelId): void
   /** Hält an, ohne `onPause` zu melden. Mehrfach aufrufbar. Während des Ladens gilt es, sobald geladen ist. */
   pause(): void
+  /** Mitten im Lauf geht es erst nach einem kurzen Countdown weiter. */
   resume(): void
   /** Nach `onEmpty`: weiter am letzten Checkpoint mit vollen Herzen. */
   continueRun(): void

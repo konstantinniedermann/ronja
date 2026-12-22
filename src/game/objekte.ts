@@ -1,7 +1,6 @@
 // Geräte, Menschen, Knochen, Kissen, Sofas und Plattformen. Zeichnet den Zustand, entscheidet nichts.
 import type Phaser from 'phaser'
 import {
-  HUG_TICKS,
   KLAPPE_ZU,
   OFEN_AUS,
   OFEN_WARNUNG,
@@ -9,25 +8,27 @@ import {
   WASCHMASCHINE_FLUG,
   WASCHMASCHINE_TAKT,
 } from '../sim/constants'
-import { GAST, type EntityState, type LevelDef, type SimState } from '../shared/types'
+import { GAST, LETZTES_LEVEL, type EntityState, type LevelDef, type SimState } from '../shared/types'
 import type { Ansicht } from './ansicht'
-import { LETZTES_LEVEL } from './bedarf'
 import { EBENE, type Effekte } from './effekte'
 import { bildNummer, zeigeBild, type Bildfolge, type Kunst } from './kunst'
+import { flaecheUnter, legeSchatten } from './schatten'
+import { umarmung } from './umarmung'
 import { F, FX } from './zeichen'
 
 const S = 0.5
-/** Ticks, bis Ronja in den Armen liegt, und Ticks fürs Loslassen am Ende. */
-export const IN_DIE_ARME = 12
-export const LOSLASSEN = 9
+/** So viele Sekunden federt eine Umarmung nach. */
+const STAUCHEN = 0.35
 const RUETTELN = 26
+/** Kuscheldecke neben dem Ziel: wo sie liegt, wie hoch sie fliegt und wo sie auf Ronja landet. */
+const DECKE = { start: -112, x: -14, hoch: 250, y: -22 }
 const KLAPPE_WARNT = 20
 const RAND = 320
 
 interface Figur {
   i: number
   bild: Phaser.GameObjects.Image
-  /** zweites Bild zum weichen Überblenden (Umarmung) */
+  /** Mensch mit Ronja in den Armen */
   ueber: Phaser.GameObjects.Image
   schatten: Phaser.GameObjects.Image
   schild: Phaser.GameObjects.Image
@@ -50,7 +51,8 @@ const TIEFE: Partial<Record<EntityState['kind'], number>> = {
   sofa: EBENE.mensch,
   plattform: EBENE.kachel + 0.5,
 }
-const MIT_SCHATTEN = new Set(['waschmaschine', 'tumbler', 'geschirrspueler', 'backofen', 'checkpoint'])
+const GERAETE = new Set<string>(['waschmaschine', 'tumbler', 'geschirrspueler', 'backofen'])
+const MIT_SCHATTEN = new Set<string>([...GERAETE, 'checkpoint'])
 
 export class Objekte {
   private readonly frei: Figur[] = []
@@ -59,10 +61,13 @@ export class Objekte {
   private readonly gast: Phaser.GameObjects.Image
   private readonly gastFolge: Bildfolge
   private readonly decke: Phaser.GameObjects.Image | null = null
+  private readonly deckeFolge: Bildfolge | null = null
   private readonly ziel: { x: number; y: number }
   /** Sekunden seit Ankunft am Ziel, -1 davor */
   private feier = -1
   private puff = 0
+  /** Sekunden seit Beginn der Flucht im letzten Level, -1 davor */
+  private flucht = -1
 
   constructor(
     private readonly szene: Phaser.Scene,
@@ -85,8 +90,9 @@ export class Objekte {
     this.gastFolge = kunst.sprite(`hund_${GAST[level.id]}`)
     this.gast = szene.add.image(0, 0, FX).setDepth(EBENE.mensch + 0.5)
     if (level.id === LETZTES_LEVEL) {
-      this.decke = szene.add.image(this.ziel.x - 112, this.ziel.y, FX).setDepth(EBENE.mensch + 0.6)
-      zeigeBild(this.decke, kunst.sprite('decke'), 0)
+      this.decke = szene.add.image(this.ziel.x + DECKE.start, this.ziel.y, FX).setDepth(EBENE.mensch + 0.6)
+      this.deckeFolge = kunst.sprite('decke')
+      zeigeBild(this.decke, this.deckeFolge, 0)
       this.decke.setScale(S)
     }
   }
@@ -98,12 +104,14 @@ export class Objekte {
   }
   feiere(): void {
     this.feier = 0
+    if (this.decke) this.flucht = 0
   }
 
   zeichne(alt: SimState, neu: SimState, anteil: number, x: number, a: Ansicht, zeit: number, dt: number) {
     const mitte = x + a.breite / 2
     const weit = a.breite / 2 + RAND
     this.puff += dt
+    if (this.flucht >= 0) this.flucht += dt
     const puffen = this.puff > 0.13
     if (puffen) this.puff = 0
     for (let i = 0; i < neu.entities.length; i++) {
@@ -125,7 +133,7 @@ export class Objekte {
       }
       f.seit += dt
       f.wucht = Math.max(0, f.wucht - dt * 2.6)
-      this.stelle(f, e, ex, ey, neu, zeit + i * 0.37, puffen)
+      this.stelle(f, e, ex, ey, neu, anteil, zeit + i * 0.37, puffen)
     }
     this.zeichneGast(mitte, weit, zeit, dt)
   }
@@ -152,11 +160,17 @@ export class Objekte {
     const tiefe = TIEFE[e.kind] ?? EBENE.objekt
     f.bild.setDepth(tiefe).setVisible(true).setAlpha(1).setRotation(0).setScale(S)
     f.ueber.setDepth(tiefe + 0.1).setVisible(false)
-    f.schatten.setVisible(MIT_SCHATTEN.has(e.kind)).setPosition(e.x, this.level.entities[i]!.y + 1)
-    f.schatten.setScale((SIZE[e.kind][0] + 14) / 128, 0.45)
+    f.schatten.setVisible(false)
+    if (MIT_SCHATTEN.has(e.kind)) this.lege(f, e, e.x)
     f.schild.setVisible(false)
     this.belegt[i] = f
     return f
+  }
+
+  private lege(f: Figur, e: EntityState, x: number): void {
+    const breite = SIZE[e.kind][0]
+    const flaeche = flaecheUnter(this.level, [], x, this.level.entities[f.i]!.y, breite / 2, breite)
+    legeSchatten(f.schatten, flaeche, x, (breite + 14) / 128, 0.45)
   }
 
   private gibFrei(i: number, f: Figur): void {
@@ -186,7 +200,16 @@ export class Objekte {
       })
   }
 
-  private stelle(f: Figur, e: EntityState, x: number, y: number, s: SimState, zeit: number, puffen: boolean) {
+  private stelle(
+    f: Figur,
+    e: EntityState,
+    x: number,
+    y: number,
+    s: SimState,
+    anteil: number,
+    zeit: number,
+    puffen: boolean,
+  ) {
     const folgen = this.folgen[f.i]!
     const b = f.bild
     let folge = folgen.ruhe
@@ -267,8 +290,21 @@ export class Objekte {
       }
       case 'checkpoint':
       case 'ziel':
-        this.umarme(f, e, x, y, s, zeit)
+        this.umarme(f, e, x, y, s, anteil, zeit)
         return
+    }
+
+    const flieht = this.flucht >= 0 && GERAETE.has(e.kind)
+    if (flieht) {
+      // Kurz erschrecken, dann hüpfend nach links davon.
+      const t = Math.max(0, this.flucht - 0.15)
+      folge = folgen.ruhe
+      sx = sy = 1
+      warnt = this.flucht < 0.5 ? 1 : 0
+      dx = -300 * t - 420 * t * t
+      dy = -Math.abs(Math.sin(this.flucht * 13)) * 22
+      dreh = -0.14 + Math.sin(this.flucht * 13) * 0.08
+      if (puffen && t > 0) this.fx.staub(x + dx + 24, y, 1, -0.5, 90)
     }
 
     const bild = folge === folgen.ruhe ? zeit : f.seit
@@ -276,40 +312,34 @@ export class Objekte {
     b.setPosition(x + dx, y + dy)
       .setScale(S * sx, S * sy)
       .setRotation(dreh)
-    if (f.schatten.visible) f.schatten.x = x
+    if (e.vx !== 0 || flieht) this.lege(f, e, x + dx)
 
     f.schild.setVisible(warnt > 0)
     if (warnt > 0) {
       if (f.schild.texture.key !== 'achtung') f.schild.setTexture('achtung', '0')
       const h = SIZE[e.kind][1]
       f.schild
-        .setPosition(x, y + dy - h * sy - 26 - Math.abs(Math.sin(zeit * 12)) * 5)
+        .setPosition(x + dx, y + dy - h * sy - 26 - Math.abs(Math.sin(zeit * 12)) * 5)
         .setScale(0.36 + 0.06 * Math.sin(zeit * 18))
     }
   }
 
-  private umarme(f: Figur, e: EntityState, x: number, y: number, s: SimState, zeit: number) {
+  private umarme(f: Figur, e: EntityState, x: number, y: number, s: SimState, anteil: number, zeit: number) {
     const folgen = this.folgen[f.i]!
     zeigeBild(f.bild, folgen.ruhe, bildNummer(folgen.ruhe, zeit))
     f.bild.setPosition(x, y)
 
     const hier = e.phase === 'aktiv' && Math.abs(s.player.x - e.x) < SIZE[e.kind][0]
-    const drin = hier && (s.status === 'schmust' || (e.kind === 'ziel' && s.status === 'ziel'))
-    let deck = 0
+    const u = hier ? umarmung(s, anteil) : null
+    const drin = u?.phase === 'arme'
+    f.ueber.setVisible(drin)
+    f.bild.setVisible(!drin)
     if (drin) {
-      const t = HUG_TICKS - s.hugTicks
-      deck = Math.min(1, Math.max(0, (t - IN_DIE_ARME + 4) / 6))
-      if (e.kind === 'checkpoint') deck = Math.min(deck, s.hugTicks / LOSLASSEN)
-    }
-    f.ueber.setVisible(deck > 0)
-    f.bild.setAlpha(deck >= 1 ? 0 : 1)
-    if (deck > 0) {
       zeigeBild(f.ueber, folgen.umarmt, bildNummer(folgen.umarmt, zeit))
-      const druck = 1 + Math.sin(zeit * 9) * 0.012
-      f.ueber
-        .setPosition(x, y)
-        .setAlpha(deck)
-        .setScale(S * druck, S * (2 - druck))
+      // Der Schwung des Aufpralls staucht beide kurz.
+      const wucht = Math.max(0, 1 - u.weg / STAUCHEN)
+      const druck = 1 + Math.sin(zeit * 9) * 0.012 + Math.cos(u.weg * 22) * wucht * 0.13
+      f.ueber.setPosition(x, y).setScale(S * druck, S * (2 - druck))
     }
 
     // Davor winkt ein Herz, danach nicht mehr.
@@ -332,14 +362,27 @@ export class Objekte {
     const froh = this.feier >= 0
     zeigeBild(this.gast, this.gastFolge, bildNummer(this.gastFolge, zeit * (froh ? 1.7 : 1)))
     this.gast.setPosition(x + 80, y - (froh ? Math.abs(Math.sin(this.feier * 8)) * 20 : 0)).setScale(S)
-    if (this.decke && froh) {
-      // Die Kuscheldecke fliegt auf den Schoss.
-      const t = Math.min(1, this.feier / 0.8)
-      this.decke
-        .setPosition(x - 112 + 122 * t, y - 18 * t - Math.sin(t * Math.PI) * 90)
-        .setScale(S * (1 - 0.2 * t))
-        .setRotation(Math.sin(t * Math.PI) * 0.5)
-        .setDepth(EBENE.effekt)
-    }
+    if (this.decke && froh) this.bewegeDecke(this.decke, x, y)
+  }
+
+  /** Die fliehenden Geräte lassen die Decke los: Sie fliegt hoch, schwebt pendelnd herab und legt sich über Ronja. */
+  private bewegeDecke(b: Phaser.GameObjects.Image, x: number, y: number): void {
+    const hoch = Math.min(1, Math.max(0, (this.feier - 0.15) / 0.45))
+    const ab = Math.min(1, Math.max(0, (this.feier - 0.6) / 1))
+    const liegt = Math.max(0, this.feier - 1.6)
+    const auf = 1 - (1 - hoch) * (1 - hoch)
+    const sanft = ab * ab * (3 - 2 * ab)
+    const pendel = Math.sin(ab * Math.PI * 3) * (1 - ab)
+    // Beim Hinlegen gibt sie weich nach.
+    const weich = liegt > 0 ? Math.cos(liegt * 20) * Math.exp(-liegt * 8) * 0.16 : pendel * 0.08
+    const f = this.deckeFolge!
+    zeigeBild(b, f, Math.round((f.frame.length - 1) * sanft))
+    b.setPosition(
+      x + DECKE.start + (DECKE.x - DECKE.start) * auf + pendel * 34,
+      y - DECKE.hoch * auf + (DECKE.hoch + DECKE.y) * sanft,
+    )
+      .setScale(S * (1 + weich), S * (1 - weich))
+      .setRotation(pendel * 0.22)
+      .setDepth(EBENE.effekt)
   }
 }

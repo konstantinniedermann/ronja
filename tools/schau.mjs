@@ -239,7 +239,7 @@ function haltepunkte(id, jedeStrecke) {
   punkte.sort((a, b) => a[1] - b[1])
   return { band, punkte: punkte.filter((p, i) => i === 0 || p[1] - punkte[i - 1][1] > 6 || p[0] === 'ziel') }
 }
-/** Ein Band, das zu früh aufhört, bis es kracht: Treffer oder Sturz. */
+/** Ein Band, das zu früh aufhört, bis es kracht oder nicht weitergeht: Treffer, Sturz oder Stufe. */
 const unfaelle = new Map()
 function unfall(id, art) {
   const name = `${id}-${art}`
@@ -252,7 +252,11 @@ function sucheUnfall(id, art) {
     const kurz = [...band.slice(0, n), ...Array(200).fill(false)]
     let tick = 0
     let erstes = ''
+    let steht = 0
     spieleBand(LEVELS[id], kurz, undefined, (s) => {
+      // Lange an einer Stufe: Dann hilft das Spiel mit einem Hinweis.
+      steht = s.status === 'laeuft' && s.player.onGround && s.player.vx === 0 ? steht + 1 : 0
+      if (!erstes && steht > 145) [erstes, tick] = ['stufe', s.tick]
       for (const e of s.events)
         if (!erstes && (e.type === 'treffer' || e.type === 'sturz')) [erstes, tick] = [e.type, s.tick]
     })
@@ -327,7 +331,7 @@ for (const [b, h] of GROESSEN) {
           await foto(name)
         }
         // Treffer und Sturz sehen in jeder Grösse gleich aus.
-        for (const art of b === 844 ? ['treffer', 'sturz'] : []) {
+        for (const art of b === 844 ? ['treffer', 'sturz', 'stufe'] : ['stufe']) {
           const u = unfall(id, art)
           if (!u) continue
           await insLevelWieder(page, id)
@@ -357,8 +361,30 @@ const FOLGEN = [
   ['umarmung-berge', 5, 'checkpoint', -4, 36, 2],
   ['ziel', 0, 'ziel', -8, 24, 3],
   ['ziel-berge', 5, 'ziel', -8, 24, 3],
+  ['finale', 5, 'ziel', -2, 34, 3],
+  ['umarmung-luft', 1, 'checkpoint', -8, 36, 2],
+  ['ziel-luft', 1, 'ziel', -8, 20, 3],
   ['weste', 3, 'sprung', -2, 24, 2],
 ]
+/** Ein Band, mit dem Ronja den Menschen mitten im Sprung erreicht. */
+function ausDerLuft(id, ereignis) {
+  const band = bandFuer(id)
+  let tick = 0
+  spieleBand(LEVELS[id], band, undefined, (s) => {
+    if (!tick && s.events.some((e) => e.type === ereignis)) tick = s.tick
+  })
+  const vorher = band.slice(0, tick - 60)
+  for (let warte = 60; warte > 0; warte--) {
+    const neu = [...vorher, ...Array(60 - warte).fill(false), ...Array(22).fill(true)]
+    let hoch = false
+    spieleBand(LEVELS[id], [...neu, ...Array(60).fill(false)], undefined, (s) => {
+      const e = s.events.find((e) => e.type === ereignis)
+      if (e) hoch = LEVELS[id].entities.find((x) => x.id === e.id).y - e.y > 110
+    })
+    if (hoch) return [...neu, ...Array(200).fill(false)]
+  }
+  throw new Error(`Kein Sprung zum ${ereignis} in Level ${id}`)
+}
 for (const [name, id, ereignis, ab, n, schritt] of FOLGEN) {
   const gruppe = `bewegung-${name}`
   if (!filter.length || !passt(`${gruppe}-844`)) continue
@@ -369,7 +395,7 @@ for (const [name, id, ereignis, ab, n, schritt] of FOLGEN) {
     speicher: VIELE,
     schmal: true,
     async tun(page, foto) {
-      const band = bandFuer(id)
+      const band = name.endsWith('-luft') ? ausDerLuft(id, ereignis) : bandFuer(id)
       let tick = 0
       spieleBand(LEVELS[id], band, undefined, (s) => {
         if (!tick && (!ereignis || s.events.some((e) => e.type === ereignis))) tick = s.tick
@@ -385,7 +411,8 @@ for (const [name, id, ereignis, ab, n, schritt] of FOLGEN) {
         } else await spieleBis(page, t)
         // Am Levelende steht die Kamera, Ronja läuft nach rechts zum Ziel.
         const x = ereignis === 'ziel' ? 510 : 90
-        await foto(String(i).padStart(2, '0'), { x, y: 60, width: 330, height: 330 })
+        const ganz = name === 'finale'
+        await foto(String(i).padStart(2, '0'), ganz ? undefined : { x, y: 60, width: 330, height: 330 })
       }
     },
   })

@@ -8,6 +8,7 @@ import type { LevelDef, RunResult } from '../../../src/shared/types'
 export interface Protokoll {
   spiel: GameHandle
   pausen: string[]
+  ziele: RunResult[]
   resultate: RunResult[]
   leer: number
   ereignisse: string[]
@@ -35,6 +36,7 @@ verwaltung.boot = function (this: Phaser.Textures.TextureManager) {
 
 const p: Omit<Protokoll, 'spiel'> = {
   pausen: [],
+  ziele: [],
   resultate: [],
   leer: 0,
   ereignisse: [],
@@ -47,6 +49,7 @@ const spiel = startGame(
   document.getElementById('app')!,
   {
     onPause: (g) => p.pausen.push(g),
+    onZiel: (r) => p.ziele.push(r),
     onFinish: (r) => p.resultate.push(r),
     onEmpty: () => p.leer++,
     onEvent: (e) => p.ereignisse.push(e.type),

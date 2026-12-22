@@ -1,7 +1,10 @@
 import type { Page, Route } from '@playwright/test'
 import type { LevelDef } from '../../src/shared/types'
 import { minilevel } from '../fixtures/minilevel'
+import { nurLokal } from './fremd'
 import { alsLevel, band, expect, test } from './spielseite'
+
+test.skip(...nurLokal)
 
 /** Über die Lücke, auf die Waschmaschine, durch die Umarmung bis ins Ziel. */
 const DURCH = band([151, false], [25, true], [67, false], [25, true])
@@ -111,6 +114,7 @@ test('das Minilevel endet mit ziel und genau einem Resultat', async ({ page, sei
     l: window.__p.laden,
   }))
   expect(p.r).toHaveLength(1)
+  expect(await page.evaluate(() => window.__p.ziele)).toEqual(p.r)
   expect(p.r[0]).toMatchObject({ level: 1, bones: 2, kos: 1, hearts: 3, noHit: true, helped: false })
   expect(p.e).toEqual(expect.arrayContaining(['sprung', 'landung', 'knochen', 'ko', 'checkpoint', 'ziel']))
   expect(p.l.at(-1)).toBe(1)
@@ -139,7 +143,7 @@ test('App-Wechsel mitten im Sprung: tick steht still, danach kein Zeitsprung', a
         const bild = () => {
           const s = window.__ronja!.zustand()!
           v.push({ ms: performance.now() - start, tick: s.tick, x: s.player.x })
-          if (v.length < 12) requestAnimationFrame(bild)
+          if (s.tick < v[0]!.tick + 10) requestAnimationFrame(bild)
           else fertig(v)
         }
         bild()
@@ -147,10 +151,44 @@ test('App-Wechsel mitten im Sprung: tick steht still, danach kein Zeitsprung', a
   )
   expect(verlauf[0]!.tick).toBe(vorher.tick)
   verlauf.forEach((b, i) => {
-    expect(b.tick - vorher.tick).toBeLessThanOrEqual(b.ms / (1000 / 60) + 2)
+    expect(b.tick - vorher.tick).toBeLessThanOrEqual(Math.max(0, b.ms - 950) / (1000 / 60) + 2)
     expect(b.x).toBeGreaterThanOrEqual(verlauf[i - 1]?.x ?? vorher.player.x)
   })
   await wartetBis(page, vorher.tick + 10)
+})
+
+test('nach der Pause zählt es rund eine Sekunde herunter, eine neue Pause gilt auch dann', async ({
+  page,
+  seite,
+}) => {
+  void seite
+  await starte(page, FREI, band([60, false], [25, true]))
+  await wartetBis(page, 70)
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  const { tick, player } = (await zustand(page))!
+  expect(player.onGround).toBe(false)
+  await page.evaluate(() => window.__p.spiel.resume())
+  await page.waitForTimeout(500)
+  expect((await zustand(page))!.tick).toBe(tick)
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await page.waitForTimeout(1300)
+  expect((await zustand(page))!.tick).toBe(tick)
+  expect(await page.evaluate(() => window.__p.pausen)).toEqual(['app', 'app'])
+  const ms = await page.evaluate(
+    (t) =>
+      new Promise<number>((fertig) => {
+        window.__p.spiel.resume()
+        const start = performance.now()
+        const bild = () =>
+          window.__ronja!.zustand()!.tick > t
+            ? fertig(performance.now() - start)
+            : requestAnimationFrame(bild)
+        bild()
+      }),
+    tick,
+  )
+  expect(ms).toBeGreaterThan(900)
+  expect(ms).toBeLessThan(2500)
 })
 
 test('der Pause-Knopf pausiert und löst keinen Sprung aus', async ({ page, seite }) => {

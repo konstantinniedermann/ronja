@@ -1,12 +1,11 @@
 // Bestenliste auf dem Gerät: Resultate eintragen, Rangliste und Spitznamen. Ohne DOM und Speicher.
 import { computeScore, stars } from '../shared/score'
-import type { LevelDef, LevelId, RunResult } from '../shared/types'
+import { LETZTES_LEVEL, type LevelDef, type LevelId, type RunResult } from '../shared/types'
 import type { Profil, Save } from './storage'
 
 export const NICK_MIN = 2
 export const NICK_MAX = 12
 const PLAETZE = 10
-const LETZTES_LEVEL = 5
 /** Das Tutorial (0) zählt nicht. */
 const GEWERTET: readonly LevelId[] = [1, 2, 3, 4, 5]
 const ERLAUBT = /^[\p{L}\p{M}\p{N} ._'’-]+$/u

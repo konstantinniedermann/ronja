@@ -2,7 +2,7 @@
 import Phaser from 'phaser'
 import type { LevelDef, LevelId } from '../shared/types'
 import { TapInput, bindeEingabe } from './eingabe'
-import type { Notch } from './hud'
+import type { Notch } from './masse'
 import { ladeLevel as ladeLevelStandard, type LadeLevel } from './levelquelle'
 import { Messung } from './messung'
 import { familie } from './schrift'

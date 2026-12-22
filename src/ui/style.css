@@ -362,6 +362,17 @@ input {
 .buehne > .zeichnung {
   height: 100%;
 }
+.buehne.gerendert {
+  /* Passt das Format nicht, fällt oben und links etwas weg, nie Ronja rechts. */
+  --breite: max(100vw, 177.78vh);
+  right: 0;
+  aspect-ratio: 16 / 9;
+}
+.buehne > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .am-fenster {
   position: absolute;
   bottom: 18%;
@@ -786,9 +797,9 @@ input {
 /* --- Dialoge --- */
 .spielknoepfe {
   position: absolute;
-  top: var(--oben);
-  /* links neben dem Pause-Knopf des Spiels */
-  right: calc(var(--rechts) + max(64px, 4.6rem));
+  /* unter dem Pause-Knopf des Spiels; daneben stehen die Hinweise */
+  top: calc(var(--oben) + max(64px, 4.6rem));
+  right: var(--rechts);
 }
 .dialoge:not(:empty) {
   position: absolute;
@@ -939,7 +950,7 @@ input {
   display: grid;
   grid-template: minmax(0, 1fr) auto / 31% minmax(0, 1fr);
   gap: 0.7rem 1rem;
-  padding: var(--oben) var(--rechts) var(--unten) var(--links);
+  padding: calc(var(--oben) + 0.7rem) var(--rechts) var(--unten) var(--links);
 }
 .resultat > :not(.strahlen, .nur-vorlesen) {
   position: relative;
@@ -984,15 +995,39 @@ input {
   min-height: 0;
   padding: 0.5rem 0.9rem 1.5rem;
 }
+.schleife {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: -1.1rem;
+  padding: 0.15rem 1.3rem 0.3rem;
+  border: 3px solid var(--tinte);
+  border-radius: 0.5rem 1.1rem 0.5rem 1.1rem;
+  background: linear-gradient(var(--rosa) 74%, var(--rosa-tief) 74%);
+  color: #fff;
+  -webkit-text-stroke: 0.3rem var(--tinte);
+  paint-order: stroke fill;
+  white-space: nowrap;
+  rotate: -1.5deg;
+}
+.schleife .symbol {
+  width: 1.3rem;
+  height: 1.3rem;
+  fill: #ffd0da;
+  rotate: -14deg;
+}
+.schleife .symbol:last-child {
+  rotate: 14deg;
+}
 .ergebnis-sterne {
   display: flex;
-  gap: 1.1rem;
+  gap: 1.3rem;
 }
 .ergebnis-stern {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 5.4rem;
+  width: 6rem;
   font-size: 0.85rem;
   white-space: nowrap;
 }
@@ -1001,8 +1036,8 @@ input {
 }
 .stern-platz {
   position: relative;
-  width: 4rem;
-  height: 4rem;
+  width: 5.2rem;
+  height: 5.2rem;
 }
 .stern-platz .symbol {
   position: absolute;
@@ -1025,31 +1060,35 @@ input {
   }
 }
 .punkte {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.35rem;
   width: 100%;
 }
 .zeilen {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.2rem 0.7rem;
-  font-size: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2rem 0;
+  width: calc(var(--je) * 7rem);
+  max-width: 100%;
+  font-size: 1rem;
   white-space: nowrap;
 }
 .zeilen li {
   display: flex;
+  flex: 0 0 calc(100% / var(--je));
+  justify-content: center;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
   opacity: 0;
 }
 .zeilen .symbol {
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.4rem;
+  height: 1.4rem;
 }
 .zeilen b {
-  margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
 .zeilen li.an {
@@ -1064,23 +1103,32 @@ input {
 }
 .summe {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 6.6rem;
-  font-size: 0.85rem;
   white-space: nowrap;
 }
+/* Neben der Zahl, damit sie selbst in der Mitte steht. */
+.summe-text {
+  position: absolute;
+  bottom: 0.35rem;
+  left: calc(100% + 0.6rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 1.2rem;
+  line-height: 1.15;
+}
 .summe-zahl {
-  font-size: 2.2rem;
+  font-size: 3.6rem;
   font-weight: 900;
-  line-height: 1;
+  line-height: 0.95;
   font-variant-numeric: tabular-nums;
+}
+.bestwert {
+  font-size: 0.85rem;
 }
 .stempel {
   position: absolute;
-  top: 0.7rem;
-  right: -0.5rem;
+  top: 0.8rem;
+  left: -5.4rem;
   z-index: 1;
   padding: 0.2rem 0.7rem 0.25rem;
   border: 3px solid var(--tinte);
@@ -1088,7 +1136,7 @@ input {
   background: linear-gradient(var(--gelb) 70%, var(--gelb-tief) 70%);
   font-size: 0.95rem;
   white-space: nowrap;
-  rotate: 7deg;
+  rotate: -7deg;
   visibility: hidden;
 }
 .fertig .stempel {
@@ -1106,14 +1154,15 @@ input {
   gap: 0.6rem;
 }
 .fussleiste .knopf:not(.rund) {
-  flex: 1 1 auto;
-  gap: 0.35rem;
-  padding-inline: 0.6rem;
-  font-size: 0.95rem;
+  padding-inline: 1.3rem;
 }
-.fussleiste .knopf.haupt:not(.rund) {
-  flex-grow: 2;
-  font-size: 1.2rem;
+/* Links, was man selten braucht; rechts geht es weiter. */
+.fussleiste .knopf.still {
+  margin-left: auto;
+}
+.fussleiste .knopf.haupt {
+  min-width: 13rem;
+  font-size: 1.3rem;
 }
 
 /* --- Bestenliste --- */

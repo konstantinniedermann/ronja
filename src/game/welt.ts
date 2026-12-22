@@ -6,13 +6,14 @@ import type { LevelDef, RandArt, TileArt, WorldId } from '../shared/types'
 import type { Ansicht } from './ansicht'
 import { streueDeko, streuwert, type Deko } from './deko'
 import { EBENE } from './effekte'
-import { ferneLinks, ferneZoom } from './ferne'
+import { EBENE_BREITE, ferneLinks, ferneZoom } from './ferne'
 import type { Kamera } from './kamera'
 import { bildNummer, zeigeBild, type Bildfolge, type Kunst } from './kunst'
+import { stuecke } from './mitte'
 import { F, FX } from './zeichen'
 
-/** Wie schnell die drei Ebenen mitziehen, hinten bis vorne. Waagrecht gilt für die hinterste ferne.ts. */
-const TIEFE = [0.12, 0.3, 0.55]
+/** Wie schnell mittlere und vordere Ebene mitziehen. Die hinterste rechnet ferne.ts. */
+const TIEFE = { mitte: 0.3, vorne: 0.55 }
 /** Bodenlinie der Ebenen, Anteil ihrer Höhe. Darunter zeigt die vorderste das Erdreich hinter den Lücken. */
 const BODENLINIE = 0.822
 /** Oberkante des Bodens auf Grundhöhe. */
@@ -37,7 +38,10 @@ const WETTER: Record<WorldId, { frame: string; n: number; vx: number; vy: number
 }
 
 export class Welt {
-  private readonly ebenen: Phaser.GameObjects.TileSprite[]
+  private readonly ferne: Phaser.GameObjects.TileSprite
+  private readonly vorne: Phaser.GameObjects.TileSprite
+  private readonly mitte: Phaser.GameObjects.Image[] = []
+  private readonly mitteBilder: string[]
   private readonly deko: Deko[]
   private readonly dekoFolgen: Bildfolge[]
   private dekoBilder: Phaser.GameObjects.Image[] = []
@@ -52,6 +56,8 @@ export class Welt {
   /** Spalten ohne Boden: Dort wird es nach unten dunkel, damit keine Lücke wie ein Weg aussieht. */
   private readonly abgruende: { von: number; bis: number }[] = []
   private tiefen: Phaser.GameObjects.Image[] = []
+  private fuellungen: Phaser.GameObjects.TileSprite[] = []
+  private readonly abgrund: string | null
 
   constructor(
     private readonly szene: Phaser.Scene,
@@ -59,9 +65,12 @@ export class Welt {
     kunst: Kunst,
     wetterAn: boolean,
   ) {
-    this.ebenen = TIEFE.map((_, i) =>
-      szene.add.tileSprite(0, 0, 16, 16, kunst.ebene(i)).setOrigin(0).setScrollFactor(0).setDepth(i),
-    )
+    const ebene = (i: number) =>
+      szene.add.tileSprite(0, 0, 16, 16, kunst.ebene(i)).setOrigin(0).setScrollFactor(0).setDepth(i)
+    this.ferne = ebene(0)
+    this.vorne = ebene(2)
+    this.mitteBilder = kunst.mitte()
+    this.abgrund = kunst.abgrund()
     const k = (a: TileArt) => kunst.kachel(a)
     this.art = {
       boden: k('boden'),
@@ -132,13 +141,12 @@ export class Welt {
 
   /** Nach jeder Grössenänderung. */
   richteEin(a: Ansicht): void {
-    this.ebenen.forEach((e, i) => {
-      const s = a.hoehe / 1024
-      // Auch vergrössert bleibt die Bodenlinie der Ferne, wo sie ist.
-      const z = i === 0 ? ferneZoom(a) : 1
-      e.setSize(a.breite, a.hoehe + 1).setTileScale(s * z, s * z)
-      e.tilePositionY = 1024 * BODENLINIE * (1 - 1 / z)
-    })
+    const s = a.hoehe / 1024
+    // Auch vergrössert bleibt die Bodenlinie der Ferne, wo sie ist.
+    const z = ferneZoom(a)
+    this.ferne.setSize(a.breite, a.hoehe + 1).setTileScale(s * z)
+    this.ferne.tilePositionY = 1024 * BODENLINIE * (1 - 1 / z)
+    this.vorne.setSize(a.breite, a.hoehe + 1).setTileScale(s)
     const n = Math.ceil(a.breite / TILE) + 2
     while (this.spalten.length < n) this.spalten.push({ c: -1, bilder: [] })
     // Der Ring passt nur zu seiner Länge, darum alle Plätze neu belegen.
@@ -150,12 +158,10 @@ export class Welt {
 
   zeichne(a: Ansicht, kam: Kamera, zeit: number, dt: number): void {
     const hub = kam.ruhe - kam.y
-    for (let i = 0; i < 3; i++) {
-      const e = this.ebenen[i]!
-      const links = i === 0 ? ferneLinks(this.level.world, kam.x, a) : (kam.x * TIEFE[i]!) / e.tileScaleX
-      e.tilePositionX = links % 2048
-      e.y = i === 0 ? 0 : hub * TIEFE[i]!
-    }
+    this.ferne.tilePositionX = ferneLinks(this.level.world, kam.x, a) % EBENE_BREITE
+    this.vorne.tilePositionX = ((kam.x * TIEFE.vorne) / this.vorne.tileScaleX) % EBENE_BREITE
+    this.vorne.y = hub * TIEFE.vorne
+    this.zeichneMitte(a, kam.x, hub * TIEFE.mitte)
 
     const n = this.spalten.length
     const links = Math.floor(kam.x / TILE) - 1
@@ -178,6 +184,25 @@ export class Welt {
       if (b.y > a.hoehe + 20) b.y -= a.hoehe + 40
       else if (b.y < -20) b.y += a.hoehe + 40
     }
+  }
+
+  private zeichneMitte(a: Ansicht, x: number, y: number): void {
+    const s = a.hoehe / 1024
+    const liste = stuecke((x * TIEFE.mitte) / s, a.breite * a.zoom, s * a.zoom, this.mitteBilder.length)
+    liste.forEach((t, i) => {
+      this.mitte[i] ??= this.szene.add
+        .image(0, 0, this.mitteBilder[0]!)
+        .setOrigin(0)
+        .setScrollFactor(0)
+        .setDepth(1)
+      const b = this.mitte[i]
+      const key = this.mitteBilder[t.nr]!
+      if (b.texture.key !== key) b.setTexture(key)
+      b.setPosition(t.x / a.zoom, y)
+        .setDisplaySize(t.breite / a.zoom, a.hoehe + 1)
+        .setVisible(true)
+    })
+    for (let i = liste.length; i < this.mitte.length; i++) this.mitte[i]!.setVisible(false)
   }
 
   /** Setzt die Bilder einer Spalte neu. */
@@ -238,9 +263,10 @@ export class Welt {
   }
 
   private zeichneAbgruende(kam: Kamera, a: Ansicht, hub: number): void {
+    if (this.abgrund) return this.fuelleAbgruende(kam, a, this.abgrund)
     // Die vorderste Ebene hebt sich langsamer als die Welt; das Dunkel klebt an ihrer Bodenlinie, ragt aber nie
     // über den Boden hinaus.
-    const oben = Math.max(kam.y + BODENLINIE * a.hoehe + hub * TIEFE[2]!, BODEN_Y)
+    const oben = Math.max(kam.y + BODENLINIE * a.hoehe + hub * TIEFE.vorne, BODEN_Y)
     let n = 0
     for (const { von, bis } of this.abgruende) {
       if (bis * TILE < kam.x || von * TILE > kam.x + a.breite) continue
@@ -252,6 +278,36 @@ export class Welt {
       n++
     }
     for (let i = n; i < this.tiefen.length; i++) this.tiefen[i]!.setVisible(false)
+  }
+
+  /** Gezeichnete Füllung ab der Bodenoberkante, darunter ihre letzte Zeile bis zum Bildrand. */
+  private fuelleAbgruende(kam: Kamera, a: Ansicht, key: string): void {
+    const hoch = this.szene.textures.get(key).getSourceImage().height / 2
+    const unten = kam.y + a.hoehe + 2
+    let n = 0
+    for (const { von, bis } of this.abgruende) {
+      if (bis * TILE < kam.x || von * TILE > kam.x + a.breite) continue
+      this.fuellungen[n] ??= this.szene.add
+        .tileSprite(0, 0, 16, 16, key, '__BASE')
+        .setOrigin(0)
+        .setTileScale(0.5)
+        .setDepth(2.5)
+      this.tiefen[n] ??= this.szene.add.image(0, 0, key, 'unten').setOrigin(0).setDepth(2.5)
+      const breite = (bis - von) * TILE
+      const f = this.fuellungen[n]!.setPosition(von * TILE, BODEN_Y)
+        .setSize(breite, hoch)
+        .setVisible(true)
+      f.tilePositionX = von * TILE * 2
+      const rest = unten - BODEN_Y - hoch
+      this.tiefen[n]!.setPosition(von * TILE, BODEN_Y + hoch)
+        .setDisplaySize(breite, Math.max(1, rest))
+        .setVisible(rest > 0)
+      n++
+    }
+    for (let i = n; i < this.fuellungen.length; i++) {
+      this.fuellungen[i]!.setVisible(false)
+      this.tiefen[i]!.setVisible(false)
+    }
   }
 
   private zeichneWasser(x: number, breite: number, zeit: number): void {

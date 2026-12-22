@@ -1,6 +1,7 @@
 // Welche Bilddateien ein Level braucht. Das Manifest darf unvollständig sein.
 import {
   GAST,
+  LETZTES_LEVEL,
   type DogAtlas,
   type EntityKind,
   type LevelDef,
@@ -36,8 +37,6 @@ export const HUD_BILDER = [
   'pause',
 ] as const satisfies readonly UiArt[]
 
-export const LETZTES_LEVEL = 5
-
 /** `<name>_<welt>` geht vor, wenn es das gibt. */
 export function variante(sprites: ManifestTeil['sprites'], name: string, welt: WorldId): string {
   const eigen = `${name}_${welt}`
@@ -66,7 +65,12 @@ export function bedarf(m: ManifestTeil, level: LevelDef): { atlanten: string[]; 
     const s = m.sprites?.[n]
     if (s) atlanten.add(s.atlas)
   }
-  const bilder = new Set<string>([...(welt?.layers ?? []), ...Object.values(welt?.tiles ?? {})])
+  const bilder = new Set<string>([
+    ...(welt?.layers ?? []),
+    ...(welt?.mitte ?? []),
+    ...Object.values(welt?.tiles ?? {}),
+    ...(welt?.abgrund ? [welt.abgrund] : []),
+  ])
   for (const u of HUD_BILDER) {
     const datei = m.ui?.[u]
     if (datei) bilder.add(datei)

@@ -94,6 +94,23 @@ function bild(klasse: string, waehle: (m: Teilmanifest) => string | undefined): 
   return el
 }
 
+/** Hintergrund des Titelbilds. Fehlt er, kommt die gezeichnete Stube. */
+export function titelBild(ersatz: () => Node): HTMLDivElement {
+  const el = document.createElement('div')
+  el.className = 'buehne'
+  void ladeManifest()
+    .then((m) => (m.titel ? ladeBild(m.titel) : Promise.reject(new Error('kein Titelbild'))))
+    .then(
+      (geladen) => {
+        geladen.alt = ''
+        el.classList.add('gerendert')
+        el.prepend(geladen)
+      },
+      () => el.prepend(ersatz()),
+    )
+  return el
+}
+
 /** Rundbild eines Orts. Schon vorgeladen steht es ohne Verzögerung. */
 export function ortBild(welt: WorldId): HTMLDivElement {
   const da = bereit.get(welt)

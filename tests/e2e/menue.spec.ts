@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { LAUF, aufrufe, beende, mitAttrappe } from './attrappe'
+import { LAUF, aufrufe, beende, beruehreZiel, mitAttrappe } from './attrappe'
 
 const fehler: string[] = []
 test.beforeEach(async ({ page }) => {
@@ -216,6 +216,31 @@ test('Resultat teilen kopiert Text und Adresse, wenn es kein Teilen-Menü gibt',
   expect(text.endsWith(` ${baseURL}`)).toBe(true)
 })
 
+test('gespeichert wird bei der Zielberührung, genau einmal, auch wenn man vor dem Resultat geht', async ({
+  page,
+}) => {
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
+  await imLevel(page, 1)
+  await beruehreZiel(page, {})
+  const nachher = await gespeichert(page)
+  expect(nachher.profile[0].unlocked).toBe(2)
+  await expect(page.locator('.resultat')).toHaveCount(0)
+  await page.evaluate(() => window.__attrappe!.cb.onPause('app'))
+  await knopf(page, 'Levelauswahl').click()
+  await expect(level(page, 2)).toHaveAccessibleName(/0 von 3 Sternen/)
+  await beende(page, {})
+  await expect(page.locator('.resultat')).toHaveCount(0)
+  expect(await gespeichert(page)).toEqual(nachher)
+
+  // Der nächste Lauf zählt wieder für sich.
+  await level(page, 1).click()
+  await expect.poll(async () => (await aufrufe(page)).filter((a) => a === 'play 1').length).toBe(2)
+  await page.waitForTimeout(700)
+  await beruehreZiel(page, { bones: 40 })
+  await beende(page, { bones: 40 })
+  await expect(page.locator('.stempel')).toBeAttached()
+})
+
 test('doppelt gemeldetes Ziel zählt einmal, Weiter startet das nächste Level', async ({ page }) => {
   await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
   await imLevel(page, 1)
@@ -233,7 +258,7 @@ test('nach Level 5 kommt das Schlussbild, dann das Resultat', async ({ page }) =
   await beende(page, { level: 5 })
   await expect(page.getByText('Die Decke ist zurück')).toBeVisible()
   await knopf(page, 'Weiter').click()
-  await expect(page.getByRole('heading', { name: 'Perfekt!' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Decke gerettet!' })).toBeVisible()
   await knopf(page, 'Weiter').click()
   await expect(page.getByRole('heading', { name: 'Wohin gehts?' })).toBeVisible()
 })

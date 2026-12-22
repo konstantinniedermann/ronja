@@ -172,6 +172,22 @@ export class Kunst {
     )
   }
 
+  /** Bilder der mittleren Ebene in der Reihenfolge, in der sie nebeneinander stehen. */
+  mitte(): string[] {
+    const mehr = this.m.worlds?.[this.level.world]?.mitte ?? []
+    return [this.ebene(1), ...mehr.filter((key) => this.texturen.exists(key))]
+  }
+
+  /** Füllung der Bodenlücken, freiwillig. Bild 'unten' ist die einfarbige unterste Zeile. */
+  abgrund(): string | null {
+    const key = this.m.worlds?.[this.level.world]?.abgrund
+    if (!key || !this.texturen.exists(key)) return null
+    const t = this.texturen.get(key)
+    const { width, height } = t.getSourceImage()
+    if (!t.has('unten')) t.add('unten', 0, 0, height - 1, width, 1)
+    return key
+  }
+
   /** Textur mit den vier Ausschnitten '0' bis '3'. */
   kachel(art: TileArt): string {
     const key =
