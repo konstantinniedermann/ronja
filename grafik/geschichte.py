@@ -212,13 +212,26 @@ def bild4():
         for k in range(16):
             x = -5.4 + k * 0.72 + (0.36 if i % 2 else 0)
             kiste((x, y, 0.005), (0.7, 0.34, 0.03), stoff(misch("#d3cabb", "#bdb3a3", ((i * 7 + k * 5) % 6) / 6), matt=True), rund=0.012, linie=0.007)
-    efeumauer(-6.2, 6.2, 0, 2.35, 1.7, 8, efeu="#4c9040", stein_f="#d9ccb2", dicht=0.45, breite=0.68)
+    efeumauer(-6.2, 6.2, 0, 2.35, 1.7, 8, efeu="#4c9040", stein_f="#d9ccb2", dicht=0.0, breite=0.68)
     r = random.Random(2)
     klumpen([(-6 + 12 * i / 40, 1.75 + 0.1 * (i % 2), 2.98 + 0.25 * r.random(), 0.42) for i in range(41)] + [(-6 + 12 * i / 40, 1.6, 2.5 + 0.16 * r.random(), 0.3) for i in range(41)],
             stoff("#4c9040", schatten=0.72, rausch=0.35, skala=7, licht=0.12), koernung=0.05)
-    for i in range(70):
-        x, z = r.uniform(-4.4, 4.4), r.uniform(2.25, 3.4)
-        platte([(0, -0.1), (0.075, -0.03), (0.1, 0.06), (0.035, 0.045), (0, 0.11), (-0.035, 0.045), (-0.1, 0.06), (-0.075, -0.03)], 0.012, stoff(r.choice(("#69b352", "#5aa347", "#3f7f36"))), (x, 1.12, z), (0, r.uniform(-40, 40), 0), linie=0.009)
+    def blatt(x, y, z, g=1.0, dreh=0.0):
+        platte([(px * g, pz * g) for px, pz in ((0, -0.1), (0.075, -0.03), (0.1, 0.06), (0.035, 0.045), (0, 0.11), (-0.035, 0.045), (-0.1, 0.06), (-0.075, -0.03))],
+               0.012, stoff(r.choice(("#69b352", "#5aa347", "#3f7f36"))), (x, y, z), (0, dreh, 0), linie=0.009)
+    for _ in range(70):
+        blatt(r.uniform(-4.4, 4.4), 1.12, r.uniform(2.3, 3.4), 1.0, r.uniform(-40, 40))
+    # Unterer Saum: Blätter dicht an dicht, dazwischen dünne Ranken verschiedener Länge
+    for i in range(62):
+        blatt(-4.6 + 9.2 * (i + r.random()) / 62, 1.1 + 0.02 * (i % 3), 2.22 + r.uniform(-0.09, 0.07), r.uniform(0.75, 1.15), r.uniform(-35, 35))
+    for i in range(15):
+        x, l, bogen = -4.5 + 9.0 * (i + r.uniform(0.15, 0.85)) / 15, r.uniform(0.12, 0.5), r.uniform(-0.1, 0.1)
+        rohr([(x, 1.14, 2.3), (x + bogen * 0.4, 1.14, 2.25 - l * 0.5), (x + bogen, 1.14, 2.2 - l)], 0.012, stoff("#4a7a3a"), linie=0.006)
+        n = max(2, round(l / 0.085))
+        for k in range(n + 1):
+            t = k / n
+            seite = -1 if k % 2 else 1
+            blatt(x + bogen * t ** 1.3 + seite * 0.055 * (1 - 0.7 * t), 1.1, 2.2 - l * t, 0.85 - 0.35 * t, seite * -28)
     hunde = ("yuki", "ronja", "gaius", "hera", "ivy", "tschiggi", "ava")
     for i, name in enumerate(hunde):
         x = -2.82 + i * 0.94

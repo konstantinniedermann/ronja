@@ -66,6 +66,15 @@ describe.each(IDS)('Level %i', (id) => {
     const fehlt = spriteNamen(level).filter((n) => !m.sprites[variante(m.sprites, n, level.world)])
     expect(fehlt).toEqual([])
   })
+  it('die Umarmungen passen zu dem, was Ronja und die Menschen hier tragen', () => {
+    for (const mensch of ['checkpoint', 'ziel'] as const) {
+      const wartet = variante(m.sprites, mensch, level.world)
+      const umarmt = variante(m.sprites, `${mensch}_umarmt`, level.world)
+      // Eigene Kleider oder Möbel (Winter, Sofa) gelten auch in der Umarmung, am Bach dazu Ronjas Schwimmweste.
+      const eigen = wartet !== mensch || level.world === 'bach'
+      expect(umarmt).toBe(eigen ? `${mensch}_umarmt_${level.world}` : `${mensch}_umarmt`)
+    }
+  })
   it('hat Ebenen, Kacheln, Klippenränder, Zierde und Vorschaubild', () => {
     expect(welt.layers).toHaveLength(3)
     for (const art of ['boden', 'boden_oben', 'einweg', 'wasser', 'eis'] as const)

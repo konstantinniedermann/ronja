@@ -432,9 +432,9 @@ def haus_hinten():
 def haus_mitte():
     stimmung("#f1efe0", 0.3, "#7d6a58", 0.62)
     z = BODEN_Z
-    with gruppe((2.2, 0.5, z - 0.05), groesse=2.3):
-        sofa()
-    yucca((4.25, 0.4, z), 2.1, 3)
+    # Unter dem ersten Fenster bleibt es frei, davor steht im Ziel das Sofa.
+    spielkorb((3.45, 0.3, z), 1.2)
+    yucca((4.45, 0.4, z), 2.1, 3)
     # Anrichte mit Büchern
     kiste((6.4, 0.6, z + 0.12), (1.9, 0.4, 0.72), stoff("#c98f5a"), rund=0.03, unten=True)
     for s in (-1, 1):
@@ -445,6 +445,7 @@ def haus_mitte():
     zylinder((6.75, 0.6, z + 0.84), 0.09, 0.24, stoff("#8fb5c9"), radius2=0.06)
     for i in range(4):
         blume((6.7 + 0.035 * i, 0.6 - 0.02 * i, z + 1.04), 0.3 + 0.07 * (i % 3), ("#f2a5a0", "#ffffff", "#f7cf6b", "#f2a5a0")[i], start=i)
+    buecher((7.72, 0.3, z), 3, 3, True, 1.1)
     stehlampe((8.3, 0.5, z), 2.5)
     # Ohrensessel
     with gruppe((9.35, 0.4, z), groesse=1.0):
@@ -459,19 +460,7 @@ def haus_mitte():
 def haus_vorne():
     stimmung("#f3ecd8", 0.2, "#5d463a", 0.7)
     tiefe("#b98f68", "#3d2a2c")
-    z = BODEN_Z - 0.06
-    schaffell((1.3, 0, z), 1.7, 0.2)
-    spielkorb((3.1, 0, z), 1.35)
-    kugel((3.75, -0.1, z + 0.1), 0.1, "#d9e84a")
-    hundebett((5.3, 0, z), 1.35)
-    buecher((7.0, 0, z), 3, 3, True, 1.2)
-    kiste((8.6, 0, z + 0.12), (0.8, 0.45, 0.24), stoff("#d98f6a"), rund=0.1, unten=True)
-    for s in (-1, 1):
-        zylinder((8.6 + s * 0.28, -0.1, z), 0.025, 0.13, stoff("#8a5a38"), radius2=0.035)
-    with gruppe((9.75, 0, z + 0.1), (0, 65, 0)):
-        rohr([(0, 0, -0.18), (0.02, 0, 0), (0, 0, 0.18)], 0.045, stoff("#e8dcc0", muster=("streifen", "#c96a5a", 14, 2, 0.4)))
-        for s in (-1, 1):
-            kugel((0, 0, s * 0.2), 0.07, "#e8dcc0")
+    # Sonst leer: Was hier am Boden stünde, schwebte beim Laufen über den Lücken.
 
 
 # --- Garten -----------------------------------------------------------------------------------

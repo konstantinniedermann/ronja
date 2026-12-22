@@ -6,8 +6,8 @@ import { LEVEL_VORGABEN, ROWS, SIZE, TILE } from '../../src/sim/constants'
 import { createSim, step } from '../../src/sim/sim'
 import { HINWEISE } from '../../src/ui/texte'
 
-/** GitHub-Rechner sind einige Male langsamer. */
-const LANGE = process.env.CI ? 400_000 : 120_000
+/** Reichlich, weil GitHub-Rechner und ausgelastete Rechner einige Male langsamer sind. */
+const LANGE = 400_000
 const fest = (l: LevelDef, r: number, c: number) => l.tiles[r]![c] === 'boden' || l.tiles[r]![c] === 'eis'
 /** Zeile der obersten festen Kachel, ROWS bei einem Abgrund. */
 const oben = (l: LevelDef, c: number) => {

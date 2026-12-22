@@ -90,6 +90,18 @@
     "checkpoint_umarmt_5"
    ]
   },
+  "checkpoint_umarmt_bach": {
+   "atlas": "menschen_0.json",
+   "fps": 8,
+   "frames": [
+    "checkpoint_umarmt_bach_0",
+    "checkpoint_umarmt_bach_1",
+    "checkpoint_umarmt_bach_2",
+    "checkpoint_umarmt_bach_3",
+    "checkpoint_umarmt_bach_4",
+    "checkpoint_umarmt_bach_5"
+   ]
+  },
   "checkpoint_umarmt_berge": {
    "atlas": "menschen_0.json",
    "fps": 8,
@@ -615,6 +627,18 @@
     "ziel_umarmt_3",
     "ziel_umarmt_4",
     "ziel_umarmt_5"
+   ]
+  },
+  "ziel_umarmt_bach": {
+   "atlas": "menschen_0.json",
+   "fps": 8,
+   "frames": [
+    "ziel_umarmt_bach_0",
+    "ziel_umarmt_bach_1",
+    "ziel_umarmt_bach_2",
+    "ziel_umarmt_bach_3",
+    "ziel_umarmt_bach_4",
+    "ziel_umarmt_bach_5"
    ]
   },
   "ziel_umarmt_berge": {
