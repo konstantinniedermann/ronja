@@ -165,7 +165,7 @@ def sitz_melden():
 
 def bild1():
     """Ronja sitzt auf dem Sofa und schaut aus dem Fenster, rechts lauern schon die Geräte."""
-    perspektive((0.2, -8.6, 2.15), (0.2, 0, 1.52), 46)
+    perspektive((0.2, -8.6, 2.15), (0.2, 0, 1.33), 46)
     kiste((0, 2.2, 2), (14, 0.1, 8), stoff("#a9bd97", matt=True, muster=("streifen", "#a1b58f", 4.5, 0, 0.5)), rund=0, linie=0)
     boden("#cf9258", ("streifen", "#c4864c", 3.1, 1, 0.5))
     kiste((0, 2.1, 0.16), (14, 0.12, 0.32), stoff("#fbf4e6"), rund=0.02)
@@ -185,8 +185,8 @@ def bild1():
     kiste((2.95, 1.72, 1.42), (1.45, 0.06, 2.84), stoff("#6b5a66", matt=True), rund=0, linie=0)
     geraet_stellen("backofen", (3.3, 1.3, 0), -24, 1.75, beine=0.1)
     geraet_stellen("tumbler", (2.12, 1.45, 0), -20, 1.5, beine=0.3)
-    geraet_stellen("geschirrspueler", (2.55, 0.9, 0), -28, 1.55, beine=0.0)
-    geraet_stellen("waschmaschine", (3.1, 0.2, 0), -32, 1.45, beine=0.6)
+    geraet_stellen("geschirrspueler", (2.55, 1.15, 0), -28, 1.55, beine=0.0)
+    geraet_stellen("waschmaschine", (3.12, 0.85, 0), -32, 1.45, beine=0.6)
     kugel((1.55, -1.4, 0.13), 0.13, stoff("#d9ec3f", licht=0.4))
 
 
@@ -237,7 +237,7 @@ def bild3():
     for x, r in ((-14, 9), (2, 11), (17, 10)):
         kugel((x, 34, -4.5), (r * 1.2, 3, r), stoff("#7fb27a", matt=True), linie=0)
     stimmung("#e4f0e4", 0.25, "#5c6a50", 1.3)
-    kugel((4.9, 13, -2.2), (6.4, 4, 3.5), stoff("#8cc95a", matt=True), linie=0.03)
+    kugel((4.9, 13, -2.95), (6.4, 4, 3.5), stoff("#8cc95a", matt=True), linie=0.03)
     kugel((-6.5, 14, -2.0), (7, 4, 3.6), stoff("#7fbe50", matt=True), linie=0.03)
     for i, (x, y, z, h) in enumerate(((-6.6, 10.8, 1.1, 2.4), (-5.2, 11, 0.95, 1.9), (-4.0, 11, 0.6, 2.2), (-7.9, 10.8, 1.1, 2.0))):
         tanne((x, y, z), h, "#5f9a58", i)
@@ -249,9 +249,9 @@ def bild3():
     stimmung("#e4f0e4", 0.1, "#3a2a24", 1.0)
     for i, n in enumerate(("backofen", "geschirrspueler", "waschmaschine", "tumbler")):
         x, y = 3.05 + 1.2 * i, 12.0
-        z = -2.2 + 3.5 * math.sqrt(1 - ((x - 4.9) / 6.4) ** 2 - ((y - 13) / 4) ** 2)
+        z = -2.95 + 3.5 * math.sqrt(1 - ((x - 4.9) / 6.4) ** 2 - ((y - 13) / 4) ** 2)
         geraet_stellen(n, (x, y, z - 0.02), 28, 1.2, beine=i * 0.27, neigen=8)
-    decke_tragen((4.85, 12.0, 1.2), 1.2, (4.25 - 0.27 * 1.2, 5.45 + 0.33 * 1.2))
+    decke_tragen((4.85, 12.0, 0.45), 1.2, (4.25 - 0.27 * 1.2, 5.45 + 0.33 * 1.2))
     stimmung()
     hund_einsetzen("ronja", "lauf", (-0.85, 0, 0.05), -14, 2.9)
     staub((-2.1, 0.1, 0), 5, 0.2, 3)
