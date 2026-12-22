@@ -1,20 +1,21 @@
-"""Die vier Bilder der Geschichte, 1600 × 900, und der Hintergrund des Titelbilds, 2048 × 1152.
+"""Die vier Bilder der Geschichte, 1600 × 900, der Hintergrund des Titelbilds, 2048 × 1152,
+und Ronja darauf in doppelter Auflösung (`ronja`).
 Auf breiten Handys zeigt das Spiel nur die mittleren 60 Prozent der Höhe, dort liegt alles Wichtige.
 
-grafik/blender.sh grafik/geschichte.py [1 2 3 4 titel]
+grafik/blender.sh grafik/geschichte.py [1 2 3 4 titel ronja]
 Alle Hunde kommen über `hund_einsetzen`; nach dem Tausch des Modells genügt ein neuer Lauf.
 """
 import math
 import random
 
 from formen import (
-    TAU, bild, gewaehlt, grasbueschel, gruppe, herz_umriss, kiste, klumpen, kugel, misch, perspektive, platte, polster, rohr,
+    ARBEIT, TAU, bild, gewaehlt, grasbueschel, gruppe, herz_umriss, kiste, klumpen, kugel, misch, perspektive, platte, polster, rohr,
     stimmung, stoff, szene, tuch, verlauf,
 )
 from geraete import geraet_stellen, gefaltete_decke, sofa
 from haus import haus
 from hund_einsatz import hund_einsetzen
-from packen import teil_schreiben, webp
+from packen import atlas, teil_schreiben, webp
 from welten import (
     HERBST, blume, blumenkuebel, busch, efeumauer, herbstblatt, laubbaum, tanne, wolke, yucca, zaun,
 )
@@ -313,12 +314,31 @@ def bild4():
         platte(herz_umriss(0.17 - 0.03 * (i % 2)), 0.03, stoff(f), (x, -0.3, 1.6 + 0.17 * (i == 2) + 0.05 * i), (0, 12 * (i - 1), 0), linie=0.02, spitz=True)
 
 
-BILDER = {"1": bild1, "2": bild2, "3": bild3, "4": bild4, "titel": titel}
+def titel_ronja():
+    """Pose `fenster` wie im Ronja-Atlas, gleicher Ausschnitt, aber 512 × 512 je Bild. Die Kontur wächst mit."""
+    import hund
+
+    n, fps, _, _ = hund.ANIMS["fenster"]
+    bilder = {}
+    for i in range(n):
+        pfad = ARBEIT / "geschichte" / f"titel_ronja_{i:02d}.png"
+        hund.bild(pfad, "ronja", "fenster", i / n, massstab=2)
+        bilder[pfad.stem] = pfad
+    seiten = atlas("titel_ronja", bilder, 86)
+    if len(seiten) != 1:
+        raise SystemExit("Ronja im Titelbild braucht mehr als eine Atlasseite")
+    teil_schreiben("welt", {"titelRonja": {"atlas": seiten[0], "frames": list(bilder), "fps": fps}})
+
+
+BILDER = {"1": bild1, "2": bild2, "3": bild3, "4": bild4, "titel": titel, "ronja": titel_ronja}
 
 if __name__ == "__main__":
     from PIL import Image
 
     for n in gewaehlt(BILDER):
+        if n == "ronja":  # baut ihre Szenen selbst
+            titel_ronja()
+            continue
         szene(32)
         BILDER[n]()
         if n == "titel":
@@ -327,4 +347,4 @@ if __name__ == "__main__":
             teil_schreiben("welt", {"titel": pfad})
         else:
             webp(Image.open(bild(f"geschichte/{n}", GROESSE)).convert("RGB"), f"geschichte/{n}", 82)
-    teil_schreiben("welt", {"story": [f"geschichte/{n}.webp" for n in BILDER if n != "titel"]})
+    teil_schreiben("welt", {"story": [f"geschichte/{n}.webp" for n in BILDER if n.isdigit()]})

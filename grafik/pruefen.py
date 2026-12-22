@@ -21,7 +21,7 @@ SPRITES = (
 UI = "herz herz_leer knochen kissen kissen_leer stern stern_leer pause ton_an ton_aus".split()
 KACHELN = "boden boden_oben einweg wasser eis rand_links rand_rechts rand_links_tief rand_rechts_tief".split()
 BUDGET_WELT = 8 * 1024 * 1024
-BUDGET_TITEL = 1 * 1024 * 1024  # Titelhintergrund, erstes Geschichtsbild, Garten-Ebenen und Symbole
+BUDGET_TITEL = 1 * 1024 * 1024  # Titelhintergrund, Ronja darauf, erstes Geschichtsbild, Garten-Ebenen und Symbole
 LUECKEN = ("haus", "garten", "wald", "dorf", "berge")  # Welten mit Bodenlücken ohne Wasser
 
 fehler = []
@@ -93,6 +93,27 @@ def abgrund(welt, pfad, im):
     pruefe(hell(48, 512) < 90, f"{pfad}: zu hell, Gefahr nicht erkennbar")
 
 
+def titel_ronja(s, oeffne):
+    """Doppelt so grosse Bilder der Pose `fenster`, sonst deckungsgleich. Gibt die Dateien zurück."""
+    blaetter = {}
+    for pfad in (s["atlas"], json.loads((ASSETS / "teile" / "ronja.json").read_text())["ronja"]["atlas"][0]):
+        blaetter[pfad] = json.loads((ASSETS / pfad).read_text())
+    gross, klein = blaetter.values()
+    alt = [f for f in sorted(klein["frames"]) if f.startswith("ronja_fenster_")]
+    pruefe(len(s["frames"]) == len(alt) == 8, "titelRonja: acht Bilder")
+    for f, g in zip(s["frames"], alt):
+        a, b = gross["frames"][f], klein["frames"][g]
+        pruefe(a["sourceSize"] == {"w": 512, "h": 512}, f"{f}: Grösse")
+        for k, wert in a["spriteSourceSize"].items():
+            pruefe(abs(wert - 2 * b["spriteSourceSize"][k]) <= 4, f"{f}: anderer Ausschnitt als {g}")
+    dateien = (s["atlas"], str(Path(s["atlas"]).parent / gross["meta"]["image"]))
+    oeffne(dateien[1])
+    summe = sum((ASSETS / p).stat().st_size for p in dateien)
+    pruefe(summe <= 300_000, f"titelRonja: {summe / 1000:.0f} KB, erlaubt sind 300 KB")
+    print(f"titelRonja               {summe / 1000:.0f} KB")
+    return dateien
+
+
 def masse():
     """SIZE aus der Simulation, in Weltpixeln."""
     text = (WURZEL / "src" / "sim" / "constants.ts").read_text()
@@ -155,6 +176,8 @@ def main():
         pruefe(oeffne(m["ui"][name]).size == (128, 128), f"Symbol {name}: Grösse")
     pruefe(len(m["story"]) == 4, "Geschichte: vier Bilder")
     pruefe(oeffne(m["titel"]).size == (2048, 1152), "Titelbild: Grösse")
+    ronja = titel_ronja(m["titelRonja"], oeffne)
+    dateien.update(ronja)
     for p in m["story"]:
         pruefe(oeffne(p).size == (1600, 900), f"{p}: Grösse")
     for welt in WELTEN:
@@ -185,7 +208,7 @@ def main():
             pruefe(d in m["sprites"], f"{welt}: {d} ohne Sprite")
 
     summe = sum((ASSETS / p).stat().st_size for p in dateien if (ASSETS / p).exists())
-    titel = sum((ASSETS / p).stat().st_size for p in (m["titel"], m["story"][0], *m["worlds"]["garten"]["layers"], *m["ui"].values()))
+    titel = sum((ASSETS / p).stat().st_size for p in (m["titel"], *ronja, m["story"][0], *m["worlds"]["garten"]["layers"], *m["ui"].values()))
     pruefe(summe <= BUDGET_WELT, f"Weltbilder {summe / 1e6:.1f} MB, erlaubt sind 8 MB")
     pruefe(titel <= BUDGET_TITEL, f"Titelbild-Bestandteile {titel / 1e6:.1f} MB")
 
