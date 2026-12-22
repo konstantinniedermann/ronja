@@ -174,7 +174,8 @@ test('Ronja erscheint auf dem Titelbild erst mit dem Hintergrund, sonst mit dem 
 test('hängt das Titelbild, kommt nach acht Sekunden der Ersatz', async ({ page }) => {
   await page.clock.install()
   await page.route('**/assets/{geschichte/titel,titel_ronja_0}.webp', () => {})
-  await page.goto('./')
+  // Über ein echtes Netz hängt sonst auch das `load`-Ereignis an diesen Bildern.
+  await page.goto('./', { waitUntil: 'domcontentloaded' })
   await expect(knopf(page, 'Spielen')).toBeVisible()
   await page.clock.runFor(7000)
   await expect(page.locator('.am-fenster')).toBeHidden()

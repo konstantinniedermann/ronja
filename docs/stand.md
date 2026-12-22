@@ -1,6 +1,5 @@
 # Stand der Umsetzung
-Arbeitsweise: Orchestrator auf `main` (nur lokal, Push erst in Task 10), Subagenten in Worktrees unter `.claude/worktrees/`.
-Protokoll mit Commits und Reviews: `.superpowers/sdd/plan/progress.md` (nicht in Git).
+Umgesetzt und veröffentlicht. Ein Push auf `main` prüft, baut und veröffentlicht.
 
 | Task | Stand |
 |---|---|
@@ -14,9 +13,9 @@ Protokoll mit Commits und Reviews: `.superpowers/sdd/plan/progress.md` (nicht in
 | 7 Welt | fertig |
 | 8 Ton | fertig |
 | 9 Zusammenbau | fertig |
-| 10 Veröffentlichen | offen |
+| 10 Veröffentlichen | fertig: https://konstantinniedermann.github.io/ronja/ |
 
-**Nächster Schritt:** Task 10, veröffentlichen und die veröffentlichte Seite durchspielen.
+**Nächster Schritt:** auf echten Handys ausprobieren, siehe letzte Zeile der Nachweise.
 
 ## Nachweise zu Spec §12
 | Punkt | Nachweis |
@@ -26,5 +25,5 @@ Protokoll mit Commits und Reviews: `.superpowers/sdd/plan/progress.md` (nicht in
 | Übergänge, Ladeanzeige, Rückmeldung, Feier | Bildfolgen Ziel, Umarmung, Finale; zwei Durchgänge «Blick von aussen» ohne Vorwissen, Befunde behoben |
 | Bot beendet alle Levels, Tests, Lint, Build | `npm test` 447, `npm run e2e` Chromium und WebKit, Leistung 3, `pages-check` 8.37 MB |
 | Jeder Bildschirm und Levelabschnitt angesehen | `node tools/schau.mjs <ordner>`: 300 Bilder in 667×375, 844×390, 915×412, mit Notch und im Hochformat |
-| Veröffentlichte Seite durchgespielt | offen bis Task 10 |
+| Veröffentlichte Seite durchgespielt | `RONJA_URL=https://konstantinniedermann.github.io/ronja/ npm run e2e`: alle sechs Levels in Chromium und WebKit; dazu Level 1 mit Tipps, Bestwert nach dem Neuladen, Start ohne Netz, keine fremden Anfragen, keine Konsolenfehler |
 | Nur auf dem echten Handy prüfbar | Bildrate, Ton (auch nach einem Anruf), Tippgefühl, Tastatur bei der Namensfrage, Installation auf dem Startbildschirm |
