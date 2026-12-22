@@ -2,6 +2,7 @@
 import type { LevelId, RunResult, SimEvent } from '../shared/types'
 
 export interface GameCallbacks {
+  /** Während des Ladens heisst es: Das Level liess sich nicht laden. */
   onPause(grund: 'knopf' | 'app' | 'hochformat'): void
   onFinish(r: RunResult): void
   onEmpty(): void
@@ -20,4 +21,9 @@ export interface GameHandle {
   destroy(): void
 }
 
-export type StartGame = (parent: HTMLElement, cb: GameCallbacks) => GameHandle
+export interface StartOptionen {
+  /** Ladefortschritt 0..1 nach jedem `play`. 1 kommt immer und heisst: Das Level beginnt. */
+  onLaden?(anteil: number): void
+}
+
+export type StartGame = (parent: HTMLElement, cb: GameCallbacks, optionen?: StartOptionen) => GameHandle

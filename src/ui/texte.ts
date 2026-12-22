@@ -48,7 +48,6 @@ export const MENUE = {
 
   wohin: 'Wohin gehts?',
   level: (nr: number, ort: string) => (nr === 0 ? `Tutorial, ${ort}` : `Level ${nr}, ${ort}`),
-  uebung: 'Start',
   sterneVon3: (n: number) => `${n} von 3 Sternen`,
   gesperrt: 'noch gesperrt',
   zuerst: (ort: string) => `Zuerst kommt: ${ort}`,
@@ -101,7 +100,6 @@ export const MENUE = {
   neuerName: 'Neuer Name',
   spielerWechseln: (name: string) => `${name}, Spieler wechseln`,
   wieHeisst: 'Wie heisst du?',
-  spitzname: 'Dein Spitzname',
   nameFertig: 'Fertig',
   spaeter: 'Später',
   nameHinweis: 'Für die Bestenliste. Der Name bleibt auf diesem Gerät.',

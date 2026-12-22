@@ -1,10 +1,11 @@
 // Ablauf der Menüs: welcher Bildschirm wann kommt, wer spielt, was gespeichert wird.
 import { audio } from '../audio/audio'
 import type { GameHandle, StartGame } from '../game/vertrag'
+import { stars } from '../shared/score'
 import type { LevelDef, LevelId, RunResult } from '../shared/types'
 import { LEVEL_VORGABEN } from '../sim/constants'
 import { benenne, eintragen, pruefeNick } from './bestenliste'
-import { ladeSymbole } from './bilder'
+import { ladeSymbole, wenigBewegung } from './bilder'
 import { h, knopf, spaeter, zahl } from './dom'
 import { hoereAufInstallation } from './homescreen'
 import { bestenliste } from './screens/bestenliste'
@@ -24,6 +25,8 @@ export type Levels = Record<LevelId, LevelDef>
 export interface Anschluesse {
   ladeSpiel(): Promise<StartGame>
   ladeLevels(): Promise<Levels>
+  /** Das Spiel gleich beim Start aufbauen statt erst beim ersten Level. */
+  sofort?: boolean
 }
 
 // VERDRAHTUNG (Task 9): `import.meta.glob` baut auch, solange die Dateien fehlen, und findet sie von
@@ -42,8 +45,12 @@ const STANDARD: Anschluesse = {
 
 const UEBERGANG_MS = 450
 const LADEN_MIN_MS = 700
-/** Der letzte Sprungtipp darf nicht auf einem Knopf landen, der gerade erst erscheint. */
-const TIPPSPERRE_MS = 600
+/** Ein Doppeltipp darf nicht auf dem Knopf landen, der gerade erst darunter erscheint. */
+const TIPPSPERRE_MS = 400
+/** Nach dem Spiel etwas länger: Da wird noch gesprungen. */
+const TIPPSPERRE_NACH_LAUF_MS = 600
+/** So lange darf das Laden stillstehen, bis es als gescheitert gilt. */
+const STILLSTAND_MS = 20_000
 const LETZTES_LEVEL: LevelId = 5
 
 export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): void {
@@ -59,6 +66,11 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
 
   let spiel: GameHandle | undefined
   let levels: Levels | undefined
+  let module: Promise<[StartGame, Levels]> | undefined
+  /** Das Spiel hat das verlangte Level fertig geladen. */
+  let bereit = true
+  /** Gesetzt, solange ein Level hinter dem Ladeschirm lädt. */
+  let ladend: { fortschritt(anteil: number): void; gescheitert(e: Error): void } | undefined
   /** Nur in diesem Zustand gelten Meldungen aus dem Spiel. */
   let imLauf = false
   let aktuell: LevelId = 0
@@ -69,15 +81,19 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   let schirm: HTMLElement | undefined
   let schirmZurueck: (() => void) | undefined
   let dialogZurueck: (() => void) | undefined
+  let dialogEscape: (() => void) | undefined
+  /** Was vor dem Dialog den Fokus hatte. */
+  let ausloeser: HTMLElement | null = null
 
   function entferne(el: HTMLElement) {
     el.inert = true
     el.setAttribute('aria-hidden', 'true')
     el.classList.add('geht')
+    if (wenigBewegung()) return el.remove()
     setTimeout(() => el.remove(), UEBERGANG_MS)
   }
 
-  function zeige(el: HTMLElement, zurueck?: () => void) {
+  function zeige(el: HTMLElement, zurueck?: () => void, sperre = TIPPSPERRE_MS) {
     schliesseDialog()
     imLauf = false
     spielknoepfe.replaceChildren()
@@ -88,31 +104,43 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     if (alt) entferne(alt)
     if (alt || spiel) el.classList.add('kommt')
     schirme.append(el)
+    sperreTipps(el, sperre)
     el.focus({ preventScroll: true })
     sichereZurueck()
   }
 
-  function zeigeDialog(el: HTMLElement, zurueck: () => void) {
+  function zeigeDialog(
+    el: HTMLElement,
+    zurueck: () => void,
+    { escape = zurueck, sperre = TIPPSPERRE_MS } = {},
+  ) {
     schliesseDialog()
+    ausloeser = document.activeElement as HTMLElement | null
     dialogZurueck = zurueck
+    dialogEscape = escape
     schirme.inert = true
     spielknoepfe.inert = true
     el.tabIndex = -1
     dialoge.replaceChildren(el)
+    sperreTipps(el, sperre)
     el.focus({ preventScroll: true })
     sichereZurueck()
   }
 
   function schliesseDialog() {
-    dialogZurueck = undefined
+    if (!dialogZurueck) return
+    dialogZurueck = dialogEscape = undefined
     schirme.inert = false
     spielknoepfe.inert = false
     dialoge.replaceChildren()
+    ausloeser?.focus({ preventScroll: true })
+    ausloeser = null
+    if (schirm) sperreTipps(schirm, TIPPSPERRE_MS)
   }
 
-  function sperreTipps(el: HTMLElement) {
+  function sperreTipps(el: HTMLElement, ms: number) {
     el.classList.add('gesperrt')
-    spaeter(el, TIPPSPERRE_MS, () => el.classList.remove('gesperrt'))
+    spaeter(el, ms, () => el.classList.remove('gesperrt'))
   }
 
   const kannZurueck = () => dialogZurueck ?? schirmZurueck
@@ -138,7 +166,6 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   const zeichneTon = (k: HTMLElement) => {
     const an = storage.get().sound
     k.setAttribute('aria-label', an ? MENUE.tonAn : MENUE.tonAus)
-    k.setAttribute('aria-pressed', String(an))
     k.replaceChildren(symbol(an ? 'ton_an' : 'ton_aus'))
   }
   function tonKnopf(): HTMLElement {
@@ -168,6 +195,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
 
   // --- Menüs --------------------------------------------------------------------------------------
   function zeigeTitel() {
+    void ladeSymbole()
     audio.music('haus')
     const { storySeen } = storage.get()
     zeige(
@@ -191,6 +219,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   }
 
   function zeigeLevels() {
+    void ladeSymbole()
     verlasseSpiel()
     zeige(
       levelauswahl({
@@ -264,58 +293,142 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   }
 
   // --- Spiel --------------------------------------------------------------------------------------
-  async function starte(id: LevelId) {
-    const nr = ++ladevorgang
-    aktuell = id
-    zeige(laden(id), zeigeLevels)
+  /** Lädt Programm und Levels einmal; nach einem Fehlschlag beginnt der nächste Aufruf von vorn. */
+  async function holeSpiel(gilt: () => boolean = () => true): Promise<void> {
+    const dies = (module ??= Promise.all([anschluesse.ladeSpiel(), anschluesse.ladeLevels()]))
     try {
-      const [startGame, geladen] = await Promise.all([
-        anschluesse.ladeSpiel(),
-        anschluesse.ladeLevels(),
-        new Promise((r) => setTimeout(r, spiel ? UEBERGANG_MS : LADEN_MIN_MS)),
-      ])
-      if (nr !== ladevorgang) return
+      const [startGame, geladen] = await dies
       levels = geladen
-      spiel ??= startGame(spielfeld, {
-        onPause: () => imLauf && zeigePause(),
-        onFinish: beendet,
-        onEmpty: () => imLauf && zeigeNochmal(),
-        onEvent: (e) => audio.play(e.type),
-      })
+      if (!gilt()) return
+      spiel ??= startGame(
+        spielfeld,
+        {
+          onPause: () => {
+            if (ladend) ladend.gescheitert(new Error('Level nicht geladen'))
+            else if (imLauf) zeigePause()
+          },
+          onFinish: beendet,
+          onEmpty: () => imLauf && zeigeNochmal(),
+          onEvent: (e) => imLauf && audio.play(e.type),
+        },
+        { onLaden: ladefortschritt },
+      )
     } catch (e) {
-      console.error(e)
-      if (nr !== ladevorgang) return
-      // Neu laden, weil Browser einen gescheiterten Import nicht wiederholen.
-      return zeigeDialog(ladefehler({ nochmal: () => location.reload(), levels: zeigeLevels }), zeigeLevels)
+      if (module === dies) module = undefined
+      throw e
     }
-    spieleLos(id)
   }
 
-  function spieleLos(id: LevelId) {
+  function verwirfSpiel() {
+    spiel?.destroy()
+    spiel = undefined
+    bereit = true
+  }
+
+  function ladefortschritt(anteil: number) {
+    if (anteil >= 1) bereit = true
+    ladend?.fortschritt(anteil)
+  }
+
+  function spiele(id: LevelId) {
+    bereit = false
+    spiel?.play(id)
+  }
+
+  async function starte(id: LevelId, wiederholt = false) {
+    let nr = ++ladevorgang
+    const gilt = () => nr === ladevorgang
+    aktuell = id
+    const schirmHier = laden(id, zeigeLevels)
+    zeige(schirmHier.el, zeigeLevels)
+    const mindestens = new Promise((r) => setTimeout(r, spiel ? UEBERGANG_MS : LADEN_MIN_MS))
+    let stillstand: ReturnType<typeof setTimeout> | undefined
+    let programmDa = false
+    try {
+      await new Promise<void>((fertig, gescheitert) => {
+        const wache = () => {
+          clearTimeout(stillstand)
+          stillstand = setTimeout(() => gescheitert(new Error('Laden steht still')), STILLSTAND_MS)
+        }
+        wache()
+        Promise.all([holeSpiel(gilt), mindestens]).then(() => {
+          // Abgebrochen: Niemand wartet mehr.
+          if (!gilt()) return fertig()
+          programmDa = true
+          wache()
+          let hoechster = 0
+          ladend = {
+            fortschritt(anteil) {
+              schirmHier.fortschritt(anteil)
+              if (anteil > hoechster) wache()
+              hoechster = Math.max(hoechster, anteil)
+              if (anteil < 1) return
+              // Sofort freigeben: Gleich danach kann das Spiel schon eine Pause melden.
+              ladend = undefined
+              spieleLos()
+              fertig()
+            },
+            gescheitert,
+          }
+          spiele(id)
+        }, gescheitert)
+      })
+    } catch (e) {
+      if (!gilt()) return
+      console.error(e)
+      nr = ++ladevorgang
+      ladend = undefined
+      if (programmDa) verwirfSpiel()
+      // Ein hängender Import darf den nächsten Versuch nicht mitreissen.
+      else module = undefined
+      if (wiederholt && !programmDa && (await erreichbar())) {
+        if (gilt()) location.reload()
+        return
+      }
+      if (!gilt()) return
+      zeigeDialog(ladefehler({ nochmal: () => void starte(id, true), levels: zeigeLevels }), zeigeLevels)
+    } finally {
+      clearTimeout(stillstand)
+    }
+  }
+
+  /**
+   * Manche Browser merken sich einen gescheiterten Import bis zum Neuladen der Seite. Neu geladen wird
+   * aber nur, wenn der Server antwortet, sonst stünde man vor der Fehlerseite des Browsers.
+   */
+  const erreichbar = () =>
+    fetch(location.href, { method: 'HEAD', cache: 'no-store' }).then(
+      (a) => a.ok,
+      () => false,
+    )
+
+  /** Gibt das Bild frei für das Level `aktuell`. */
+  function spieleLos() {
+    schliesseDialog()
     if (schirm) entferne(schirm)
     schirm = undefined
     schirmZurueck = () => {
       spiel?.pause()
       zeigePause()
     }
-    schliesseDialog()
     ;(document.activeElement as HTMLElement | null)?.blur()
     root.classList.add('spielt')
     spielknoepfe.replaceChildren()
-    if (id === 0)
+    if (aktuell === 0)
       spielknoepfe.append(
         knopf(MENUE.ueberspringen, ueberspringeTutorial, { symbol: 'weiter', klasse: 'klein' }),
       )
-    aktuell = id
     imLauf = true
-    audio.music(LEVEL_VORGABEN[id]!.world)
-    spiel?.play(id)
+    audio.music(LEVEL_VORGABEN[aktuell]!.world)
     sichereZurueck()
   }
 
   function verlasseSpiel() {
     ladevorgang++
-    spiel?.pause()
+    ladend = undefined
+    // Mitten im Laden lässt sich das Spiel nicht anhalten; es liefe sonst hinter dem Menü los.
+    if (bereit) spiel?.pause()
+    else verwirfSpiel()
     root.classList.remove('spielt')
     audio.music('haus')
   }
@@ -329,19 +442,24 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   function zeigePause() {
     if (dialogZurueck) return
     audio.music(null)
+    const weiter = () => {
+      schliesseDialog()
+      audio.music(LEVEL_VORGABEN[aktuell]!.world)
+      spiel?.resume()
+    }
     zeigeDialog(
       pause({
         ton: tonKnopf(),
-        weiter: () => {
-          schliesseDialog()
-          audio.music(LEVEL_VORGABEN[aktuell]!.world)
-          spiel?.resume()
+        weiter,
+        neustart: () => {
+          spieleLos()
+          spiele(aktuell)
         },
-        neustart: () => spieleLos(aktuell),
         levels: zeigeLevels,
         ueberspringen: aktuell === 0 ? ueberspringeTutorial : undefined,
       }),
       zeigeLevels,
+      { escape: weiter },
     )
   }
 
@@ -353,8 +471,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
       },
       levels: zeigeLevels,
     })
-    zeigeDialog(el, zeigeLevels)
-    sperreTipps(el)
+    zeigeDialog(el, zeigeLevels, { sperre: TIPPSPERRE_NACH_LAUF_MS })
   }
 
   function beendet(lauf: RunResult) {
@@ -368,8 +485,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     const daten = { lauf, level, score, neuerBestwert, bestwert: profil.best[lauf.level]?.score }
     if (lauf.level < LETZTES_LEVEL) return zeigeResultat(daten)
     const schluss = geschichte(SCHLUSS, () => zeigeResultat(daten))
-    zeige(schluss, () => zeigeResultat(daten))
-    sperreTipps(schluss)
+    zeige(schluss, () => zeigeResultat(daten), TIPPSPERRE_NACH_LAUF_MS)
   }
 
   function zeigeResultat(daten: ResultatDaten, ruhig = false) {
@@ -391,7 +507,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
       bestenliste: mitName(() => zeigeBestenliste(() => zeigeResultat(daten, true), lauf.level)),
       levels: mitName(zeigeLevels),
       teilen: () => {
-        const sterne = [true, lauf.noHit && !lauf.helped, lauf.pillows >= 3].filter(Boolean).length
+        const sterne = Object.values(stars(lauf)).filter(Boolean).length
         const text = MENUE.teilenText(MENUE.orte[level.world].im, zahl(score), sterne)
         void teilen(text, location.origin + location.pathname).then((wie) => {
           if (wie === 'kopiert') melde(MENUE.kopiert)
@@ -399,8 +515,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
         })
       },
     })
-    zeige(el, zeigeLevels)
-    if (!ruhig) sperreTipps(el)
+    zeige(el, zeigeLevels, ruhig ? TIPPSPERRE_MS : TIPPSPERRE_NACH_LAUF_MS)
   }
 
   // --- Eingabe auf der ganzen Seite ---------------------------------------------------------------
@@ -413,7 +528,12 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   document.addEventListener(
     'keydown',
     (e) => {
-      if (e.key === 'Escape' && !e.repeat) kannZurueck()?.()
+      if (e.key !== 'Escape' || e.repeat) return
+      const zurueck = dialogEscape ?? kannZurueck()
+      if (!zurueck) return
+      // Das Spiel hört selbst auf Escape und würde sonst gleich wieder pausieren.
+      e.stopPropagation()
+      zurueck()
     },
     { capture: true },
   )
@@ -423,6 +543,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
       ebene.addEventListener(art, (e) => e.stopPropagation(), { passive: true })
 
   hoereAufInstallation()
-  void ladeSymbole()
   zeigeTitel()
+  // Scheitert es hier, meldet es der erste Levelstart.
+  if (anschluesse.sofort) holeSpiel().catch(() => {})
 }

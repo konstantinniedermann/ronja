@@ -323,11 +323,17 @@ input {
   align-items: center;
   gap: 0.6rem;
 }
-.ecke-rechts {
+.ecke-rechts,
+.ecke-links {
   position: absolute;
   top: var(--oben);
-  right: var(--rechts);
   z-index: 2;
+}
+.ecke-rechts {
+  right: var(--rechts);
+}
+.ecke-links {
+  left: var(--links);
 }
 
 /* --- Kuscheldecke als Tafel --- */
@@ -724,7 +730,7 @@ input {
   justify-content: center;
   gap: 0.7rem;
 }
-.laden > :not(.strahlen) {
+.laden > :not(.strahlen, .ecke-links) {
   position: relative;
 }
 .laden .medaillon {
@@ -768,6 +774,13 @@ input {
 }
 .laden-pfoten .symbol:nth-child(5) {
   animation-delay: 0.72s;
+}
+.laden-pfoten.zaehlt .symbol {
+  animation: none;
+  transition: opacity 0.15s;
+}
+.laden-pfoten.zaehlt .an {
+  opacity: 1;
 }
 @keyframes pfote {
   15%,
@@ -1166,6 +1179,7 @@ input {
 }
 .podest {
   display: grid;
+  min-width: 0;
   flex: 0 1 26rem;
   grid-template-columns: repeat(3, 1fr);
   align-items: end;

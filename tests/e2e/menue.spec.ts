@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { aufrufe, beende, mitAttrappe } from './attrappe'
+import { LAUF, aufrufe, beende, mitAttrappe } from './attrappe'
 
 const fehler: string[] = []
 test.beforeEach(async ({ page }) => {
@@ -89,7 +89,7 @@ test('gesperrtes Level startet nicht und sagt, was zuerst kommt', async ({ page 
   // aria-disabled: Playwright würde sonst auf die Freigabe warten.
   await level(page, 3).click({ force: true })
   await expect(page.getByText('Zuerst kommt: Garten')).toBeVisible()
-  expect(await aufrufe(page)).toEqual([])
+  expect((await aufrufe(page)).filter((a) => a.startsWith('play'))).toEqual([])
 })
 
 test('Name erst nach dem ersten gewerteten Level, dann steht er in der Bestenliste', async ({ page }) => {
@@ -240,6 +240,115 @@ test('Hochformat zeigt den Dreh-Hinweis', async ({ page }) => {
   await expect(page.getByText('Bitte Handy drehen')).toBeVisible()
 })
 
+// --- Laden ---------------------------------------------------------------------------------------
+test('Ladeschirm zeigt den Fortschritt und lässt sich abbrechen', async ({ page }) => {
+  await page.addInitScript(() => void (window.__traege = true))
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
+  await imLevel(page, 1)
+  await page.evaluate(() => window.__attrappe!.lade(0.4))
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')
+  await expect(page.locator('.laden-pfoten .an')).toHaveCount(2)
+  await knopf(page, 'Zurück').click()
+  await expect(page.getByRole('heading', { name: 'Wohin gehts?' })).toBeVisible()
+  // Das halb geladene Spiel darf nicht hinter dem Menü loslaufen.
+  expect((await aufrufe(page)).at(-1)).toBe('destroy')
+
+  await level(page, 1).click()
+  await expect.poll(async () => (await aufrufe(page)).at(-1)).toBe('play 1')
+  await page.evaluate(() => window.__attrappe!.lade(1))
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Pause' })).toBeVisible()
+})
+
+test('Abbruch, solange das Programm noch lädt: Es startet nichts nach', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { ladeSpiel } = window.__ronjaAnschluesse!
+    window.__ronjaAnschluesse!.ladeSpiel = async () => {
+      await new Promise((r) => setTimeout(r, 2500))
+      return ladeSpiel!()
+    }
+  })
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
+  await zuLevels(page)
+  await level(page, 1).click()
+  await knopf(page, 'Zurück').click()
+  await page.waitForTimeout(2600)
+  expect((await aufrufe(page)).filter((a) => a.startsWith('play'))).toEqual([])
+  await expect(page.getByRole('heading', { name: 'Wohin gehts?' })).toBeVisible()
+})
+
+test('steht das Laden 20 Sekunden still, gibt es den Ladefehler und einen neuen Versuch', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.addInitScript(() => void (window.__traege = true))
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
+  await imLevel(page, 1)
+  await page.clock.runFor(15_000)
+  await page.evaluate(() => window.__attrappe!.lade(0.5))
+  await page.clock.runFor(15_000)
+  // Es ging voran, die Frist beginnt neu.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.clock.runFor(6_000)
+  await expect(page.getByRole('dialog', { name: 'Das hat nicht geklappt' })).toBeVisible()
+  expect(fehler.splice(0)).toHaveLength(1)
+  expect((await aufrufe(page)).at(-1)).toBe('destroy')
+
+  await page.evaluate(() => (window.__traege = false))
+  await knopf(page, 'Nochmal versuchen').click()
+  await expect.poll(async () => (await aufrufe(page)).at(-1)).toBe('play 1')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Pause' })).toBeVisible()
+})
+
+test('Pause gleich beim Fertigladen geht nicht verloren', async ({ page }) => {
+  await page.addInitScript(() => void (window.__traege = true))
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
+  await imLevel(page, 1)
+  await page.evaluate(() => {
+    window.__attrappe!.lade(1)
+    window.__attrappe!.cb.onPause('app')
+  })
+  await expect(page.getByRole('dialog', { name: 'Pause' })).toBeVisible()
+})
+
+test('«Nochmal versuchen» holt das Programm erneut, ohne die Seite neu zu laden', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { ladeSpiel } = window.__ronjaAnschluesse!
+    // Der frühe Aufruf mit ?test und der erste Levelstart scheitern.
+    let versuche = 0
+    window.__ronjaAnschluesse!.ladeSpiel = () =>
+      ++versuche <= 2 ? Promise.reject(new Error('offline')) : ladeSpiel!()
+  })
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
+  await zuLevels(page)
+  await page.evaluate(() => (document.title = 'dieselbe Seite'))
+  await level(page, 1).click()
+  await knopf(page, 'Nochmal versuchen').click()
+  await gestartet(page, 1)
+  expect(await page.title()).toBe('dieselbe Seite')
+  expect(fehler.splice(0)).toHaveLength(1)
+})
+
+test('scheitert auch der zweite Versuch, lädt die Seite neu, sofern der Server antwortet', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.__ronjaAnschluesse!.ladeSpiel = () => Promise.reject(new Error('offline'))
+  })
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
+  await zuLevels(page)
+  await level(page, 1).click()
+  await page.route('**/*', (r) => (r.request().method() === 'HEAD' ? r.abort() : r.fallback()))
+  await knopf(page, 'Nochmal versuchen').click()
+  await expect(page.locator('.laden:not(.geht)')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Das hat nicht geklappt' })).toBeVisible()
+  await page.unroute('**/*')
+  await knopf(page, 'Nochmal versuchen').click()
+  await expect(knopf(page, 'Spielen')).toBeVisible()
+  fehler.length = 0
+})
+
 test('ohne ladbares Spiel gibt es einen Ausweg', async ({ page }) => {
   await page.addInitScript(() => {
     window.__ronjaAnschluesse!.ladeSpiel = () => Promise.reject(new Error('offline'))
@@ -322,3 +431,88 @@ for (const [width, height] of [
     await pruefeTippflaechen(page, 'Resultat')
   })
 }
+
+// --- Tippsperre, Fokus, Bewegung ------------------------------------------------------------------
+for (const ruhig of [false, true])
+  test(`Doppeltipp wirkt nicht auf den nächsten Schirm${ruhig ? ' (wenig Bewegung)' : ''}`, async ({
+    page,
+  }) => {
+    if (ruhig) await page.emulateMedia({ reducedMotion: 'reduce' })
+    await mitStand(page, [{ nick: 'Mia', unlocked: 5 }])
+    await zuLevels(page)
+    await expect(page.locator('.geht')).toHaveCount(0)
+    // Der Zurück-Knopf der Bestenliste liegt genau über dem der Levelauswahl.
+    await knopf(page, 'Bestenliste').click()
+    await expect(page.getByRole('tab', { name: 'Gesamt' })).toBeVisible()
+    await page.waitForTimeout(600)
+    const k = (await knopf(page, 'Zurück').boundingBox())!
+    await page.mouse.dblclick(k.x + k.width / 2, k.y + k.height / 2, { delay: 20 })
+    await page.waitForTimeout(700)
+    await expect(page.getByRole('heading', { name: 'Wohin gehts?' })).toBeVisible()
+  })
+
+test('wenig Bewegung: Der alte Schirm ist sofort weg, das Resultat steht sofort', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
+  await page.addInitScript(() => void (window.__traege = true))
+  await imLevel(page, 1)
+  const schirme = await page.evaluate(() => {
+    window.__attrappe!.lade(1)
+    return document.querySelectorAll('.schirm').length
+  })
+  expect(schirme).toBe(0)
+  const summe = await page.evaluate((lauf) => {
+    window.__attrappe!.cb.onFinish(lauf)
+    return document.querySelector('.summe-zahl')!.textContent
+  }, LAUF)
+  expect(summe).toMatch(/^2\D?406$/)
+})
+
+test('nach dem Dialog ist der Fokus wieder beim Auslöser', async ({ page }) => {
+  await mitStand(page, [
+    { nick: 'Mia', unlocked: 1 },
+    { nick: 'Tom', unlocked: 1 },
+  ])
+  await zuLevels(page)
+  await knopf(page, /Spieler wechseln/).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Wer spielt?' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(knopf(page, /Spieler wechseln/)).toBeFocused()
+})
+
+test('Escape pausiert und spielt weiter', async ({ page }) => {
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
+  await imLevel(page, 1)
+  await expect(page.locator('.schirm')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Pause' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect((await aufrufe(page)).at(-1)).toBe('resume')
+})
+
+test('Homescreen-Tipp auf dem iPhone, einmal weggetippt bleibt er weg', async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)' }),
+  )
+  await page.goto('./?test')
+  await expect(page.getByText('Zum Home-Bildschirm')).toBeVisible()
+  await knopf(page, 'Schliessen').click()
+  await expect(page.getByText('Zum Home-Bildschirm')).toHaveCount(0)
+  await page.reload()
+  await expect(knopf(page, 'Spielen')).toBeVisible()
+  await expect(page.getByText('Zum Home-Bildschirm')).toHaveCount(0)
+})
+
+test('bietet der Browser die Installation an, öffnet der Tipp die Frage', async ({ page }) => {
+  await page.goto('./?test')
+  await page.evaluate(() => {
+    const e = Object.assign(new Event('beforeinstallprompt'), {
+      prompt: async () => void (document.title = 'gefragt'),
+    })
+    window.dispatchEvent(e)
+  })
+  await knopf(page, 'Ronja auf den Startbildschirm').click()
+  expect(await page.title()).toBe('gefragt')
+})

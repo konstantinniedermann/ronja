@@ -7,17 +7,37 @@ import { symbol } from '../symbole'
 import { ort } from '../szenen'
 import { MENUE } from '../texte'
 
-export function laden(id: LevelId): HTMLElement {
+export interface Ladeschirm {
+  el: HTMLElement
+  /** 0..1; bis zur ersten Meldung laufen die Pfoten einfach durch. */
+  fortschritt(anteil: number): void
+}
+
+export function laden(id: LevelId, zurueck: () => void): Ladeschirm {
   const welt = LEVEL_VORGABEN[id]!.world
-  return h(
+  const pfoten = h(
+    'div',
+    { class: 'laden-pfoten', role: 'progressbar', 'aria-label': MENUE.laedt(MENUE.orte[welt].im) },
+    ...[0, 1, 2, 3, 4].map(() => symbol('pfote')),
+  )
+  const el = h(
     'section',
-    { class: 'schirm laden', 'data-welt': welt, role: 'status' },
+    { class: 'schirm laden', 'data-welt': welt, 'aria-label': MENUE.orte[welt].name },
     h('div', { class: 'strahlen' }),
     h('div', { class: 'medaillon' }, zeichnung(ort(welt)), ronja('lauf')),
     h('h2', {}, MENUE.orte[welt].name),
-    h('div', { class: 'laden-pfoten' }, ...[0, 1, 2, 3, 4].map(() => symbol('pfote'))),
-    h('p', { class: 'nur-vorlesen' }, MENUE.laedt(MENUE.orte[welt].im)),
+    pfoten,
+    h('div', { class: 'ecke-links' }, knopf(MENUE.zurueck, zurueck, { symbol: 'zurueck', rund: true })),
   )
+  return {
+    el,
+    fortschritt(anteil) {
+      pfoten.setAttribute('aria-valuenow', String(Math.round(anteil * 100)))
+      pfoten.classList.add('zaehlt')
+      for (const [i, p] of [...pfoten.children].entries())
+        p.classList.toggle('an', anteil * pfoten.children.length >= i + 1)
+    },
+  }
 }
 
 const dialog = (klasse: string, titel: string, ...kinder: (Node | false)[]) =>

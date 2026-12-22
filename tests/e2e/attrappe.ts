@@ -7,7 +7,9 @@ import { LEVEL_VORGABEN } from '../../src/sim/constants'
 
 declare global {
   interface Window {
-    __attrappe?: { cb: GameCallbacks; aufrufe: string[] }
+    __attrappe?: { cb: GameCallbacks; aufrufe: string[]; lade(anteil: number): void }
+    /** Vor dem Start gesetzt: Das Level lädt erst fertig, wenn der Test `lade(1)` ruft. */
+    __traege?: boolean
   }
 }
 
@@ -20,20 +22,29 @@ export const LEVELS = Object.fromEntries(
 
 export async function mitAttrappe(page: Page): Promise<void> {
   await page.addInitScript((levels) => {
-    const startGame: StartGame = (parent, cb): GameHandle => {
-      const aufrufe: string[] = []
-      window.__attrappe = { cb, aufrufe }
+    const startGame: StartGame = (parent, cb, optionen): GameHandle => {
+      const aufrufe = (window.__attrappe?.aufrufe ?? []) as string[]
+      const lade = (anteil: number) => optionen?.onLaden?.(anteil)
+      window.__attrappe = { cb, aufrufe, lade }
       const flaeche = document.createElement('div')
       flaeche.dataset.testid = 'attrappe'
       flaeche.style.cssText = 'position:absolute;inset:0;background:linear-gradient(#8fd6f5 70%,#74c25a 70%)'
       window.addEventListener('pointerdown', () => aufrufe.push('sprung'))
+      // Wie das echte Spiel: Escape pausiert.
+      window.addEventListener('keydown', (e) => e.key === 'Escape' && cb.onPause('knopf'))
       parent.append(flaeche)
       return {
-        play: (id) => aufrufe.push(`play ${id}`),
+        play: (id) => {
+          aufrufe.push(`play ${id}`)
+          if (!window.__traege) setTimeout(() => lade(1))
+        },
         pause: () => aufrufe.push('pause'),
         resume: () => aufrufe.push('resume'),
         continueRun: () => aufrufe.push('continueRun'),
-        destroy: () => aufrufe.push('destroy'),
+        destroy: () => {
+          aufrufe.push('destroy')
+          flaeche.remove()
+        },
       }
     }
     window.__ronjaAnschluesse = {

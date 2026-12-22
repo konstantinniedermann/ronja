@@ -34,8 +34,15 @@ const bereit = new Map<UiArt, string>()
 
 export function ladeManifest(): Promise<Teilmanifest> {
   manifest ??= fetch(`${ORDNER}manifest.json`)
-    .then((a) => (a.ok ? a.json() : {}))
-    .catch(() => ({}))
+    .then((a) => {
+      if (!a.ok) throw new Error(`Manifest: ${a.status}`)
+      return a.json()
+    })
+    .catch(() => {
+      // Beim nächsten Bildschirm nochmals versuchen.
+      manifest = undefined
+      return {}
+    })
   return manifest
 }
 
@@ -45,11 +52,12 @@ function ladeBild(pfad: string): Promise<HTMLImageElement> {
   return bild.decode().then(() => bild)
 }
 
-/** Lädt die Symbole vor, damit sie beim Bildschirmwechsel sofort stehen. */
+/** Lädt die Symbole vor, damit sie beim Bildschirmwechsel sofort stehen. Mehrfach aufrufbar. */
 export async function ladeSymbole(): Promise<void> {
   const { ui } = await ladeManifest()
+  const fehlend = Object.entries(ui ?? {}).filter(([name]) => !bereit.has(name as UiArt))
   await Promise.all(
-    Object.entries(ui ?? {}).map(([name, pfad]) =>
+    fehlend.map(([name, pfad]) =>
       ladeBild(pfad).then(
         () => bereit.set(name as UiArt, ORDNER + pfad),
         () => {},

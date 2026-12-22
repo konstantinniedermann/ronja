@@ -10,4 +10,5 @@ declare global {
 
 document.title = MENUE.titel
 const test = new URLSearchParams(location.search).has('test')
-startApp(document.getElementById('app')!, test ? window.__ronjaAnschluesse : undefined)
+// Mit `?test` startet das Spiel sofort mit, damit `window.__ronja` von Anfang an da ist.
+startApp(document.getElementById('app')!, test ? { ...window.__ronjaAnschluesse, sofort: true } : undefined)
