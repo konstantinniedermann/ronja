@@ -9,12 +9,12 @@ import random
 import sys
 
 from formen import (
-    ARBEIT, TAU, F, band, bild, blatt_umriss, durchsichtig, gewaehlt, grasbueschel, gruppe, halm, herz_umriss, kiste, klumpen,
-    kopie, kugel, laub, misch, platte, polster, ring, rohr, stein, stern_umriss, stimmung, stoff, szene, tuch, verlauf,
+    TAU, band, bild, blatt_umriss, brocken, durchsichtig, gewaehlt, grasbueschel, gruppe, halm, herz_umriss, kiste, klumpen,
+    kugel, laub, misch, platte, polster, ring, rohr, stein, stern_umriss, stimmung, stoff, szene, tuch, verlauf,
     wiederholen, zylinder,
 )
 from geraete import sofa
-from haus import dorfhaus, fenster, haus
+from haus import dorfhaus, haus
 from packen import atlas, teil_schreiben, webp
 
 W, H = 10.24, 5.12  # Ebene in Einheiten
@@ -212,41 +212,87 @@ def fels_schnee(ort, b, h, start=0, farbe="#8d97ab"):
             stoff("#ffffff", schatten=0.86), koernung=0.02, linie=0.011)
 
 
-def zaun(x0, x1, z, h, y, farbe="#c99a66", abstand=0.27, ueber=3):
+def zaun(x0, x1, z, h, y, farbe="#c99a66", abstand=0.27, ueber=3, luecke=None):
+    """luecke: (von, bis) bleibt offen, daneben stehen Pfosten. Nur für Ebenen, die sich nach x1 - x0 wiederholen."""
     n = round((x1 - x0) / abstand)
     r = random.Random(7)
     for q in (0.3, 0.72):
-        band(kiste(((x0 + x1) / 2, y + 0.04, z + h * q), (ueber * (x1 - x0), 0.04, 0.075), stoff(misch(farbe, "#7a5030", 0.25)), rund=0.01))
+        s = stoff(misch(farbe, "#7a5030", 0.25))
+        if luecke:
+            a, b = luecke[1], luecke[0] + x1 - x0
+            kiste(((a + b) / 2, y + 0.04, z + h * q), (b - a, 0.04, 0.075), s, rund=0.01)
+        else:
+            band(kiste(((x0 + x1) / 2, y + 0.04, z + h * q), (ueber * (x1 - x0), 0.04, 0.075), s, rund=0.01))
+    for x in luecke or ():
+        kiste((x, y - 0.03, z), (0.17, 0.12, h + 0.2), stoff(misch(farbe, "#7a5030", 0.12)), rund=0.02, unten=True)
+        kiste((x, y - 0.03, z + h + 0.2), (0.24, 0.16, 0.06), stoff(misch(farbe, "#fff0d0", 0.3)), rund=0.02)
     for i in range(n):
         x, b, k = x0 + (i + 0.5) * abstand, 0.17, h * r.uniform(0.96, 1.03)
+        if luecke and luecke[0] - 0.12 < x < luecke[1] + 0.12:
+            continue
         platte([(-b / 2, 0), (b / 2, 0), (b / 2, k - 0.09), (0, k), (-b / 2, k - 0.09)], 0.04, stoff(misch(farbe, "#e2b985", r.random() * 0.5)), (x, y, z), (0, r.uniform(-1.2, 1.2), 0), rund=0.01)
 
 
-def efeumauer(x0, x1, z0, h, y, start=3, efeu="#4f8a45", stein_f="#c9bda6", dicht=1.0, boden=None):
-    """Trockenmauer aus grossen Felsblöcken, oben hängt Efeu."""
+def efeumauer(x0, x1, z0, h, y, start=3, efeu="#4f8a45", stein_f="#d2c5ab", dicht=1.0, breite=0.62, linie=None):
+    """Mauer aus unregelmässigen Felsblöcken mit dunklen Fugen, oben hängt Efeu.
+    dicht: wie weit und wie oft Ranken herabhängen. breite: mittlere Blockbreite im Verhältnis zur Höhe."""
     r = random.Random(start)
-    reihen = 2
-    for k in range(reihen):
-        n = max(2, round((x1 - x0) / 0.95))
-        teil = (x1 - x0) / n
-        for i in range(n):
-            x = x0 + (i + 0.5 + (0.5 if k % 2 else 0)) * teil
-            if x + teil * 0.4 > x1 and boden == "einzeln":
-                continue
-            stein((x, y + 0.01 * i, z0 + h * (0.23 + 0.46 * k)), (teil * r.uniform(0.94, 1.0), 0.5, h * r.uniform(0.5, 0.54)),
-                  stoff(misch(stein_f, "#9d9484", r.random() * 0.5), schatten=0.72, rausch=0.1), start * 31 + k * 17 + i, kantig=0.24, unten=False, eckig=0.55)
-    if boden != "einzeln":
-        kiste(((x0 + x1) / 2, y + 0.4, z0 + h * 0.45), (x1 - x0, 0.3, h * 0.9), stoff("#8d8371", matt=True), rund=0.02)
+    b, fuge = x1 - x0, 0.022 * h + 0.012
+    welle = [r.uniform(0, TAU) for _ in range(3)]
+
+    def lage(k, x):
+        """Höhe der Lagerfuge k (0 unten, 1 Mitte, 2 oben) an der Stelle x."""
+        if k == 0:
+            return 0.0
+        return h * ((0.5 if k == 1 else 1.0) + (0.085 if k == 1 else 0.03) * (math.sin(x / h * 3.1 + welle[k]) + 0.6 * math.sin(x / h * 6.7 + welle[0])))
+
+    def fugen(anteil):
+        """Teilt die Mauer in ungleich breite Stücke."""
+        teile = [r.uniform(0.55, 1.5) for _ in range(max(2, round(b / (h * breite * anteil))))]
+        aus, summe = [x0], 0.0
+        for t in teile:
+            summe += t
+            aus.append(x0 + b * summe / sum(teile))
+        return aus
+
+    def block(p, i):
+        farbe = misch(misch(stein_f, "#8f8778", r.random() * 0.6), "#dcb27c", r.random() * 0.35)
+        mx, mz = sum(q[0] for q in p) / len(p), sum(q[1] for q in p) / len(p)
+        eng = []
+        for px, pz in p:
+            l = math.hypot(px - mx, pz - mz)
+            eng.append((mx + (px - mx) * (1 - fuge / l), mz + (pz - mz) * (1 - fuge / l)))
+        brocken(eng, 0.42 * h ** 0.5, stoff(farbe, schatten=0.7, rausch=0.12, skala=4 / h), (0, y, z0), start * 37 + i, linie)
+        return mx, mz
+
+    nr = 0
+    for k, anteil in ((0, 1.12), (1, 0.95)):
+        xs = fugen(anteil)
+        for i, (a, c) in enumerate(zip(xs, xs[1:])):
+            # Schräge Stossfugen, an den Mauerenden bleibt die Kante fast senkrecht
+            sa, sc = (0.05 * h * (1 if (i + j + k) % 2 else -1) * (0.3 if q in (x0, x1) else r.uniform(0.7, 1.3)) for j, q in ((0, a), (1, c)))
+            m = (a + c) / 2 + 0.1 * (c - a) * r.uniform(-1, 1)
+            p = [(a - sa, lage(k, a - sa)), (m, lage(k, m)), (c - sc, lage(k, c - sc)), (c + sc, lage(k + 1, c + sc)), (m, lage(k + 1, m)), (a + sa, lage(k + 1, a + sa))]
+            block(p, nr)
+            nr += 1
+            # Kleiner Keilstein, wo oben und unten Fugen zusammenstossen
+            if k and i and r.random() < 0.6:
+                g = h * r.uniform(0.075, 0.12)
+                zz = lage(1, a - sa) + g * 0.35
+                block([(a - sa - g * 1.2, zz - g * 0.5), (a - sa + g * 1.1, zz - g * 0.7), (a - sa + g, zz + g * 0.6), (a - sa - g * 0.7, zz + g * 0.8)], 500 + nr)
+    # Dunkler Grund in den Fugen, seitlich und oben etwas kleiner als die Mauer
+    rand = 0.09 * h
+    platte([(x0 + rand, 0), (x1 - rand, 0), (x1 - rand, h * 0.94), (x0 + rand, h * 0.94)], 0.04, stoff("#4d4339", matt=True), (0, y + 0.3 * h ** 0.5, z0), linie=0)
     ballen = []
-    n = max(3, round((x1 - x0) / 0.28))
+    n = max(3, round(b / 0.28))
     for i in range(n):
-        x = x0 + (i + 0.5) * (x1 - x0) / n
-        ballen.append((x, y - 0.12, z0 + h * 0.95 + 0.04 * r.random(), 0.17 * r.uniform(0.85, 1.2)))
-        if r.random() < 0.6 * dicht:
-            l = r.uniform(0.15, 0.5) * h
-            m = max(4, round(l / 0.09))
+        x = x0 + (i + 0.5) * b / n
+        ballen.append((x, y - 0.1, z0 + h * 0.97 + 0.04 * r.random(), 0.17 * r.uniform(0.85, 1.2)))
+        if r.random() < 0.4 * dicht:
+            l = r.uniform(0.12, 0.42) * h * min(1, dicht)
+            m = max(3, round(l / 0.09))
             for q in range(m):
-                ballen.append((x + 0.03 * math.sin(q * 2), y - 0.27, z0 + h * 0.95 - l * q / (m - 1), 0.1 - 0.04 * q / m))
+                ballen.append((x + 0.03 * math.sin(q * 2), y - 0.24 * max(1, h ** 0.5), z0 + h * 0.95 - l * q / (m - 1), 0.1 - 0.05 * q / m))
     laub(ballen, stoff(efeu, schatten=0.7, rausch=0.3, skala=8, licht=0.12), start, korn=0.05, dichte=14, koernung=0.028)
 
 
@@ -265,8 +311,13 @@ def zimmerfenster(x):
     y = 3.0
     kiste((x, y + 0.3, z), (b + 0.3, 0.2, h + 0.3), stoff("#fbf4e6"), rund=0.03)
     kiste((x, y + 0.18, z), (b, 0.02, h), stoff("#cde6f2", matt=True), rund=0, linie=0)
-    laub([(x - 0.7, y + 0.02, z - 0.85, (0.5, 0.04, 0.34)), (x, y + 0.02, z - 0.92, (0.5, 0.04, 0.26)), (x + 0.68, y + 0.02, z - 0.8, (0.45, 0.04, 0.42))],
-         stoff("#b9d6a2", matt=True), 4, korn=0.07, dichte=16, linie=0)
+    # Landschaft als flache Formen genau in der Scheibe, damit nichts vor den Rahmen oder unter das Brett quillt
+    def baeume(farbe, tief, hoehe, buckel, p, dy):
+        n = 72
+        oben = [(-b / 2 + b * i / n, -h / 2 + hoehe + 0.1 * math.sin(i / n * 5 + p) + 0.075 * abs(math.sin(i / n * math.pi * buckel + p))) for i in range(n + 1)]
+        platte([(-b / 2, -h / 2 + tief)] + oben + [(b / 2, -h / 2 + tief)], 0.01, stoff(farbe, matt=True), (x, y + dy, z), linie=0)
+    baeume("#cfe3bd", 0, 0.48, 6, 0.6, 0.14)
+    baeume("#b4d39b", 0, 0.24, 8, 2.4, 0.12)
     klumpen([(x - 0.3 + i * 0.2, y + 0.05, z + 0.55 + 0.06 * math.sin(i * 2), 0.13) for i in range(4)], stoff("#ffffff", matt=True), linie=0)
     # Fensterflügel über der Landschaft
     for s in (-1, 1):
@@ -437,17 +488,45 @@ def garten_hinten():
     waldrand(lambda x: h(x) + 0.1, ["#6fa35a", "#7fb566", "#93bf6a"], 31, r=0.26, n=24, start=5)
     stimmung("#e2eff0", 0.34, "#6c7a78", 0.6)
     huegel(1.12, [(0.04, 2, 0)], "#93c46a", 20, linie=0)
-    haus((5.6, 14, 1.0), 0.86, 12)
-    for i, (x, g, f) in enumerate(((0.5, 2.0, "#7db35c"), (2.1, 1.6, "#8fbe62"), (8.6, 2.3, "#78ad5a"), (9.75, 1.5, "#93bf6a"))):
+    # Das Haus steht erhöht, damit Veranda und Aussentreppe über den Zaun schauen
+    kugel((5.2, 16.5, -0.45), (3.6, 0.5, 1.98), stoff("#9bcb70", matt=True), linie=0.014, fein=4)
+    platte([(2.98, 1.44), (3.42, 1.44), (3.5, 1.3), (4.0, 1.12), (4.2, 0.9), (3.3, 0.9), (3.1, 1.15)], 0.02, stoff("#efdcb0", matt=True), (0, 15.5, 0), linie=0.01)
+    haus((5.6, 14, 1.5), 0.78, 12)
+    for i, (x, g, f) in enumerate(((0.5, 2.0, "#7db35c"), (1.75, 1.6, "#8fbe62"), (8.6, 2.3, "#78ad5a"), (9.75, 1.5, "#93bf6a"))):
         laubbaum((x, 13, 1.0), g, f, start=20 + i)
-    for i, x in enumerate((3.35, 4.2, 6.9, 7.6)):
+    for i, x in enumerate((2.6, 7.35, 7.95)):
         busch((x, 9, 0.95), 0.75, 0.42, "#7db35c", 40 + i)
     huegel(0.98, [(0.02, 3, 1)], "#a3cf72", 8, linie=0)
 
 
+def kiesweg(x):
+    """Wiesenbuckel hinter dem Gartentor, darüber schlängelt sich der Kiesweg nach vorne."""
+    kugel((x + 0.25, 3.7, BODEN_Z - 0.6), (2.3, 0.4, 1.08), stoff("#a9d275", matt=True), fein=4)
+    n = 40
+    links, rechts = [], []
+    for i in range(n + 1):
+        t = i / n  # 0 vorne am Tor, 1 oben auf dem Buckel
+        breite = 0.56 * (1 - t) ** 1.25 + 0.07
+        m = x + 0.3 * math.sin(t * 4.6) * (1 - 0.35 * t)
+        z = BODEN_Z - 0.12 + 0.59 * t ** 0.8
+        links.append((m - breite, z))
+        rechts.append((m + breite, z))
+    platte(links + rechts[::-1], 0.02, stoff("#efdcb0", matt=True), (0, 3.25, 0), linie=0.014)
+    r = random.Random(8)
+    for i in range(46):
+        t = r.random() ** 1.5 * 0.92
+        k = round(t * n)
+        px = links[k][0] + (rechts[k][0] - links[k][0]) * r.uniform(0.1, 0.9)
+        g = 0.034 * (1 - 0.65 * t)
+        kugel((px, 3.23, links[k][1]), (g * 1.5, 0.01, g * 0.8), stoff(r.choice(("#cdb684", "#bfa67a", "#fff4d6")), matt=True), linie=0)
+    for i, (dx, g) in enumerate(((-0.72, 0.2), (0.7, 0.24), (0.86, 0.17))):
+        grasbueschel((x + dx, 2.7, BODEN_Z - 0.06), g, stoff("#86bb5a"), i, halme=6, breite=0.05)
+
+
 def garten_mitte():
     stimmung("#e6f2e6", 0.26, "#6b5a4a", 0.65)
-    zaun(0, W, BODEN_Z - 0.05, 0.92, 3, abstand=W / 36)
+    zaun(0, W, BODEN_Z - 0.05, 0.62, 3, abstand=W / 36, luecke=(3.72, 5.0))
+    kiesweg(4.36)
     # Knorriger Baum mit Höhlen und krummen Ästen
     s = stoff("#94745a", schatten=0.68, muster=("holz", "#836349", 7, 0, 0.3))
     with gruppe((2.3, 1.5, BODEN_Z - 0.1)):
@@ -461,7 +540,7 @@ def garten_mitte():
         kugel((-0.05, -0.2, 0.72), (0.08, 0.04, 0.12), stoff("#6b4f3b"), linie=0.012)
         laub([(-1.15, 0, 2.75, 0.42), (-0.6, 0.1, 3.0, 0.42), (0.0, 0, 3.05, 0.5), (0.62, 0.1, 2.85, 0.42), (1.2, 0, 2.55, 0.42), (0.75, -0.05, 2.5, 0.3), (-0.75, -0.05, 2.55, 0.28)],
              stoff("#86bb5a", schatten=0.76, rausch=0.25, skala=3, licht=0.12), 9, korn=0.12, dichte=34, koernung=0.045)
-    for i, (x, b, h, f, t) in enumerate(((4.4, 1.3, 0.6, "#7fb45c", "#ffffff"), (6.1, 0.9, 0.5, "#8fc065", None), (8.7, 1.5, 0.72, "#7bb05a", "#f59ab5"), (0.3, 0.9, 0.48, "#8fc065", None))):
+    for i, (x, b, h, f, t) in enumerate(((3.2, 0.95, 0.55, "#7fb45c", "#ffffff"), (6.1, 0.9, 0.5, "#8fc065", None), (8.7, 1.5, 0.72, "#7bb05a", "#f59ab5"), (0.3, 0.9, 0.48, "#8fc065", None))):
         busch((x, 1.2, BODEN_Z - 0.08), b, h, f, 60 + i, t)
     # Wäscheleine zwischen zwei Pfosten
     for x in (5.35, 7.75):
@@ -522,7 +601,10 @@ def wald_mitte():
         for sg in (-1, 1):
             rohr([(x + sg * q * 0.7, 1.85, 1.35), (x + sg * q * 1.9, 1.75, 1.05), (x + sg * q * 3.2, 1.75, 0.93)], [q * 0.55, q * 0.35, q * 0.14], s)
         sg = -1 if i % 2 else 1
-        rohr([(x, 2, 3.2 - 0.2 * i % 0.5), (x + sg * 0.6, 1.95, 3.65), (x + sg * 0.95, 1.95, 4.3)], [q * 0.5, q * 0.35, q * 0.2], s)
+        rohr([(x, 2, 3.2 - 0.2 * i % 0.5), (x + sg * 0.6, 1.95, 3.65), (x + sg * 0.95, 1.95, 4.3)], [q * 0.5, q * 0.33, q * 0.08], s, spitz=True)
+        rohr([(x + sg * 0.55, 1.93, 3.6), (x + sg * 0.95, 1.9, 3.72), (x + sg * 1.2, 1.9, 3.95)], [q * 0.24, q * 0.16, q * 0.05], s, spitz=True)
+        laub([(x + sg * 0.98, 1.8, 4.3, 0.3), (x + sg * 1.25, 1.75, 4.08, 0.25), (x + sg * 0.72, 1.8, 4.5, 0.26)],
+             stoff(("#dc9040", "#e8b250")[i % 2], schatten=0.8, rausch=0.25, skala=2.5), 60 + i, korn=0.1, dichte=34, koernung=0.045)
         klumpen([(x + q * 0.9 * math.cos(w), 1.8, 1.05 + 0.5 * math.sin(w) ** 2 + 0.12 * k, 0.1) for k, w in enumerate((2.6, 2.9, 3.3))], stoff("#93a94c", rausch=0.3, skala=9), koernung=0.03)
     tanne((2.2, 1.2, BODEN_Z - 0.06), 1.5, "#6f9258", 3)
     tanne((5.0, 1.3, BODEN_Z - 0.06), 1.9, "#668a54", 4)
@@ -549,10 +631,6 @@ def wald_vorne():
 
 
 # --- Bach -------------------------------------------------------------------------------------
-
-
-def wasserband(z, farbe, y, wellen):
-    huegel(z, wellen, farbe, y, linie=0, tief=0.05)
 
 
 def bach_hinten():
@@ -738,13 +816,41 @@ def berge_hinten():
     huegel(1.2, [(0.08, 1, 2.0), (0.04, 3, 0)], "#f2f7fc", 20, linie=0)
 
 
+def felskuppe(ort):
+    """Aussichtspunkt: gestufte Felskuppe mit Schnee auf den Absätzen, oben ein Steinmännchen."""
+    fels = "#7f8ca8"
+    teile = (  # hinten nach vorne: Umriss, Tiefe y, Farbanteil
+        ([(-0.95, 0), (-0.85, 0.75), (-0.5, 1.3), (0.1, 1.5), (0.62, 1.32), (0.95, 0.8), (1.0, 0)], 0.35, 0.0),
+        ([(-1.6, 0), (-1.45, 0.42), (-1.05, 0.78), (-0.5, 0.82), (-0.25, 0.4), (-0.3, 0)], 0.1, 0.35),
+        ([(0.2, 0), (0.25, 0.5), (0.6, 0.95), (1.1, 0.86), (1.5, 0.45), (1.62, 0)], 0.05, 0.2),
+        ([(-0.62, 0), (-0.55, 0.36), (-0.15, 0.55), (0.35, 0.48), (0.55, 0.2), (0.6, 0)], -0.2, 0.5),
+    )
+    with gruppe(ort):
+        for i, (p, y, t) in enumerate(teile):
+            brocken(p, 0.4, stoff(misch(fels, "#6b7894", t), schatten=0.7, rausch=0.1, skala=3), (0, y, 0), 70 + i)
+            # Schattenseite rechts mit gebrochenem Grat, wie bei den Gipfeln
+            xs, hoch = [q[0] for q in p], max(q[1] for q in p)
+            b, m = max(xs) - min(xs), (max(xs) + min(xs)) / 2
+            grat = [(m + 0.3 * b, 0.02), (m + 0.1 * b, hoch * 0.3), (m + 0.2 * b, hoch * 0.52), (m + 0.04 * b, hoch * 0.86)]
+            rechts = [(m + (px - m) * 0.955, pz * 0.93) for px, pz in p if px > m + 0.12 * b and pz > 0]
+            platte(grat + rechts + [(m + 0.455 * b, 0.02)], 0.01, stoff(misch(misch(fels, "#6b7894", t), "#46547a", 0.42), matt=True), (0, y - 0.24, 0), linie=0)
+            platte([(m - 0.3 * b, hoch * 0.52), (m - 0.12 * b, hoch * 0.6), (m - 0.05 * b, hoch * 0.46), (m - 0.22 * b, hoch * 0.36)], 0.01, stoff(misch(fels, "#c3cde0", 0.5), matt=True), (0, y - 0.24, 0), linie=0)
+        weiss = stoff("#ffffff", schatten=0.88)
+        for (xa, za, xb, zb), y, d in (((-0.42, 1.34, 0.52, 1.36), 0.2, 0.085), ((-1.2, 0.66, -0.55, 0.8), -0.06, 0.07), ((0.55, 0.9, 1.15, 0.8), -0.1, 0.07), ((-0.35, 0.45, 0.35, 0.47), -0.36, 0.055)):
+            n = 7
+            klumpen([(xa + (xb - xa) * k / (n - 1), y, za + (zb - za) * k / (n - 1) + 0.6 * d * math.sin(math.pi * k / (n - 1)), (0.12, 0.16, d * (0.65 + 0.5 * math.sin(math.pi * k / (n - 1)) + 0.15 * (k % 2)))) for k in range(n)], weiss, koernung=0.02)
+        for i, (bb, hh) in enumerate(((0.44, 0.17), (0.33, 0.15), (0.24, 0.13), (0.15, 0.11))):
+            stein((0.06 + 0.015 * (-1) ** i, -0.05, 1.5 + (0, 0.145, 0.275, 0.385)[i]), (bb, 0.2, hh), stoff(misch("#66728e", "#b4bed2", i % 2)), 90 + i, unten=False)
+
+
 def berge_mitte():
     stimmung("#eaf2fb", 0.26, "#5f6b85", 0.62)
     h = huegel(BODEN_Z + 0.03, [(0.08, 2, 0.5), (0.03, 5, 1)], "#f1f6fc", 1.6, tief=0.2)
     for i, (x, g) in enumerate(((0.8, 2.9), (4.0, 2.5), (7.6, 3.1))):
         reifbaum((x, 2.6, h(x) - 0.1), g, i + 2)
-    for i, (x, g) in enumerate(((1.95, 1.7), (2.65, 1.2), (5.4, 2.0), (6.2, 1.35), (9.0, 1.8), (9.7, 1.2))):
+    for i, (x, g) in enumerate(((1.95, 1.7), (2.65, 1.2), (9.0, 1.8), (9.7, 1.2))):
         tanne((x, 2.2 - 0.1 * (i % 2), h(x) - 0.08), g, "#5f8f8a", i, schnee=1)
+    felskuppe((5.75, 1.7, BODEN_Z - 0.1))
     for i, (x, b, q) in enumerate(((3.3, 1.1, 0.7), (8.35, 0.9, 0.5))):
         fels_schnee((x, 1.2, h(x) - 0.12), b, q, i + 5, "#a3adc0")
 
@@ -881,10 +987,12 @@ def boden_berge():
 
 
 def einweg_haus():
-    band(kiste((B / 2, 0, -0.065), (B * 5, 0.3, 0.095), stoff("#e0a868"), rund=0.0, linie=0.018))
-    band(kiste((B / 2, -0.16, -0.035), (B * 5, 0.02, 0.028), stoff("#f5cf98", matt=True), rund=0, linie=0))
-    for x in (0.24, 0.72, 1.2, 1.68):
-        platte([(-0.045, 0), (0.045, 0), (0.045, -0.05), (-0.005, -0.14), (-0.045, -0.14)], 0.05, stoff("#a5683c"), (x, 0.0, -0.115), linie=0.013)
+    """Regalbrett. Wie bei allen Einweg-Kacheln endet jedes Stück an der Kachelgrenze mit eigener Kontur."""
+    for i in range(4):
+        x = (i + 0.5) * B / 4
+        kiste((x, 0, -0.068), (B / 4 - 0.036, 0.3, 0.095), stoff("#e0a868"), rund=0.012, linie=0.018)
+        kiste((x, -0.16, -0.038), (B / 4 - 0.07, 0.02, 0.026), stoff("#f5cf98", matt=True), rund=0, linie=0)
+        platte([(-0.045, 0), (0.045, 0), (0.045, -0.05), (-0.005, -0.14), (-0.045, -0.14)], 0.05, stoff("#a5683c"), (x, 0.0, -0.118), linie=0.013)
 
 
 def einweg_garten():
@@ -896,34 +1004,48 @@ def einweg_garten():
 
 
 def einweg_wald():
-    band(rohr([(-B * 2, 0, -0.095), (B * 3, 0, -0.095)], 0.078, stoff("#9a6a45", schatten=0.7), je=1, linie=0.018))
-    for i in range(6):
-        kiste(((i + 0.4) * B / 6, -0.08, -0.1 - 0.03 * (i % 2)), (0.16, 0.01, 0.01), stoff("#6f4a30", matt=True), rund=0, linie=0)
+    """Moosige Rundhölzer mit Schnittflächen an beiden Enden."""
     r = random.Random(4)
-    klumpen([((i + 0.5) * B / 26, -0.02, -0.046, (0.052, 0.08, 0.032 * r.uniform(0.6, 1.0))) for i in range(26) if i % 9 not in (4, 5)], stoff("#93b03c", schatten=0.76, licht=0.3), koernung=0.012, linie=0.01)
+    for i in range(4):
+        x, l = (i + 0.5) * B / 4, B / 4 - 0.036
+        kiste((x, 0, -0.098), (l, 0.156, 0.156), stoff(misch("#9a6a45", "#87593a", i % 2 * 0.7), schatten=0.7), rund=0.045, linie=0.018)
+        for s in (-1, 1):
+            kiste((x + s * (l / 2 - 0.02), -0.09, -0.098), (0.034, 0.02, 0.12), stoff("#e0b888", matt=True), rund=0, linie=0)
+        for dx, dz, b in ((-0.08, -0.12, 0.13), (0.07, -0.15, 0.1)):
+            kiste((x + dx, -0.09, dz), (b, 0.01, 0.01), stoff("#6f4a30", matt=True), rund=0, linie=0)
+        klumpen([(x + (k - 2.5) * 0.058, -0.03, -0.044, (0.045, 0.08, 0.028 * r.uniform(0.7, 1.0))) for k in range(6)], stoff("#93b03c", schatten=0.76, licht=0.3), koernung=0.01, linie=0.01)
 
 
 def einweg_bach():
     for i in range(8):
-        kiste(((i + 0.5) * B / 8, 0, -0.062), (B / 8 - 0.014, 0.2, 0.088), stoff(misch("#c9b48a", "#b09a70", (i * 5 % 3) / 2), licht=0.4), rund=0.018, linie=0.016)
-    band(rohr([(-B * 2, -0.02, -0.142), (B * 3, -0.02, -0.142)], 0.026, stoff("#8f7850"), je=1, linie=0.014))
+        kiste(((i + 0.5) * B / 8, 0, -0.064), (B / 8 - 0.03, 0.2, 0.088), stoff(misch("#c9b48a", "#b09a70", (i * 5 % 3) / 2), licht=0.4), rund=0.018, linie=0.015)
+    for i in range(4):
+        kiste(((i + 0.5) * B / 4, 0.12, -0.14), (B / 4 - 0.05, 0.05, 0.05), stoff("#8f7850"), rund=0.018, linie=0.014)
 
 
 def einweg_dorf():
     """Dachkante: Ziegelreihe mit runden Nasen, darunter der Balken."""
-    band(kiste((B / 2, 0.05, -0.16), (B * 5, 0.1, 0.05), stoff("#8a5a3c"), rund=0, linie=0.014))
-    band(kiste((B / 2, 0.02, -0.05), (B * 5, 0.1, 0.064), stoff("#d97a55", matt=True), rund=0, linie=0.018))
-    for i in range(12):
-        x, b = (i + 0.5) * B / 12, B / 24
-        u = [(-b, 0), (b, 0), (b, -0.05)] + [(b * math.cos(w), -0.05 - 0.055 * math.sin(w)) for w in [math.pi * k / 8 for k in range(1, 8)]] + [(-b, -0.05)]
-        platte(u, 0.05, stoff(("#c4553a", "#b54a33", "#cf6344")[i * 7 % 3], matt=True), (x, -0.06, -0.055), linie=0.01)
+    for i in range(4):
+        x = (i + 0.5) * B / 4
+        kiste((x, 0.05, -0.16), (B / 4 - 0.07, 0.1, 0.05), stoff("#8a5a3c"), rund=0.01, linie=0.014)
+        kiste((x, 0.02, -0.052), (B / 4 - 0.036, 0.1, 0.066), stoff("#d97a55", matt=True), rund=0.008, linie=0.018)
+        for k in range(3):
+            q = (B / 4 - 0.036) / 3
+            b, dx = q / 2, (k - 1) * q
+            u = [(-b, 0), (b, 0), (b, -0.05)] + [(b * math.cos(w), -0.05 - 0.055 * math.sin(w)) for w in [math.pi * j / 8 for j in range(1, 8)]] + [(-b, -0.05)]
+            platte(u, 0.05, stoff(("#c4553a", "#b54a33", "#cf6344")[(i * 3 + k) * 7 % 3], matt=True), (x + dx, -0.06, -0.055), linie=0.01)
 
 
 def einweg_berge():
+    """Felssims: je Kachel ein Block mit eigener Schneehaube."""
     r = random.Random(8)
-    for i in range(5):
-        stein(((i + 0.5) * B / 5, 0.05, -0.2), (B / 5 * 1.18, 0.2, 0.17), stoff(misch("#8d9ab3", "#76839c", r.random()), schatten=0.72), i + 90, unten=False, linie=0.016)
-    _belag("#ffffff", 0.085, 14, tropf=0.6, linie=0.017)
+    for i in range(4):
+        x, h = (i + 0.5) * B / 4, B / 8 - 0.02
+        brocken([(-h, 0.0), (h, 0.0), (h, -0.1), (h * 0.93, -0.19 - 0.03 * r.random()), (h * r.uniform(-0.2, 0.3), -0.24), (-h * 0.9, -0.18 - 0.03 * r.random()), (-h, -0.1)], 0.2,
+                stoff(misch("#8d9ab3", "#76839c", r.random()), schatten=0.72), (x, 0.05, -0.03), i + 90, linie=0.016)
+        n = 5
+        zapfen_ = [(h - 2 * h * (k + u) / n, -0.055 - 0.05 * r.uniform(0.6, 1.2) * math.sin(math.pi * u)) for k in range(n) for u in (0.1, 0.35, 0.65, 0.9)]
+        platte([(-h, -0.03), (-h + 0.02, -0.017), (h - 0.02, -0.017), (h, -0.03)] + zapfen_, 0.2, stoff("#ffffff", matt=True), (x, -0.12, 0), linie=0.016)
 
 
 def wasser_kachel():
@@ -953,8 +1075,10 @@ def eis_kachel():
 
 BELAG = {
     "haus": ("#e8b273", "#a8693c", 0.13), "garten": ("#6fbf3f", "#a9744a", 0.17), "wald": ("#94ad3a", "#7a5540", 0.15),
-    "bach": ("#d9cfae", "#b79e74", 0.12), "dorf": ("#cbc1b1", "#8a7f72", 0.13), "berge": ("#ffffff", "#7d8aa3", 0.2),
+    "bach": ("#d9cfae", "#b79e74", 0.12), "dorf": ("#cbc1b1", "#8a7f72", 0.13), "berge": ("#e4eefa", "#7d8aa3", 0.2),
 }
+# Heller Streifen auf dem Belag, wie in den Bodenkacheln: Weissanteil und Höhe
+LICHTKANTE = {"garten": (0.42, 0.042), "wald": (0.35, 0.042), "bach": (0.5, 0.042), "berge": (1.0, 0.072)}
 
 
 def rand_bild(welt, seite, tief=False):
@@ -962,22 +1086,24 @@ def rand_bild(welt, seite, tief=False):
     tief: ohne Belag, für die Reihen darunter."""
     oben, erde, dicke = BELAG[welt]
     x = seite * 0.24
-    kiste((x - seite * 0.05, 0.5, -0.24), (0.1, 0.02, 0.6), stoff(misch(erde, "#2a1d1c", 0.28), matt=True), rund=0, linie=0)
-    kiste((x - seite * 0.009, 0.3, -0.24), (0.018, 0.02, 0.6), stoff("#2a1d1c", matt=True), rund=0, linie=0)
+    kontur = stoff("#2a1d1c", matt=True)
+    kiste((x - seite * 0.05, 0.5, -0.24 if tief else -0.29), (0.1, 0.02, 0.6 if tief else 0.5), stoff(misch(erde, "#2a1d1c", 0.28), matt=True), rund=0, linie=0)
+    kiste((x - seite * 0.009, 0.3, -0.24), (0.018, 0.02, 0.6), kontur, rund=0, linie=0)
     if tief:
         return
     if welt in ("haus", "dorf"):
         kiste((x - seite * 0.085, 0.1, -0.075), (0.15, 0.1, 0.13), stoff(oben, matt=True), rund=0.03, linie=0.018)
         kiste((x - seite * 0.085, 0.0, -0.035), (0.12, 0.02, 0.028), stoff(misch(oben, "#ffffff", 0.4), matt=True), rund=0, linie=0)
-    else:
-        n = 5
-        p = [(x - seite * 0.012, -0.012), (x - seite * 0.012, -dicke * 1.5)]
-        for k in range(1, n * 4):
-            u = k / (n * 4)
-            p.append((x - seite * (0.012 + 0.21 * u), -dicke * (1.5 - 0.75 * u) - 0.028 * math.sin(math.pi * u * n)))
-        p.append((x - seite * 0.222, -0.012))
-        platte(p, 0.1, stoff(oben, matt=True), (0, 0.1, 0), linie=0.018)
-        kiste((x - seite * 0.12, 0.0, -0.036), (0.2, 0.02, 0.04), stoff(misch(oben, "#ffffff", 0.42), matt=True), rund=0, linie=0)
+        return
+    n, breit = 3, 0.21
+    p = [(x - seite * 0.012, -0.012)]
+    p += [(x - seite * (0.012 + (breit - 0.012) * k / 24), -dicke * (1.45 - 0.75 * k / 24) - 0.03 * abs(math.sin(math.pi * k / 24 * n))) for k in range(25)]
+    p.append((x - seite * breit, -0.012))
+    platte(p, 0.1, stoff(oben, matt=True), (0, 0.1, 0), linie=0.018)
+    # Innen geht der Belag ohne Kontur in die Kachel über: der senkrechte Strich wird überdeckt.
+    kiste((x - seite * breit, 0.0, -0.014 - dicke * 0.29), (0.05, 0.02, dicke * 0.58), stoff(oben, matt=True), rund=0, linie=0)
+    hell, hoehe = LICHTKANTE[welt]
+    kiste((x - seite * (0.018 + breit + 0.025) / 2, -0.03, -0.014 - hoehe / 2), (breit + 0.007, 0.02, hoehe), stoff(misch(oben, "#ffffff", hell), matt=True), rund=0, linie=0)
 
 
 # --- Deko -------------------------------------------------------------------------------------
@@ -1105,7 +1231,7 @@ def bachsteine():
 
 
 def efeustueck():
-    efeumauer(-0.62, 0.62, 0, 0.62, 0, 12, boden="einzeln")
+    efeumauer(-0.62, 0.62, 0, 0.62, 0, 12)
 
 
 def blumenkasten():
