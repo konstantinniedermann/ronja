@@ -7,7 +7,7 @@ Protokoll mit Commits und Reviews: `.superpowers/sdd/plan/progress.md` (nicht in
 | 0 Gerüst | fertig |
 | 1 Simulation | läuft (Worktree task-1-sim) |
 | 2 Levels und Bot | offen |
-| 3 Bestenliste, Pages | läuft (Worktree task-3-bestenliste) |
+| 3 Bestenliste, Pages | fertig |
 | 4 Darstellung | offen |
 | 5 Menüs | offen |
 | 6 Ronja | läuft (Worktree task-6-ronja) |
