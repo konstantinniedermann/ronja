@@ -1015,6 +1015,20 @@
   "geschichte/4.webp"
  ],
  "titel": "geschichte/titel.webp",
+ "titelRonja": {
+  "atlas": "titel_ronja_0.json",
+  "fps": 8,
+  "frames": [
+   "titel_ronja_00",
+   "titel_ronja_01",
+   "titel_ronja_02",
+   "titel_ronja_03",
+   "titel_ronja_04",
+   "titel_ronja_05",
+   "titel_ronja_06",
+   "titel_ronja_07"
+  ]
+ },
  "ui": {
   "herz": "ui/herz.webp",
   "herz_leer": "ui/herz_leer.webp",
