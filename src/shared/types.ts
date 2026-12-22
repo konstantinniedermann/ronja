@@ -183,6 +183,8 @@ export interface Manifest {
   story: [string, string, string, string]
   /** Hintergrund des Titelbilds ohne Ronja, 2048 × 1152 */
   titel?: string
+  /** Ronja am Fenster in 512 × 512 fürs Titelbild, gleicher Ausschnitt wie `fenster`; fehlt sie, gilt `fenster` */
+  titelRonja?: SpriteDef
   ui: Record<UiArt, string>
 }
 

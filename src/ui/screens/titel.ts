@@ -1,4 +1,4 @@
-import { ronja, titelBild } from '../bilder'
+import { titelBild, titelRonja } from '../bilder'
 import { h, knopf, zeichnung } from '../dom'
 import { homescreenTipp } from '../homescreen'
 import { LOGO, STUBE } from '../szenen'
@@ -11,7 +11,7 @@ export function titel(o: {
   geschichte?: () => void
 }): HTMLElement {
   const buehne = titelBild(() => zeichnung(STUBE))
-  buehne.append(ronja('fenster', 'am-fenster'))
+  buehne.append(titelRonja('am-fenster'))
   return h(
     'section',
     { class: 'schirm titel', 'aria-label': MENUE.titel },

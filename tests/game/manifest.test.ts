@@ -59,6 +59,10 @@ it('die Menüs haben Fensterbild, Gäste und alle Symbole', () => {
     expect(m.ui, u).toHaveProperty(u)
 })
 
+it('das scharfe Titelbild von Ronja steht in seinem Atlas, falls es eines gibt', () => {
+  if (m.titelRonja) expect(hatBilder([m.titelRonja.atlas], m.titelRonja.frames)).toBe(true)
+})
+
 it('jedes Gerät hat ein k.o.-Bild, die gefährlichen auch ihre Phasen', () => {
   for (const g of GERAETE) expect(m.sprites, g).toHaveProperty(`${g}_ko`)
   for (const name of ['geschirrspueler_aktiv', 'backofen_warnung', 'backofen_aktiv'])

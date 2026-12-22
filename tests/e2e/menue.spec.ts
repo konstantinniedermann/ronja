@@ -134,6 +134,36 @@ test('fehlen Geschichts- und Ortsbilder ganz, bleibt alles bedienbar', async ({ 
   fehler.length = 0
 })
 
+test('Titelbild: das scharfe Bild von Ronja geht vor, sonst kommt die Figur aus dem Spiel', async ({
+  page,
+}) => {
+  // Als scharfes Bild dient ein Sprite mit anderer Grösse.
+  let atlas = ''
+  await page.route('**/assets/manifest.json', async (r) => {
+    const m = await (await r.fetch()).json()
+    delete m.titelRonja
+    if (atlas) m.titelRonja = { ...m.sprites.decke, atlas: atlas === 'da' ? m.sprites.decke.atlas : atlas }
+    await r.fulfill({ json: m })
+  })
+  await page.route('**/assets/weg.json', (r) =>
+    r.fulfill({ json: { frames: {}, meta: { image: 'weg.webp' } } }),
+  )
+  await page.route('**/assets/weg.webp', (r) => r.abort())
+  const breite = async () => {
+    await page.goto('./')
+    const figur = page.locator('.am-fenster')
+    await expect(figur).toBeVisible()
+    return figur.evaluate((c: HTMLCanvasElement) => c.width)
+  }
+  expect(await breite()).toBe(256)
+  atlas = 'da'
+  const scharf = await breite()
+  expect(scharf).not.toBe(256)
+  atlas = 'weg.json'
+  expect(await breite()).toBe(256)
+  fehler.length = 0 // das absichtlich fehlende Bild
+})
+
 test('gesperrtes Level startet nicht und sagt, was zuerst kommt', async ({ page }) => {
   await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
   await zuLevels(page)

@@ -386,27 +386,20 @@ function ausDerLuft(id, ereignis) {
   }
   throw new Error(`Kein Sprung zum ${ereignis} in Level ${id}`)
 }
-/** Ein Band, bei dem am Ziel noch ein Gerät in Sicht steht: die letzten Sprünge verschoben. */
+/** Ein Band, bei dem am Ziel noch ein Gerät in Sicht steht: Kurz vorher hört Ronja auf zu springen. */
 function mitGeraet(id) {
   const band = bandFuer(id)
   const ziel = LEVELS[id].entities.find((e) => e.kind === 'ziel')
   const geraete = ['waschmaschine', 'tumbler', 'geschirrspueler', 'backofen']
-  for (let ab = 60; ab < 900; ab += 15)
-    for (let mehr = -12; mehr <= 24; mehr += 4) {
-      if (!mehr) continue
-      const n = band.length - ab
-      const neu = [
-        ...band.slice(0, n),
-        ...(mehr > 0 ? [...Array(mehr).fill(false), ...band.slice(n)] : band.slice(n - mehr)),
-        ...Array(300).fill(false),
-      ]
-      let gut = false
-      spieleBand(LEVELS[id], neu, undefined, (s) => {
-        if (s.events.some((e) => e.type === 'ziel'))
-          gut = s.entities.some((e) => geraete.includes(e.kind) && e.alive && Math.abs(e.x - ziel.x) < 600)
-      })
-      if (gut) return neu
-    }
+  for (let ab = 30; ab < 700; ab += 5) {
+    const neu = [...band.slice(0, band.length - ab), ...Array(900).fill(false)]
+    let gut = false
+    spieleBand(LEVELS[id], neu, undefined, (s) => {
+      if (s.events.some((e) => e.type === 'ziel'))
+        gut = s.entities.some((e) => geraete.includes(e.kind) && e.alive && Math.abs(e.x - ziel.x) < 600)
+    })
+    if (gut) return neu
+  }
   throw new Error(`Kein Lauf mit Gerät am Ziel in Level ${id}`)
 }
 for (const [name, id, ereignis, ab, n, schritt] of FOLGEN) {

@@ -151,22 +151,23 @@ function ladeAtlas(pfad: string): Promise<Atlas> {
 }
 
 /** Spielt eine Bildfolge aus einem Phaser-Atlas (JSON-Hash, beschnitten) auf einem Canvas ab. */
-export function figur(waehle: (m: Teilmanifest) => Bildfolge | undefined, klasse = ''): HTMLCanvasElement {
+type Wahl = (m: Teilmanifest) => Bildfolge | undefined
+export function figur(waehle: Wahl, klasse = '', ersatz?: Wahl): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.className = `figur ${klasse}`
   canvas.setAttribute('aria-hidden', 'true')
   canvas.hidden = true
 
-  async function starte() {
-    const folge = waehle(await ladeManifest())
-    if (!folge?.frames.length) return
+  async function starte(wahl: Wahl) {
+    const folge = wahl(await ladeManifest())
+    if (!folge?.frames.length) throw new Error('keine Bildfolge')
     const seiten = await Promise.all(folge.atlas.map(ladeAtlas))
     const bilder = folge.frames.flatMap((name) => {
       const seite = seiten.find((s) => s.frames[name])
       return seite ? [{ ...seite.frames[name]!, bild: seite.bild }] : []
     })
     const ctx = canvas.getContext('2d')
-    if (!bilder.length || !ctx) return
+    if (!bilder.length || !ctx) throw new Error('keine Bilder')
     canvas.width = bilder[0]!.sourceSize.w
     canvas.height = bilder[0]!.sourceSize.h
     canvas.hidden = false
@@ -191,12 +192,27 @@ export function figur(waehle: (m: Teilmanifest) => Bildfolge | undefined, klasse
     }
     requestAnimationFrame(takt)
   }
-  starte().catch(() => {})
+  starte(waehle)
+    .catch(() => ersatz && starte(ersatz))
+    .catch(() => {})
   return canvas
 }
 
+const ronjaFolge =
+  (anim: 'fenster' | 'sitz' | 'schmusen' | 'lauf'): Wahl =>
+  (m) =>
+    m.ronja?.anims?.[anim] && { ...m.ronja.anims[anim], atlas: m.ronja.atlas }
+
 export const ronja = (anim: 'fenster' | 'sitz' | 'schmusen' | 'lauf', klasse = '') =>
-  figur((m) => m.ronja?.anims?.[anim] && { ...m.ronja.anims[anim], atlas: m.ronja.atlas }, `ronja ${klasse}`)
+  figur(ronjaFolge(anim), `ronja ${klasse}`)
+
+/** Ronja von hinten auf dem Titelbild: scharf, wenn es das Bild gibt, sonst die aus dem Spiel. */
+export const titelRonja = (klasse = '') =>
+  figur(
+    (m) => m.titelRonja && { ...m.titelRonja, atlas: [m.titelRonja.atlas], loop: true },
+    `ronja ${klasse}`,
+    ronjaFolge('fenster'),
+  )
 
 export const sprite = (name: string, klasse = '') =>
   figur((m) => {
