@@ -168,6 +168,11 @@ export interface WorldArt {
    * mit einer unregelmässigen Kante; die unterste Zeile ist einfarbig und wird nach unten fortgesetzt.
    */
   abgrund?: string
+  /**
+   * Rückwand für Senken und am Wasser, wo der Boden tiefer als die Grundhöhe liegt: 512 × 256, waagrecht nahtlos,
+   * Massstab wie die Kacheln, Oberkante auf Grundhöhe. Die letzte Zeile ist einfarbig und wird nach unten fortgesetzt.
+   */
+  senke?: string
   /** Schlüssel in `sprites`. rand_*: 96 × 96, transparent, über der äussersten Bodenkachel */
   deko: string[]
 }
@@ -181,6 +186,12 @@ export interface Manifest {
   /** Vorschaubild je Welt für die Levelauswahl, 384 × 384 */
   orte: Record<WorldId, string>
   story: [string, string, string, string]
+  /** story[3] ohne die Hunde, gleiche Masse */
+  schlussGrund?: string
+  /** Die sieben Hunde aus story[3] als Schleife. `sourceSize` 1600 × 900 deckt sich mit `schlussGrund`. */
+  schluss?: SpriteDef
+  /** Hintergrund der Levelauswahl, 2048 × 1152. Der Weg führt durch die Orte aus src/ui/screens/levelauswahl.ts. */
+  karte?: string
   /** Hintergrund des Titelbilds ohne Ronja, 2048 × 1152 */
   titel?: string
   /** Ronja am Fenster in 512 × 512 fürs Titelbild, gleicher Ausschnitt wie `fenster`; fehlt sie, gilt `fenster` */
