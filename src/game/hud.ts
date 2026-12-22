@@ -57,6 +57,8 @@ export class Hud {
     this.herzen = Array.from({ length: MAX_HEARTS }, () => fest(szene.add.image(0, 0, this.key.herz)))
     this.knochen = fest(szene.add.image(0, 0, kunst.ui('knochen')))
     this.zahl = fest(szene.add.bitmapText(0, 0, SCHRIFT, '0', 30).setOrigin(0, 0.5))
+    // Über den Knochen, die zur Anzeige fliegen: Die Zahl bleibt lesbar.
+    this.zahl.setDepth(EBENE.hud + 2)
     this.kissen = Array.from({ length: KISSEN }, () => fest(szene.add.image(0, 0, this.key.kissen_leer)))
     this.serie = fest(
       szene.add.bitmapText(0, 0, SCHRIFT, '', 32).setOrigin(0.5).setTint(0xffd93d).setVisible(false),

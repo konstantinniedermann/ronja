@@ -294,7 +294,8 @@ const auftraege = []
 const passt = (name) => filter.every((f) => name.includes(f))
 for (const [b, h] of GROESSEN) {
   for (const [name, [speicher, tun]] of Object.entries(MENUES)) {
-    const gruppe = `menue-${b}`
+    // Hochformat für sich, sonst wird der Bogen der Menüs riesig.
+    const gruppe = name === 'hochformat' ? `hochformat-${b}` : `menue-${b}`
     if (passt(`${gruppe}-${name}`))
       auftraege.push({ gruppe, b, h, speicher, tun, zuerst: name === 'schluss' })
   }

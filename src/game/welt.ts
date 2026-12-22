@@ -124,7 +124,8 @@ export class Welt {
     const { level } = this
     let von = -1
     for (let c = 0; c <= level.width; c++) {
-      const offen = c < level.width && !fest(kachel(level, ROWS - 1, c))
+      const unten = c < level.width ? kachel(level, ROWS - 1, c) : 'boden'
+      const offen = !fest(unten) && unten !== 'wasser'
       if (offen && von < 0) von = c
       if (!offen && von >= 0) {
         this.abgruende.push({ von, bis: c })
