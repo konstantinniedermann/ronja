@@ -76,16 +76,26 @@ def abschnitte(welt, w, oeffne):
     print(f"{welt + ', mittlere Ebene':24} Naht höchstens {schlimmste:4.1f}")
 
 
-def abgrund(welt, pfad, im):
-    pruefe(im.size == (512, 512), f"{pfad}: Grösse")
+def fuellung(pfad, im, groesse):
+    """Gemeinsames von Abgrund und Senke: kachelbar, unter der Kante deckend, letzte Zeile einfarbig."""
+    pruefe(im.size == groesse, f"{pfad}: Grösse")
     im = im.convert("RGBA")
     nahtlos(pfad, im)
-    a = im.getchannel("A")
-    oben = a.crop((0, 0, im.width, 2)).getextrema()
-    pruefe(oben[0] < 128, f"{pfad}: Oberkante ist eine gerade Linie")
-    pruefe(a.crop((0, 48, im.width, im.height)).getextrema()[0] == 255, f"{pfad}: unterhalb der Kante durchsichtig")
+    pruefe(im.getchannel("A").crop((0, 48, im.width, im.height)).getextrema()[0] == 255, f"{pfad}: unterhalb der Kante durchsichtig")
     letzte = im.convert("RGB").crop((0, im.height - 1, im.width, im.height))
     pruefe(max(b - t for t, b in letzte.getextrema()) <= 6, f"{pfad}: unterste Zeile nicht einfarbig")
+    return im
+
+
+def senke(pfad, im):
+    im = fuellung(pfad, im, (512, 256))
+    hell = ImageStat.Stat(im.convert("L").crop((0, 24, im.width, 96))).mean[0]
+    pruefe(hell > 150, f"{pfad}: Helligkeit {hell:.0f}, zu nah am Abgrund")
+
+
+def abgrund(welt, pfad, im):
+    im = fuellung(pfad, im, (512, 512))
+    pruefe(im.getchannel("A").crop((0, 0, im.width, 2)).getextrema()[0] < 128, f"{pfad}: Oberkante ist eine gerade Linie")
 
     def hell(y0, y1):
         return ImageStat.Stat(im.convert("L").crop((0, y0, im.width, y1))).mean[0]
@@ -196,6 +206,7 @@ def main():
         pruefe(("abgrund" in w) == (welt in LUECKEN), f"{welt}: Abgrund fehlt oder ist überflüssig")
         if "abgrund" in w:
             abgrund(welt, w["abgrund"], oeffne(w["abgrund"]))
+        senke(w["senke"], oeffne(w["senke"]))
         for art in KACHELN:
             im = oeffne(w["tiles"][art])
             if art.startswith("rand"):

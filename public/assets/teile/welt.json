@@ -729,6 +729,7 @@
     "welten/bach_mitte_0.webp",
     "welten/bach_mitte_1.webp"
    ],
+   "senke": "boden/bach_senke.webp",
    "tiles": {
     "boden": "boden/bach.webp",
     "boden_oben": "boden/bach_oben.webp",
@@ -761,6 +762,7 @@
     "welten/berge_mitte_0.webp",
     "welten/berge_mitte_1.webp"
    ],
+   "senke": "boden/berge_senke.webp",
    "tiles": {
     "boden": "boden/berge.webp",
     "boden_oben": "boden/berge_oben.webp",
@@ -793,6 +795,7 @@
     "welten/dorf_mitte_0.webp",
     "welten/dorf_mitte_1.webp"
    ],
+   "senke": "boden/dorf_senke.webp",
    "tiles": {
     "boden": "boden/dorf.webp",
     "boden_oben": "boden/dorf_oben.webp",
@@ -826,6 +829,7 @@
     "welten/garten_mitte_0.webp",
     "welten/garten_mitte_1.webp"
    ],
+   "senke": "boden/garten_senke.webp",
    "tiles": {
     "boden": "boden/garten.webp",
     "boden_oben": "boden/garten_oben.webp",
@@ -858,6 +862,7 @@
     "welten/haus_mitte_0.webp",
     "welten/haus_mitte_1.webp"
    ],
+   "senke": "boden/haus_senke.webp",
    "tiles": {
     "boden": "boden/haus.webp",
     "boden_oben": "boden/haus_oben.webp",
@@ -891,6 +896,7 @@
     "welten/wald_mitte_0.webp",
     "welten/wald_mitte_1.webp"
    ],
+   "senke": "boden/wald_senke.webp",
    "tiles": {
     "boden": "boden/wald.webp",
     "boden_oben": "boden/wald_oben.webp",
