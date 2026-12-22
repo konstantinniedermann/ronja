@@ -1,0 +1,282 @@
+// Geräte, Plattformen und Berührungen.
+// EntityState.phase für die Darstellung: Geschirrspüler 'aktiv' = Klappe offen, Backofen 'warnung' = glüht,
+// 'aktiv' = Hitzestoss, Waschmaschine 'aktiv' = hüpft, Tumbler 'aktiv' = rollt, Checkpoint und Ziel
+// 'aktiv' = schon geschmust. alive = false: k.o. oder eingesammelt.
+import type {
+  EntityDef,
+  EntityKind,
+  EntityState,
+  LevelDef,
+  SimEvent,
+  SimState,
+  TileKind,
+} from '../shared/types'
+import {
+  BOUNCE_ENEMY_VY,
+  BOUNCE_SOFA_VY,
+  DT,
+  HUG_TICKS,
+  HZ,
+  INVULNERABLE_TICKS,
+  KLAPPE_LAENGE,
+  KLAPPE_OFFEN,
+  KLAPPE_ZU,
+  MAX_HEARTS,
+  OFEN_AN,
+  OFEN_AUS,
+  OFEN_REICHWEITE,
+  OFEN_WARNUNG,
+  PLATTFORM_TAKT,
+  PLATTFORM_WEG,
+  SIZE,
+  TILE,
+  TUMBLER_VX,
+  TUMBLER_WECKT,
+  VIEW_MAX_WIDTH,
+  WASCHMASCHINE_FLUG,
+  WASCHMASCHINE_HUEPFT,
+  WASCHMASCHINE_TAKT,
+} from './constants'
+
+/** Nur was im Bild sein kann, bewegt sich. So trifft Ronja jedes Gerät immer im gleichen Takt an. */
+const AKTIV_VORNE = VIEW_MAX_WIDTH
+const AKTIV_HINTEN = 480
+/** Weiter weg kann nichts Ronja berühren (halbe Breiten plus Hitzestoss). */
+const BERUEHRT = 180
+/** Im Fallen gilt auch das als «von oben», wenn die Füsse höchstens so weit unter der Oberkante sind. */
+const VON_OBEN = 20
+/** Flach und bodennah, damit ein Sprung sicher darüber geht. */
+const KLAPPE_HOCH = 12
+const HITZE_HOCH = 48
+/** Steht nach dem Schmusen ein Gerät so nah, ist Ronja kurz unverwundbar. */
+const SCHUTZ_NAEHE = 160
+
+const [RB, RH] = SIZE.ronja
+
+/** Ausserhalb links und rechts steht eine Wand, oben und unten ist nichts. */
+export function kachel(level: LevelDef, r: number, c: number): TileKind {
+  if (c < 0 || c >= level.width) return 'boden'
+  return level.tiles[r]?.[c] ?? 'leer'
+}
+export const fest = (k: TileKind) => k === 'boden' || k === 'eis'
+
+export const nah = (e: { x: number }, x: number, abstand: number) => Math.abs(e.x - x) < abstand
+
+const ruht = (d: EntityDef): EntityState => ({
+  id: d.id,
+  kind: d.kind,
+  x: d.x,
+  y: d.y,
+  alive: true,
+  vx: 0,
+  vy: 0,
+  timer: 0,
+  phase: 'ruhe',
+})
+
+export const neueObjekte = (level: LevelDef): EntityState[] => level.entities.map(ruht)
+
+/** Nach einem Sturz: Besiegtes und Gesammeltes bleibt weg, der Rest steht wieder am Startplatz. */
+export const zurueckgesetzt = (objekte: readonly EntityState[], level: LevelDef): EntityState[] =>
+  objekte.map((e, i) =>
+    !e.alive || e.kind === 'checkpoint' || e.kind === 'ziel' ? e : ruht(level.entities[i]!),
+  )
+
+// Gerundete Tabelle, damit jeder Browser exakt gleich rechnet.
+const PENDEL = Array.from(
+  { length: PLATTFORM_TAKT },
+  (_, t) => Math.round(Math.sin((t / PLATTFORM_TAKT) * 2 * Math.PI) * PLATTFORM_WEG * 100) / 100,
+)
+export const plattformX = (def: EntityDef, timer: number) => def.x + PENDEL[timer % PLATTFORM_TAKT]!
+
+function rollt(e: EntityState, level: LevelDef): EntityState {
+  const x = e.x + TUMBLER_VX * DT
+  const c = Math.floor((x - SIZE.tumbler[0] / 2) / TILE)
+  const r = Math.round(e.y / TILE)
+  const boden = kachel(level, r, c)
+  const frei = !fest(kachel(level, r - 1, c)) && (fest(boden) || boden === 'einweg')
+  if (frei) return { ...e, x, vx: TUMBLER_VX, timer: e.timer + 1, phase: 'aktiv' }
+  return e.vx === 0 ? e : { ...e, vx: 0 }
+}
+
+function bewegt(e: EntityState, def: EntityDef, level: LevelDef, ronjaX: number): EntityState {
+  switch (e.kind) {
+    case 'waschmaschine': {
+      const timer = (e.timer + 1) % WASCHMASCHINE_TAKT
+      const t = (timer - (WASCHMASCHINE_TAKT - WASCHMASCHINE_FLUG)) / WASCHMASCHINE_FLUG
+      const y = t > 0 ? def.y - 4 * WASCHMASCHINE_HUEPFT * t * (1 - t) : def.y
+      return { ...e, timer, y, vy: (y - e.y) * HZ, phase: t >= 0 ? 'aktiv' : 'ruhe' }
+    }
+    case 'tumbler':
+      return e.phase === 'aktiv' || nah(e, ronjaX, TUMBLER_WECKT) ? rollt(e, level) : e
+    case 'geschirrspueler': {
+      const timer = (e.timer + 1) % (KLAPPE_ZU + KLAPPE_OFFEN)
+      return { ...e, timer, phase: timer < KLAPPE_ZU ? 'ruhe' : 'aktiv' }
+    }
+    case 'backofen': {
+      const timer = (e.timer + 1) % (OFEN_AUS + OFEN_AN)
+      return {
+        ...e,
+        timer,
+        phase: timer < OFEN_AUS - OFEN_WARNUNG ? 'ruhe' : timer < OFEN_AUS ? 'warnung' : 'aktiv',
+      }
+    }
+    case 'plattform': {
+      const timer = (e.timer + 1) % PLATTFORM_TAKT
+      const x = plattformX(def, timer)
+      return { ...e, timer, x, vx: (x - e.x) * HZ }
+    }
+    default:
+      return e
+  }
+}
+
+/** Bewegt alles in Reichweite; Unverändertes bleibt dasselbe Objekt. */
+export function bewegeObjekte(alt: EntityState[], level: LevelDef, ronjaX: number): EntityState[] {
+  let neu: EntityState[] | null = null
+  for (let i = 0; i < alt.length; i++) {
+    const e = alt[i]!
+    const dx = e.x - ronjaX
+    if (!e.alive || dx > AKTIV_VORNE || dx < -AKTIV_HINTEN) continue
+    const b = bewegt(e, level.entities[i]!, level, ronjaX)
+    if (b !== e) (neu ??= alt.slice())[i] = b
+  }
+  return neu ?? alt
+}
+
+const GERAETE: ReadonlySet<EntityKind> = new Set<EntityKind>([
+  'waschmaschine',
+  'tumbler',
+  'geschirrspueler',
+  'backofen',
+])
+
+const melde = (n: SimState, type: SimEvent['type'], id?: number) =>
+  n.events.push({ type, x: n.player.x, y: n.player.y, ...(id === undefined ? {} : { id }) })
+
+function ersetze(n: SimState, i: number, aenderung: Partial<EntityState>): void {
+  n.entities = n.entities.slice()
+  n.entities[i] = { ...n.entities[i]!, ...aenderung }
+}
+
+/** Überlappt Ronja das Rechteck [l, r] × [o, u]? */
+const trifft = (p: SimState['player'], l: number, r: number, o: number, u: number) =>
+  p.x + RB / 2 > l && p.x - RB / 2 < r && p.y > o && p.y - RH < u
+
+const beruehrt = (p: SimState['player'], e: EntityState) => {
+  const [b, h] = SIZE[e.kind]
+  return trifft(p, e.x - b / 2, e.x + b / 2, e.y - h, e.y)
+}
+
+/**
+ * Knochen, Kissen, Checkpoint, Ziel. Liefert true, sobald geschmust wird; dann zählt in diesem Tick kein Treffer.
+ * Menschen fangen Ronja in jeder Höhe auf: Niemand soll sie überspringen.
+ */
+export function sammle(n: SimState, level: LevelDef): boolean {
+  const p = n.player
+  let schmust = false
+  for (let i = 0; i < n.entities.length; i++) {
+    const e = n.entities[i]!
+    if (!e.alive || !nah(e, p.x, BERUEHRT)) continue
+    if (e.kind === 'knochen' || e.kind === 'kissen') {
+      if (!beruehrt(p, e)) continue
+      if (e.kind === 'knochen') n.bones++
+      else n.pillows++
+      melde(n, e.kind, e.id)
+      ersetze(n, i, { alive: false })
+    } else if (e.kind === 'checkpoint' || e.kind === 'ziel') {
+      const halb = SIZE[e.kind][0] / 2
+      if (e.phase === 'aktiv' || !trifft(p, e.x - halb, e.x + halb, -Infinity, level.entities[i]!.y)) continue
+      if (e.kind === 'checkpoint') {
+        n.checkpointId = e.id
+        n.hearts = Math.min(MAX_HEARTS, n.hearts + 1)
+      }
+      melde(n, e.kind, e.id)
+      ersetze(n, i, { phase: 'aktiv' })
+      schmust = true
+    }
+  }
+  if (schmust) {
+    n.status = 'schmust'
+    n.hugTicks = HUG_TICKS
+  }
+  return schmust
+}
+
+function pralltAb(n: SimState, oben: number, vy: number): void {
+  const p = n.player
+  p.y = Math.min(p.y, oben)
+  p.vy = vy
+  p.onGround = false
+  n.ownJump = false
+  n.spinUsed = false
+  n.coyote = 0
+  n.buffer = 0
+}
+
+/** Geräte und Sofa. Ein k.o. im selben Tick geht einem Treffer vor. Liefert true bei einem Treffer. */
+export function stosse(n: SimState, alt: SimState, warUnverwundbar: boolean): boolean {
+  const p = n.player
+  const y = p.y
+  // Vor der Bewegung; am Boden zählt nur, wer wirklich von oben kommt.
+  const vonOben = (obenVorher: number) =>
+    alt.player.y <= obenVorher + (p.vy > 0 && !p.onGround ? VON_OBEN : 0)
+  let getroffen = false
+  let ko = false
+  for (let i = 0; i < n.entities.length; i++) {
+    const e = n.entities[i]!
+    if (!e.alive || !nah(e, p.x, BERUEHRT)) continue
+    if (e.kind === 'sofa') {
+      const oben = e.y - SIZE.sofa[1]
+      if (p.vy > 0 && beruehrt(p, e) && vonOben(oben)) {
+        pralltAb(n, oben, BOUNCE_SOFA_VY)
+        n.spinTicks = 0
+        melde(n, 'sofa', e.id)
+      }
+      continue
+    }
+    if (!GERAETE.has(e.kind)) continue
+
+    // Mit der Höhe vor einem Abprall prüfen, damit die Reihenfolge der Objekte egal ist.
+    const [b, h] = SIZE[e.kind]
+    const jetzt = p.y
+    p.y = y
+    const koerper = beruehrt(p, e)
+    const offen = e.phase === 'aktiv'
+    const klappe =
+      e.kind === 'geschirrspueler' &&
+      offen &&
+      trifft(p, e.x - b / 2 - KLAPPE_LAENGE, e.x - b / 2, e.y - KLAPPE_HOCH, e.y)
+    const hitze =
+      e.kind === 'backofen' &&
+      offen &&
+      trifft(p, e.x - b / 2 - OFEN_REICHWEITE, e.x - b / 2, e.y - HITZE_HOCH, e.y)
+    p.y = jetzt
+    if (!koerper && !klappe && !hitze) continue
+
+    const wirbelt = n.spinTicks > 0
+    const oben = e.y - h
+    const draufgesprungen =
+      koerper && !(e.kind === 'geschirrspueler' && offen) && vonOben(alt.entities[i]!.y - h)
+    if (draufgesprungen || (wirbelt && (koerper || klappe))) {
+      ko = true
+      n.kos++
+      n.chain++
+      n.serie += n.chain - 1
+      ersetze(n, i, { alive: false, vx: 0, vy: 0 })
+      melde(n, 'ko', e.id)
+      if (draufgesprungen) pralltAb(n, oben, BOUNCE_ENEMY_VY)
+    } else if (!wirbelt) {
+      getroffen = true
+    }
+  }
+  if (!getroffen || ko || warUnverwundbar) return false
+  n.hearts--
+  n.noHit = false
+  p.invulnerable = INVULNERABLE_TICKS
+  melde(n, 'treffer')
+  return true
+}
+
+export const geraetInDerNaehe = (n: SimState) =>
+  n.entities.some((e) => e.alive && GERAETE.has(e.kind) && nah(e, n.player.x, SCHUTZ_NAEHE))
