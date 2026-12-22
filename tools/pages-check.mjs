@@ -9,17 +9,34 @@ const FOTOFORMATE = ['.heic', '.heif', '.mov', '.dng']
 // Ziele, die nicht relativ sind: fremder Host (mit Protokoll oder //) oder absoluter Pfad.
 const nichtRelativ = (ziel) => /^\s*(\/|(https?|wss?|ftp):)/i.test(ziel)
 
+// Adressen, die nichts laden: XML-Namensräume und was Phaser in Banner und Spielkonfiguration trägt.
+const ERLAUBT = new Set([
+  'http://www.w3.org/2000/svg',
+  'http://www.w3.org/1999/xhtml',
+  'http://www.w3.org/1999/xlink',
+  'http://www.w3.org/XML/1998/namespace',
+  'http://www.w3.org/2000/xmlns/',
+  'http://www.w3.org/1998/Math/MathML',
+  'https://phaser.io',
+  'https://phaser.io/',
+])
+const EIGENE_SEITE = /^(https:)?\/\/konstantinniedermann\.github\.io([/?#]|$)/i
+const fremd = (ziel) => nichtRelativ(ziel) && !ERLAUBT.has(ziel) && !EIGENE_SEITE.test(ziel)
+
 const HTML_ATTRIBUT =
   /\s(?:src|href|xlink:href|srcset|poster|action|formaction|data|content|background)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi
 const CSS_VERWEIS = /(?:url\(\s*|@import\s+)(?:"([^"]*)"|'([^']*)'|([^\s"');]+))/gi
-// Ladeaufrufe in JavaScript; blosse Adressen in Kommentaren und Meldungen zählen nicht.
-const JS_LADEN = [
-  /(?<![\w$])(?:fetch|import|importScripts|sendBeacon|WebSocket|EventSource|Worker|SharedWorker|Request)\s*\(\s*(["'`])((?:(?!\1).)*)\1/g,
-  /(?<![\w$.])(?:from|import)\s*(["'])((?:(?!\1)[^\n])*)\1/g,
-  /\.open\(\s*(["'`])(?:GET|POST|HEAD)\1\s*,\s*(["'`])((?:(?!\2).)*)\2/gi,
-  /\.(?:src|href)\s*=\s*(["'`])((?:(?!\1).)*)\1/g,
+// In JavaScript zählt jede ausgeschriebene Adresse, egal wie sie später verwendet wird.
+const JS_ADRESSE =
+  /(?:(?:https?|wss?|ftp):\/\/[\w[$]|(?<=["'`]|(?:href|src)=)\/\/[\w-]+\.[\w-])[^\s"'`<>()\\]*/gi
+// Absolute Pfade dagegen nur dort, wo geladen wird: «/» allein ist meist kein Pfad.
+const JS_PFAD = [
+  /(?<![\w$])(?:fetch|import|importScripts|sendBeacon|Worker|SharedWorker|Request)\s*\(\s*(["'`])(\/(?!\/)(?:(?!\1).)*)\1/g,
+  /(?<![\w$.])(?:from|import)\s*(["'])(\/(?!\/)(?:(?!\1)[^\n])*)\1/g,
+  /\.open\(\s*(["'`])(?:GET|POST|HEAD)\1\s*,\s*(["'`])(\/(?!\/)(?:(?!\2).)*)\2/gi,
+  /\.(?:src|href)\s*=\s*(["'`])(\/(?!\/)(?:(?!\1).)*)\1/g,
   // Dateipfade, die erst später geladen werden, etwa load.image(key, pfad).
-  /(["'`])((?:(?:https?:)?\/\/[^\s"'`]+|\/[\w@.-]+(?:\/[\w@.-]+)*)\.(?:png|jpe?g|webp|gif|svg|json|m?js|css|woff2?|ttf|mp3|ogg|m4a|wav|webmanifest))\1/gi,
+  /(["'`])(\/[\w@.-]+(?:\/[\w@.-]+)*\.(?:png|jpe?g|webp|gif|svg|json|m?js|css|woff2?|ttf|mp3|ogg|m4a|wav|webmanifest))\1/gi,
 ]
 
 function alleDateien(ordner) {
@@ -36,7 +53,8 @@ function htmlZiele(text) {
     // srcset: mehrere Ziele; content: auch «0; url=…» bei Weiterleitungen.
     return wert.split(/,\s*|;\s*url=/i)
   })
-  return [...attribute, ...cssZiele(ohneKommentare), ...jsZiele(ohneKommentare)]
+  const skripte = [...ohneKommentare.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
+  return [...attribute, ...cssZiele(ohneKommentare), ...skripte.flatMap((m) => jsZiele(m[1]))]
 }
 
 function cssZiele(text) {
@@ -45,8 +63,14 @@ function cssZiele(text) {
 
 function jsZiele(text) {
   // Nur Kommentare am Zeilenanfang (JSDoc, Lizenz): mitten in der Zeile könnte es eine Zeichenkette sein.
-  const code = text.replace(/^\s*\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')
-  return JS_LADEN.flatMap((muster) => [...code.matchAll(muster)].map((m) => m.at(-1)))
+  const code = text
+    .replace(/^\s*\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')
+    // Maskierte Schrägstriche, wie in «https:\/\/».
+    .replace(/:\\\/\\\//g, '://')
+  return [
+    ...[...code.matchAll(JS_ADRESSE)].map((m) => m[0]),
+    ...JS_PFAD.flatMap((muster) => [...code.matchAll(muster)].map((m) => m.at(-1))),
+  ]
 }
 
 /** Alle Zeichenketten in JSON (Manifest, Atlanten, Webmanifest). */
@@ -80,8 +104,8 @@ function metadaten(daten) {
     for (let i = 8; i + 8 <= daten.length;) {
       const laenge = daten.readUInt32BE(i)
       const art = daten.toString('latin1', i + 4, i + 8)
-      if (art === 'eXIf') funde.push('eXIf')
-      if (art === 'iTXt' && daten.toString('latin1', i + 8, i + 25) === 'XML:com.adobe.xmp') funde.push('XMP')
+      // Textblöcke: Blender schreibt dort Dateipfade hinein.
+      if (['eXIf', 'tEXt', 'iTXt', 'zTXt'].includes(art)) funde.push(art)
       i += 12 + laenge
     }
   } else if (daten[0] === 0xff && daten[1] === 0xd8) {
@@ -113,7 +137,7 @@ function pruefe(dist) {
     for (const fund of metadaten(daten)) verstoesse.push(`${name}: Metadaten ${fund}`)
     if (!ZIELE[endung]) continue
     try {
-      for (const ziel of new Set(ZIELE[endung](daten.toString('utf8')).filter(nichtRelativ)))
+      for (const ziel of new Set(ZIELE[endung](daten.toString('utf8')).filter(fremd)))
         verstoesse.push(`${name}: absoluter Pfad oder fremder Host «${ziel}»`)
     } catch (e) {
       verstoesse.push(`${name}: nicht lesbar (${e.message})`)
