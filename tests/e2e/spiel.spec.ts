@@ -45,8 +45,15 @@ const app = (page: Page, versteckt: boolean) =>
     document.dispatchEvent(new Event('visibilitychange'))
   }, versteckt)
 
-/** Winzige Bilder statt der echten Grafik. Gibt die Liste der geholten Dateien zurück. */
-async function bilderAttrappe(page: Page, langsam?: RegExp): Promise<string[]> {
+/**
+ * Winzige Bilder statt der echten Grafik. Gibt die Liste der geholten Dateien zurück.
+ * `langsam` kommt erst nach `warte`: nach einer festen Zeit, oder wenn der Test sie freigibt.
+ */
+async function bilderAttrappe(
+  page: Page,
+  langsam?: RegExp,
+  warte: () => Promise<void> = () => new Promise((ok) => setTimeout(ok, 400)),
+): Promise<string[]> {
   // Beim Abbruch ist die Anfrage schon weg, bevor die Antwort kommt.
   const antworte = (r: Route, a: Parameters<Route['fulfill']>[0]) => r.fulfill(a).catch(() => {})
   const PNG =
@@ -71,7 +78,7 @@ async function bilderAttrappe(page: Page, langsam?: RegExp): Promise<string[]> {
         },
       })
     geholt.push(datei)
-    if (langsam?.test(datei)) await new Promise((ok) => setTimeout(ok, 400))
+    if (langsam?.test(datei)) await warte()
     if (datei.endsWith('.webp'))
       return antworte(r, { body: Buffer.from(PNG, 'base64'), contentType: 'image/png' })
     const a = { frame: { x: 0, y: 0, w: 1, h: 1 }, spriteSourceSize: { x: 0, y: 0, w: 1, h: 1 } }
@@ -258,6 +265,18 @@ test('Garten, während des Ladens Bach, zurück: nichts bleibt liegen', async ({
   expect(da.filter((k) => k.startsWith('platzhalter:') && k.endsWith(':bach'))).toEqual([])
 })
 
+/** Hält die Gartenbilder zurück, bis der Test sie freigibt: So ist sicher noch Ladezeit, auch auf einem trägen Rechner. */
+async function haltImLaden(page: Page, server: string): Promise<() => void> {
+  let gibFrei = () => {}
+  const frei = new Promise<void>((ok) => (gibFrei = ok))
+  const geholt = await bilderAttrappe(page, /garten/, () => frei)
+  await page.goto(`${server}?test`)
+  await page.waitForFunction(() => window.__ronja)
+  await starte(page, FREI)
+  await expect.poll(() => geholt.includes('garten_1.webp')).toBe(true)
+  return gibFrei
+}
+
 const MITTEN_IM_LADEN: [string, string[], (page: Page) => Promise<void>][] = [
   ['blur', ['app'], (page) => page.evaluate(() => void window.dispatchEvent(new Event('blur')))],
   [
@@ -273,13 +292,10 @@ const MITTEN_IM_LADEN: [string, string[], (page: Page) => Promise<void>][] = [
 for (const [name, gemeldet, tu] of MITTEN_IM_LADEN)
   test(`Pause während des Ladens gilt danach: ${name}`, async ({ page, server, konsole }) => {
     void konsole
-    const geholt = await bilderAttrappe(page, /garten/)
-    await page.goto(`${server}?test`)
-    await page.waitForFunction(() => window.__ronja)
-    await starte(page, FREI)
-    await expect.poll(() => geholt.includes('garten_1.webp')).toBe(true)
+    const gibFrei = await haltImLaden(page, server)
     await tu(page)
     expect(await zustand(page)).toBeNull()
+    gibFrei()
     await page.waitForFunction(() => window.__ronja!.zustand())
     await page.waitForTimeout(300)
     expect((await zustand(page))!.tick).toBe(0)
@@ -290,15 +306,12 @@ for (const [name, gemeldet, tu] of MITTEN_IM_LADEN)
 
 test('resume() während des Ladens hebt die gewünschte Pause auf', async ({ page, server, konsole }) => {
   void konsole
-  const geholt = await bilderAttrappe(page, /garten/)
-  await page.goto(`${server}?test`)
-  await page.waitForFunction(() => window.__ronja)
-  await starte(page, FREI)
-  await expect.poll(() => geholt.includes('garten_1.webp')).toBe(true)
+  const gibFrei = await haltImLaden(page, server)
   await page.evaluate(() => {
     window.__p.spiel.pause()
     window.__p.spiel.resume()
   })
+  gibFrei()
   await wartetBis(page, 5)
 })
 
