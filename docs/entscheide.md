@@ -87,3 +87,5 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Wasser und Eis sehen in allen Orten gleich aus und liegen nur einmal vor.
 - Deko ist leicht aufgehellt und weicher konturiert als Geräte, damit sie nie wie eine Gefahr wirkt.
 - Geschichtsbild 1 zeigt die Geräte schon in der Tür, damit die Flucht in Bild 2 verständlich ist.
+- Einweg-Plattformen bestehen aus einzelnen Kacheln mit eigener Kontur, darum braucht es keine Endstücke.
+- Das Haus im Garten steht erhöht hinter niedrigem Zaun, damit die Aussentreppe sichtbar ist; der Kiesweg führt durch ein Gartentor.

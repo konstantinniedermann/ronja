@@ -11,9 +11,9 @@ Protokoll mit Commits und Reviews: `.superpowers/sdd/plan/progress.md` (nicht in
 | 4 Darstellung | fertig |
 | 5 Menüs | fertig |
 | 6 Ronja | fertig |
-| 7 Welt | gemergt, Review und Bildkorrekturen laufen (Worktree task-7-welt) |
+| 7 Welt | fertig |
 | 8 Ton | fertig |
-| 9 Zusammenbau | läuft (Worktree task-9-zusammenbau) |
+| 9 Zusammenbau | läuft (Worktrees task-9-zusammenbau, task-9-offline) |
 | 10 Veröffentlichen | offen |
 
-**Nächster Schritt:** Task 9 abschliessen, Bildkorrekturen aus 6 und 7 nachziehen, Blick von aussen, Reviews, dann Task 10.
+**Nächster Schritt:** Task 9 abschliessen, Blick von aussen (zweimal), Reviews, Spec §12 belegen, dann Task 10.
