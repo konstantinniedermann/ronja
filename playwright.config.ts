@@ -9,7 +9,8 @@ export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
   workers: 4,
-  timeout: 120_000,
+  // Ein hängender Browser soll schnell auffallen; lange Tests setzen ihre Grenze selbst.
+  timeout: 45_000,
   reporter: [['list']],
   use: {
     baseURL: extern ?? `http://localhost:${port}/ronja/`,

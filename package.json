@@ -13,7 +13,7 @@
     "test": "vitest run",
     "lint": "tsc --noEmit && eslint . && prettier --check .",
     "format": "prettier --write .",
-    "e2e": "npm run build && playwright test"
+    "e2e": "node tools/e2e.mjs"
   },
   "dependencies": {
     "phaser": "^4.3.0"
