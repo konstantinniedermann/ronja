@@ -185,6 +185,7 @@ def main():
     for name in UI:
         pruefe(oeffne(m["ui"][name]).size == (128, 128), f"Symbol {name}: Grösse")
     pruefe(len(m["story"]) == 4, "Geschichte: vier Bilder")
+    pruefe(oeffne(m["karte"]).size == (2048, 1152), "Karte: Grösse")
     pruefe(oeffne(m["titel"]).size == (2048, 1152), "Titelbild: Grösse")
     ronja = titel_ronja(m["titelRonja"], oeffne)
     dateien.update(ronja)
