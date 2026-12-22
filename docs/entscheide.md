@@ -10,3 +10,4 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Gesamtwertung bei Gleichstand: Wer sein letztes zählendes Resultat früher erreicht hat, liegt vorn.
 - Scheitert das Teilen-Menü anders als durch Abbruch, wird der Text samt Link kopiert.
 - Grössengrenze 15 MB = 15 000 000 Bytes.
+- Musik: sechs Tonarten bei 104 bis 144 Schlägen pro Minute, höchstens 5 von 8 Stimmen. Im Hintergrund und bei stummgeschaltetem Handy bleibt es still.
