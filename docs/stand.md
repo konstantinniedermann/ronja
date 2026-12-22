@@ -8,12 +8,12 @@ Protokoll mit Commits und Reviews: `.superpowers/sdd/plan/progress.md` (nicht in
 | 1 Simulation | fertig |
 | 2 Levels und Bot | läuft (Worktree task-2-levels) |
 | 3 Bestenliste, Pages | fertig |
-| 4 Darstellung | läuft (Worktree task-4-darstellung) |
-| 5 Menüs | läuft (Worktree task-5-menues) |
-| 6 Ronja | läuft (Worktree task-6-ronja) |
+| 4 Darstellung | gebaut, Korrekturen nach Review (Worktree task-4-darstellung) |
+| 5 Menüs | gebaut, Korrekturen nach Review (Worktree task-5-menues) |
+| 6 Ronja | gebaut, Korrekturen nach Review (Worktree task-6-ronja) |
 | 7 Welt | läuft (Worktree task-7-welt) |
 | 8 Ton | fertig |
 | 9 Zusammenbau | offen |
 | 10 Veröffentlichen | offen |
 
-**Nächster Schritt:** Welle B abschliessen (Review, zusammenführen). Welle C startet, sobald Task 1 gemergt ist.
+**Nächster Schritt:** Tasks 2, 4, 5, 6, 7 nach Review zusammenführen, dann Task 9 (Verdrahtung: `src/game/levelquelle.ts`).
