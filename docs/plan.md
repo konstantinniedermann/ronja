@@ -235,7 +235,7 @@ Aufruf, ausserhalb der Bash-Sandbox (in ihr: Absturz beim Import):
 - [ ] **Step 2: E2E komplett:** Bot spielt alle 6 Levels im gebauten Spiel unter dem Pfad `/ronja/`, danach stimmt die Gesamtwertung mit `computeScore` überein. Ein Test je Level, gleichzeitig.
 - [ ] **Step 3: Offline:** Service Worker mit relativem Geltungsbereich, Assets versioniert. Test: nach erstem Laden Netz aus, Level 1 startet und speichert. Neue Version wird nach Neuladen aktiv.
 - [ ] **Step 4: Sichtprüfung:** Screenshots aller Bildschirme und je 3 Stellen pro Level bei 667 × 375, 844 × 390, 915 × 412. Jedes ansehen: Ronja erkennbar, Gefahren lesbar, nichts unter der Notch, kein abgeschnittener Text. Mängel beheben.
-- [ ] **Step 5: Leistung:** Grössenbudget als Test. Rechenzeit pro Bild (Simulation und Szenen-Update) bei vierfach gedrosselter CPU unter 8 ms im 95. Perzentil. Echte Bildrate lässt sich nur auf dem Handy prüfen, das gehört in Step 7.
+- [ ] **Step 5: Leistung:** Grössenbudget als Test. Rechenzeit pro Bild (Simulation und Szenen-Update) bei vierfach gedrosselter CPU unter 8 ms im 95. Perzentil. Echte Bildrate lässt sich nur auf dem Handy prüfen, das gehört in den Schlussbericht (Task 10).
 - [ ] **Step 6: Reviews gleichzeitig:** superpowers-Code-Review, `merge-reviewer`, `/security-review`. Befunde beheben, danach alle Tests, Lint und Build frisch.
 - [ ] **Step 7:** Spec §12 Punkt für Punkt mit Nachweis abhaken. Was nicht erfüllt ist, wird behoben, nicht notiert.
 
