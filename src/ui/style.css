@@ -726,8 +726,8 @@ input {
 }
 .spur {
   position: absolute;
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1rem;
+  height: 1rem;
   translate: -50% -50%;
   fill: #3d5a3a;
   opacity: 0.35;
@@ -738,6 +738,8 @@ input {
 }
 .orte li {
   position: absolute;
+  /* Neben einer Notch rücken die äussersten Orte auf dem Weg etwas nach innen. */
+  left: clamp(env(safe-area-inset-left) + 3.3rem, var(--x), 100% - env(safe-area-inset-right) - 4.1rem);
   /* Mitte des Rundbilds, nicht des ganzen Knopfs */
   translate: -50% -2.8rem;
 }

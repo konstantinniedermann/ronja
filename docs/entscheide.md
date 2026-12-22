@@ -50,7 +50,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - «Weiterspielen» zählt eine Sekunde herunter, auch mitten in der Umarmung am Checkpoint; nach «Nochmal!» und beim Levelstart nicht, weil Ronja dort frei steht.
 - Hinweise stehen in einer festen Leiste zwischen Anzeige und Pause-Knopf. Rund zwei Sekunden vor einer Stufe hilft in jedem Level eine tippende Hand.
 - In der Umarmung bleibt Ronja bis zum Kontakt in Sprung- oder Fallpose, dann harter Wechsel; Herzen erst ab da.
-- Mittelbilder und Abgrund sind nötige Bilder, sobald das Manifest sie nennt. Titelbild und das scharfe Bild von Ronja haben im Menü einen Rückfall.
+- Mittelbilder, Abgrund und Senke sind nötige Bilder, sobald das Manifest sie nennt. Titelbild, Karte, bewegtes Schlussbild und das scharfe Bild von Ronja haben im Menü einen Rückfall.
 - Etwas Wetter je Ort (Laub, Schnee, Glitzer), aus bei `prefers-reduced-motion`.
 - `rand_links`/`rand_rechts` an der obersten Bodenkachel, darunter die Bilder mit `_tief`; fehlen sie, ein gezeichneter Schatten mit Kontur.
 - Effektzeichen (Staub, Sterne, Finger, Sprechblase) entstehen im Browser in `zeichen.ts`, nicht als Dateien in `public/assets/`.
@@ -110,7 +110,17 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Die Leistung wird getrennt von den übrigen Browsertests gemessen, die Grenze bleibt bei 8 ms.
 - Gegen eine fremde Adresse (`RONJA_URL`) laufen nur die Tests, die etwas über diese Adresse aussagen: Menüs, Levels, Weggehen nach dem Ziel, CSP, Aussetzer beim Laden, Ladegrösse, Leistung. Die übrigen nennt `npm run e2e` am Schluss als übersprungen.
 
+## Letzte Bildrunde
+- Senken und Wasser haben eine helle Rückwand, Abgründe bleiben dunkel.
+- Steht Ronja oder ein nahes Kissen vor der Anzeige oben, scheint diese durch und liegt dahinter. Der Pause-Knopf bleibt immer deutlich. Punktetexte bleiben unter der Anzeige, auch wenn sie dann kurz vor Ronja stehen.
+- «Überspringen» steht rund fünf Sekunden im Tutorial und verschwindet bei einem Sturz sofort; danach geht es über die Pause.
+- Die Orte der Levelauswahl liegen relativ zum Kartenbild. Neben einer Notch rücken die äussersten auf dem Weg nach innen. Auf Bildschirmen schmaler als 16:9 dehnt sich die Karte, damit alle Orte sichtbar bleiben.
+- Das Schlussbild ist ganz zu sehen, darum steht der Text daneben statt darunter.
+- Eine Pause, während sich die Blende nach einem Sturz schliesst, geht ohne Countdown weiter, wie nach jedem Sturz.
+- Eine Unterbrechung vor dem Levelstart gilt als Pause, ausser man ist vor der Levelwahl zurück.
+
 ## Laden und Speichern
+- Titelbild, Karte und Schlussbild warten höchstens acht Sekunden, dann kommt der Ersatz.
 - Scheitert ein nötiges Bild nach drei Versuchen, startet das Level nicht, sondern bietet «Nochmal versuchen» an. Ersatzgrafik gibt es nur im Entwicklungsserver.
 - Der Spielstand wird vor jedem Ändern frisch gelesen, damit sich zwei offene Tabs nicht überschreiben. Wer spielt, merkt sich jeder Tab selbst, bis er neu geladen wird; danach gilt die zuletzt gespeicherte Wahl.
 - Nach dem ersten Resultat bittet das Spiel den Browser einmal, den Spielstand dauerhaft zu behalten.

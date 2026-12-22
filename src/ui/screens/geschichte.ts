@@ -18,7 +18,7 @@ function feier(): HTMLElement {
     const herz = symbol('herz', 'steigt')
     const dauer = 5 + streu(i, 0.3) * 3
     herz.style.cssText =
-      `left:${4 + streu(i, 0.1) * 90}%;top:${8 + streu(i, 0.7) * 22}%;font-size:${0.7 + streu(i, 0.5) * 0.6}rem;` +
+      `left:${4 + streu(i, 0.1) * 90}%;top:${8 + streu(i, 0.7) * 22}%;font-size:${0.55 + streu(i, 0.5) * 0.4}rem;` +
       `animation-duration:${dauer}s;animation-delay:${-streu(i, 0.9) * dauer}s`
     return herz
   })
