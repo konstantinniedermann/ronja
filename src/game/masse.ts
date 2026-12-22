@@ -51,8 +51,8 @@ export function hudMasse(a: Ansicht, notch: Notch): HudMasse {
   }
 }
 
-/** Halbe Breite und Höhe über den Füssen, in Weltpixeln */
-const RONJA = { halb: 45, hoch: 100 }
+/** Halbe Breite und Höhe über den Füssen, in Weltpixeln. Ronjas Haarspitzen (100) dürfen streifen, sonst zuckt die Anzeige. */
+const RONJA = { halb: 45, hoch: 92 }
 const KISSEN = { halb: 26, hoch: 50 }
 /** Weiter weg sammelt sie ein Kissen gerade nicht ein. */
 const NAH = 260

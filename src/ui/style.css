@@ -553,16 +553,23 @@ input {
 }
 .schluss .comic {
   --neben: 10.5rem;
+  --ganz: 100vh;
   /* Höhe ausgerechnet statt `aspect-ratio`: Safari zählt dort den Rahmen mit. */
   --bild: min(
     100vw - var(--links) - var(--rechts) - var(--neben) - 2.2rem,
-    (100vh - var(--oben) - var(--unten) - 1.2rem) * 16 / 9
+    (var(--ganz) - var(--oben) - var(--unten) - 1.2rem) * 16 / 9
   );
   position: relative;
   box-sizing: content-box;
   flex: none;
   width: var(--bild);
   height: calc(var(--bild) * 9 / 16);
+}
+/* Safari mit sichtbarer Adressleiste */
+@supports (height: 100dvh) {
+  .schluss .comic {
+    --ganz: 100dvh;
+  }
 }
 .schluss .comic-bild {
   position: relative;
@@ -930,6 +937,8 @@ input {
   /* unter dem Pause-Knopf des Spiels; daneben stehen die Hinweise */
   top: calc(var(--oben) + max(64px, 4.6rem));
   right: var(--rechts);
+  /* Tipps neben oder auf den ausblendenden Knopf gehören dem Spiel. */
+  pointer-events: none;
 }
 /* Im Tutorial kurz zu sehen, siehe app.ts */
 .spielknoepfe .knopf {
@@ -937,6 +946,7 @@ input {
   transition: opacity 0.4s;
 }
 .spielknoepfe .da {
+  pointer-events: auto;
   opacity: 1;
 }
 .dialoge:not(:empty) {

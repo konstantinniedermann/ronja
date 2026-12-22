@@ -203,6 +203,31 @@ test('«Überspringen» steht nur kurz im Tutorial und weicht einem Sturz; danac
   await expect(page.getByRole('heading', { name: 'Wohin gehts?' })).toBeVisible()
 })
 
+test('«Überspringen» schluckt keinen Sprungtipp, solange es nicht ganz da ist', async ({ page }) => {
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
+  await imLevel(page, 0)
+  // Bild für Bild: Zu welchen Zeiten nimmt die Stelle des Knopfs dem Spiel den Tipp weg?
+  const bilder = await page.evaluate(async () => {
+    const gesehen = { da: [] as boolean[], ausblendend: [] as boolean[] }
+    for (;;) {
+      await new Promise(requestAnimationFrame)
+      const k = document.querySelector<HTMLElement>('.spielknoepfe .knopf')
+      if (!k) {
+        if (gesehen.da.length) return gesehen
+        continue
+      }
+      const { x, y, width, height } = k.getBoundingClientRect()
+      const dort = document.elementFromPoint(x + width / 2, y + height / 2)
+      const schluckt = !!dort?.closest('.spielknoepfe')
+      if (k.classList.contains('da')) gesehen.da.push(schluckt)
+      else if (gesehen.da.length) gesehen.ausblendend.push(schluckt)
+    }
+  })
+  expect(bilder.da).toContain(true)
+  expect(bilder.ausblendend.length).toBeGreaterThan(3)
+  expect(bilder.ausblendend).not.toContain(true)
+})
+
 test('die Orte liegen in jeder Grösse an derselben Stelle des Kartenbilds', async ({ page }) => {
   // Level 5 ist schon geschafft, sonst hüpft sein Rundbild.
   await mitStand(page, [{ nick: 'Mia', unlocked: 5, best: { 5: 100 } }])
