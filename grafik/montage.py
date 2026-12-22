@@ -1,4 +1,5 @@
-"""Kontrollblatt docs/referenz/welten-blatt.png: je Welt eine Spielszene 1200 × 540 aus den fertigen Dateien.
+"""Kontrollblatt docs/referenz/welten-blatt.png: je Welt drei verkleinerte Spielszenen aus den fertigen Dateien,
+eine Zeile je Welt, links die bisherige mittlere Ebene, daneben ihre beiden weiteren Abschnitte.
 
 uv run --no-project --python 3.13 --with pillow python grafik/montage.py [welt ...] [--nach=ordner]
 """
@@ -47,20 +48,24 @@ def kachel(ziel, welt, art, spalte, zeile):
     ziel.alpha_composite(im.crop((c * 96, 0, c * 96 + 96, 96)), (spalte * 96, 2 * H - (zeile + 1) * 96))
 
 
-def szene(welt, versatz=230):
+def szene(welt, abschnitt=0, versatz=230):
+    """abschnitt: welches Bild der mittleren Ebene vorne steht, danach folgen die übrigen wie im Spiel."""
     w = M["worlds"][welt]
+    mitte = [w["layers"][1], *w.get("mitte", [])]
+    mitte = mitte[abschnitt:] + mitte[:abschnitt]
     ziel = Image.new("RGBA", (2 * B, 2 * H))
-    for pfad, tempo in zip(w["layers"], (0.2, 0.5, 0.8)):
-        ebene = lade(pfad)
-        ebene = ebene.resize((round(ebene.width * 2 * H / ebene.height), 2 * H), Image.LANCZOS)
-        x = -round(versatz * 2 * tempo) % ebene.width - ebene.width
+    for pfade, tempo in (([w["layers"][0]], 0.2), (mitte, 0.15), ([w["layers"][2]], 0.8)):
+        x, i = -round(versatz * 2 * tempo), 0
         while x < 2 * B:
-            links = max(0, -x)
-            if links < ebene.width:
-                ziel.alpha_composite(ebene.crop((links, 0, ebene.width, 2 * H)), (max(0, x), 0))
-            x += ebene.width
+            ebene = lade(pfade[i % len(pfade)])
+            ebene = ebene.resize((round(ebene.width * 2 * H / ebene.height), 2 * H), Image.LANCZOS)
+            ziel.alpha_composite(ebene, (max(0, x), 0), (max(0, -x), 0))
+            x, i = x + ebene.width, i + 1
     luecke = {11, 12}
     fluessig = {"bach": "wasser"}.get(welt)
+    if "abgrund" in w:
+        for x in range(0, 2 * B, 512):
+            ziel.alpha_composite(lade(w["abgrund"]).crop((0, 0, min(512, 2 * B - x), 4 * K)), (x, 2 * (H - BODEN)))
     for c in range(B // K):
         if c in luecke:
             if fluessig:
@@ -100,11 +105,14 @@ if __name__ == "__main__":
     nach = next((Path(a.split("=")[1]) for a in sys.argv if a.startswith("--nach=")), None)
     if nach:
         for welt in wahl or M["worlds"]:
-            szene(welt).save(nach / f"montage_{welt}.png")
+            for i in range(1 + len(M["worlds"][welt].get("mitte", []))):
+                szene(welt, i).save(nach / f"montage_{welt}_{i}.png")
     else:
         welten = ["haus", "garten", "wald", "bach", "dorf", "berge"]
-        blatt = Image.new("RGB", (2 * B + 12, 3 * H + 24), "white")
-        for i, welt in enumerate(welten):
-            blatt.paste(szene(welt), ((i % 2) * (B + 12), (i // 2) * (H + 12)))
+        b, h = B * 2 // 3, H * 2 // 3
+        blatt = Image.new("RGB", (3 * b + 24, 6 * h + 60), "white")
+        for z, welt in enumerate(welten):
+            for s in range(3):
+                blatt.paste(szene(welt, s).resize((b, h), Image.LANCZOS), (s * (b + 12), z * (h + 12)))
         # Neu aufgebautes Bild, darum ohne Metadaten.
         blatt.save(BLATT, optimize=True)

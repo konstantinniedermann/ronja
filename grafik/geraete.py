@@ -384,6 +384,24 @@ def liegestuhl(b=1.16):
     rohr([(b / 2 - 0.09, y0, 0.55), (b / 2 - 0.09, y1, 0.55)], 0.04, stoff("#ffffff"), linie=0.012)
 
 
+FLUEGEL = (  # Umriss des rechten Flügels, Wurzel bei 0/0: Bug, Spitze, dann vier Schwungfedern zurück
+    ((0.0, 0.035), (0.07, 0.095), (0.15, 0.125), (0.24, 0.13), (0.33, 0.115), (0.385, 0.08), (0.37, 0.045), (0.325, 0.028), (0.32, 0.002), (0.26, -0.002),
+     (0.255, -0.02), (0.235, -0.038), (0.17, -0.025), (0.165, -0.05), (0.14, -0.062), (0.07, -0.04), (0.0, -0.035)),
+    ((0.0, 0.03), (0.07, 0.08), (0.15, 0.105), (0.215, 0.095), (0.205, 0.07), (0.16, 0.06), (0.165, 0.035), (0.145, 0.02), (0.095, 0.025), (0.09, 0.0), (0.06, -0.012), (0.0, -0.02)),
+)
+
+
+def fluegel(t, x=0.52, z=0.11):
+    """Zwei weisse Flügelchen aussen am Brett. Sie halten in der Luft, was sonst grundlos schweben würde."""
+    schlag = 18 * math.sin(TAU * t)
+    for s in (-1, 1):
+        for lage, umriss in enumerate(FLUEGEL):
+            # Beim Abschlag biegt sich die Spitze nach oben, beim Aufschlag nach unten
+            bug = 0.35 * math.cos(TAU * t)
+            punkte = [(s * px, pz - bug * px * px) for px, pz in umriss]
+            platte(punkte if s > 0 else punkte[::-1], 0.03, stoff("#ffffff" if lage else "#eef4fb", schatten=0.88), (s * x, -0.19 - 0.03 * lage, z), (0, -s * schlag, 0), rund=0.006, linie=0.012)
+
+
 def buegelbrett(t=0.0):
     """Fliegendes Bügelbrett, 1.44 × 0.24: Oberkante ist die Lauffläche."""
     umriss = []
@@ -401,8 +419,8 @@ def buegelbrett(t=0.0):
             kugel((s * (0.42 - 0.03 * i), -0.05, 0.05 - 0.07 * p), 0.05 * (1 - p * 0.8), stoff("#ffffff", schatten=0.88), linie=0.008)
 
 
-def surfbrett():
-    """Pinkes Surfbrett auf dem Wasser."""
+def surfbrett(_t=0.0):
+    """Pinkes Surfbrett."""
     n = 40
     u = []
     for i in range(n):
@@ -415,7 +433,7 @@ def surfbrett():
     platte([(-0.6, 0.0), (-0.47, 0.0), (-0.52, -0.13), (-0.6, -0.13)], 0.03, stoff("#8a2ec0"), (0, 0, 0.16), linie=0.012)
 
 
-def schlitten():
+def schlitten(_t=0.0):
     """Holzschlitten mit roten Kufen."""
     for y in (-0.12, 0.12):
         rohr([(-0.64, y, 0.035), (0.45, y, 0.03), (0.62, y, 0.07), (0.69, y, 0.16), (0.62, y, 0.2)], 0.02, stoff("#d23c3c"), linie=0.013)
@@ -435,26 +453,47 @@ def sofas():
 
 def plattformen():
     aus = {}
-    for i in range(6):
-        szene()
-        buegelbrett(i / 6)
-        bild(f"objekte/plattform_{i}", (352, 128), neigung=10)
-    aus["plattform"] = (6, 10)
-    for name, fn in (("plattform_bach", surfbrett), ("plattform_berge", schlitten)):
-        szene()
-        fn()
-        bild(f"objekte/{name}_0", (352, 128), neigung=10)
-        aus[name] = (1, 1)
+    for name, fn in (("plattform", buegelbrett), ("plattform_bach", surfbrett), ("plattform_berge", schlitten)):
+        for i in range(6):
+            szene()
+            fn(i / 6)
+            fluegel(i / 6)
+            bild(f"objekte/{name}_{i}", (416, 160), neigung=10)
+        aus[name] = (6, 10)
     return aus
 
 
 def gefaltete_decke():
-    """Zusammengelegte Kuscheldecke als Stapel mit hängendem Zipfel."""
+    """Weiche Kuscheldecke: zwei bauschige Lagen, darüber fällt die oberste vorne in Falten herab."""
     m = stoff("#9cc4e8", schatten=0.74, rausch=0.12, skala=30)
-    for i in range(3):
-        kiste((0.01 * (-1) ** i, 0, 0.02 + i * 0.105), (0.72 - 0.03 * i, 0.42, 0.115), m, rund=0.055, unten=True)
-        kiste((0.17, 0, 0.018 + i * 0.105), (0.1, 0.45, 0.121), stoff("#e4f2fd", schatten=0.82), rund=0.056, unten=True, linie=0)
-    platte(herz_umriss(0.15), 0.015, stoff("#ffffff", matt=True), (-0.13, -0.225, 0.29), linie=0)
+    hell = stoff("#e8f5ff", schatten=0.84)
+    polster((0.0, 0.02, 0.075), (0.78, 0.36, 0.17), stoff("#86b1da", schatten=0.76), ecken=0.45, zipfel=0.02)
+    polster((0.01, 0.02, 0.175), (0.74, 0.34, 0.16), hell, ecken=0.45, zipfel=0.02)
+    halb, b, r, hoch = 0.33, 0.13, 0.07, 0.29
+
+    def fn(x, t, vor=0.0):
+        """x: quer, t: Weg über die Decke von hinten (negativ) nach vorne. vor: Abstand vor dem Stoff für Aufnäher."""
+        weg = max(0, abs(t) - b)
+        w = min(weg / r, math.pi / 2)
+        rest = max(0, weg - r * math.pi / 2)
+        aus, ab = r * math.sin(w) + 0.1 * rest, r * (1 - math.cos(w)) + rest
+        tief = min(1, ab / 0.22)
+        falte = tief * (0.026 * math.sin(x * 33 + 0.5) + 0.011 * math.sin(x * 71 + 2))
+        kuppe = 0.028 * math.cos(x / halb * 1.4) * (1 - tief) - 0.05 * abs(x / halb) ** 5
+        kuppe += (1 - tief) * 0.006 * math.sin(x * 19 + t * 14)
+        ab *= 1 + 0.07 * math.sin(x * 15 + 1)
+        s = 1 if t > 0 else -1
+        return (x * (1 + 0.09 * tief), -s * (max(-b, min(b, t)) * s + aus + falte) - vor, hoch - ab + kuppe + vor * 1.1)
+    lang = b + r * math.pi / 2 + 0.12
+    tuch(lambda u, v: fn(halb * (2 * u - 1), -b - 0.12 + (lang + b + 0.12) * v), m, 0.034, nu=90, nv=50)
+    for x0, x1 in ((0.13, 0.195), (0.225, 0.248)):
+        tuch(lambda u, v, x0=x0, x1=x1: fn(x0 + (x1 - x0) * u, -b - 0.12 + (lang + b + 0.12) * v, 0.019), hell, 0.004, nu=8, nv=50, linie=0)
+    # Heller Saum an der fallenden Kante
+    tuch(lambda u, v: fn(halb * (2 * u - 1), lang - 0.04 + 0.036 * v, 0.02), hell, 0.004, nu=90, nv=3, linie=0)
+    # Aufgenähtes Herz, folgt dem Fall des Stoffs
+    umriss = herz_umriss(0.16)
+    n = len(umriss)
+    tuch(lambda u, v: fn(-0.08 + umriss[round(u * n) % n][0] * v, 0.245 - umriss[round(u * n) % n][1] * v, 0.023), stoff("#ffffff", matt=True), 0.004, nu=n, nv=6, linie=0)
 
 
 def decke():

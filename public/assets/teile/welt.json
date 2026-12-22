@@ -507,16 +507,26 @@
   },
   "plattform_bach": {
    "atlas": "objekte_0.json",
-   "fps": 1,
+   "fps": 10,
    "frames": [
-    "plattform_bach_0"
+    "plattform_bach_0",
+    "plattform_bach_1",
+    "plattform_bach_2",
+    "plattform_bach_3",
+    "plattform_bach_4",
+    "plattform_bach_5"
    ]
   },
   "plattform_berge": {
    "atlas": "objekte_0.json",
-   "fps": 1,
+   "fps": 10,
    "frames": [
-    "plattform_berge_0"
+    "plattform_berge_0",
+    "plattform_berge_1",
+    "plattform_berge_2",
+    "plattform_berge_3",
+    "plattform_berge_4",
+    "plattform_berge_5"
    ]
   },
   "sofa": {
@@ -672,6 +682,7 @@
   "geschichte/3.webp",
   "geschichte/4.webp"
  ],
+ "titel": "geschichte/titel.webp",
  "ui": {
   "herz": "ui/herz.webp",
   "herz_leer": "ui/herz_leer.webp",
@@ -700,6 +711,10 @@
     "welten/bach_1.webp",
     "welten/bach_2.webp"
    ],
+   "mitte": [
+    "welten/bach_mitte_0.webp",
+    "welten/bach_mitte_1.webp"
+   ],
    "tiles": {
     "boden": "boden/bach.webp",
     "boden_oben": "boden/bach_oben.webp",
@@ -713,6 +728,7 @@
    }
   },
   "berge": {
+   "abgrund": "boden/berge_abgrund.webp",
    "deko": [
     "deko_berge_tanne",
     "deko_berge_reifbaum",
@@ -727,6 +743,10 @@
     "welten/berge_1.webp",
     "welten/berge_2.webp"
    ],
+   "mitte": [
+    "welten/berge_mitte_0.webp",
+    "welten/berge_mitte_1.webp"
+   ],
    "tiles": {
     "boden": "boden/berge.webp",
     "boden_oben": "boden/berge_oben.webp",
@@ -740,6 +760,7 @@
    }
   },
   "dorf": {
+   "abgrund": "boden/dorf_abgrund.webp",
    "deko": [
     "deko_dorf_brunnen",
     "deko_dorf_efeumauer",
@@ -754,6 +775,10 @@
     "welten/dorf_1.webp",
     "welten/dorf_2.webp"
    ],
+   "mitte": [
+    "welten/dorf_mitte_0.webp",
+    "welten/dorf_mitte_1.webp"
+   ],
    "tiles": {
     "boden": "boden/dorf.webp",
     "boden_oben": "boden/dorf_oben.webp",
@@ -767,6 +792,7 @@
    }
   },
   "garten": {
+   "abgrund": "boden/garten_abgrund.webp",
    "deko": [
     "deko_garten_baum",
     "deko_garten_rosen",
@@ -782,6 +808,10 @@
     "welten/garten_1.webp",
     "welten/garten_2.webp"
    ],
+   "mitte": [
+    "welten/garten_mitte_0.webp",
+    "welten/garten_mitte_1.webp"
+   ],
    "tiles": {
     "boden": "boden/garten.webp",
     "boden_oben": "boden/garten_oben.webp",
@@ -795,6 +825,7 @@
    }
   },
   "haus": {
+   "abgrund": "boden/haus_abgrund.webp",
    "deko": [
     "deko_haus_yucca",
     "deko_haus_stehlampe",
@@ -809,6 +840,10 @@
     "welten/haus_1.webp",
     "welten/haus_2.webp"
    ],
+   "mitte": [
+    "welten/haus_mitte_0.webp",
+    "welten/haus_mitte_1.webp"
+   ],
    "tiles": {
     "boden": "boden/haus.webp",
     "boden_oben": "boden/haus_oben.webp",
@@ -822,6 +857,7 @@
    }
   },
   "wald": {
+   "abgrund": "boden/wald_abgrund.webp",
    "deko": [
     "deko_wald_baum",
     "deko_wald_tanne",
@@ -836,6 +872,10 @@
     "welten/wald_0.webp",
     "welten/wald_1.webp",
     "welten/wald_2.webp"
+   ],
+   "mitte": [
+    "welten/wald_mitte_0.webp",
+    "welten/wald_mitte_1.webp"
    ],
    "tiles": {
     "boden": "boden/wald.webp",
