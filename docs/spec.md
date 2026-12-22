@@ -53,7 +53,7 @@ Ronja liegt auf dem Sofa und schaut aus dem Fenster. Da machen sich Waschmaschin
 **Kein Herz mehr:** «Nochmal!» am letzten Checkpoint mit 3 Herzen. Gesammeltes bleibt, Herz- und Fehlerfrei-Bonus entfallen.
 
 ## 5. Levels
-**Vorgabe:** Haus, Garten, dann Vorschlag des Planers. Weil das sechs Orte sind, ist das Haus das Tutorial. Das Haus ist ein Fantasiehaus, ausser es liegen Vorlagen in `fotos/`.
+**Vorgabe:** Haus, Garten, dann Vorschlag des Planers. Weil das sechs Orte sind, ist das Haus das Tutorial. Aussehen des Hauses: §8.
 
 | Nr. | Ort | Tempo px/s | Länge Kacheln | Checkpoints | Neu |
 |---|---|---|---|---|---|
@@ -81,10 +81,33 @@ Serie = Summe von (n−1) über das n-te k.o. jeder Serie. Bei Gleichstand liegt
 
 ## 8. Bild und Ton
 - **Stil:** Comic mit zwei Helligkeitsstufen und dunkler Kontur, belegt durch `docs/referenz/blender-machbarkeit.png`. Das ist die Technik, nicht das Qualitätsziel: Ronja bekommt einen durchgehenden Körper mit Skelett und ausdrucksvolle Augen.
-- **Ronja nach den Fotos:** struppiges, halblanges Fell in Creme bis hellem Beige, heller auf Stirn und Schnauze, wärmer an Rücken und Pfoten. Hängeohren in zwei Farben, eines grau, eines rostbraun mit dunkler Spitze: **das Erkennungsmerkmal**. Runde dunkle Augen, schwarze Nase, zottiger Bart, fransige Rute, schwarzes Brustgeschirr. Die Struppigkeit entsteht durch gezackte Fellbüschel in der Silhouette, nicht durch Einzelhaare.
-- **Ohrseite:** Die zwei Fotos widersprechen sich, eines ist wohl gespiegelt. Bis zur Antwort gilt: Ronjas rechtes Ohr ist grau. Das Rechts-Links steht als ein Wert in `ronja.json`.
-- **Achtung Verwechslung:** Auf den Fotos sind auch die Schwestern Yuki (unten in der Box) und Ivy (rechts, blauer Mantel). Sie sind keine Vorlage für Ronja, haben aber einen Gastauftritt im Schlussbild.
+- **Ronja nach Fotos und Video:** struppiges, halblanges Fell in Creme bis hellem Beige, Stirn und Schnauze fast weiss, Rücken und Pfoten wärmer. **Beide Hängeohren grau mit dunklen Spitzen, das Tier ist symmetrisch** (Vorgabe; wo ein Ohr auf einem Foto bräunlich wirkt, ist es das Licht). Grosse dunkle Augen, schwarze Nase, kleiner Bart, buschige Rute, die sich beim Laufen nach oben einrollt, schlanke Beine, schwarzes Brustgeschirr. Struppigkeit durch gezackte Fellbüschel in der Silhouette, nicht durch Einzelhaare.
+- **Im Bach** trägt sie die gelb-schwarze Schwimmweste vom Surf-GIF.
 - **Kuscheldecke:** hellblaues Frottiertuch wie auf dem Foto.
+- **Familie:** An jedem Ziel sitzt ein Familienmitglied und wedelt, reine Dekoration. Im Schlussbild sitzen alle sieben wie auf dem Familienfoto vor der Efeumauer, Ronja mit dem Edelweiss-Halstuch. Reihenfolge von links: Yuki, Ronja, Gaius, Hera, Ivy, Tschiggi, Ava.
+
+| Hund | Wo | Aussehen |
+|---|---|---|
+| Ava (Mutter) | Haus | fuchsrot, kurzhaarig, grosse Stehohren, weisser Brustfleck, Ringelrute |
+| Hera | Garten | hellbraun, eher kurzes Fell, Kippohren, schwarzes Geschirr |
+| Gaius | Wald | gross, creme, lange Beine, grosse Stehohren, oranges Geschirr |
+| Yuki | Bach | wie Ronja, aber helle Ohren, Geschirr schwarz-pink, im Bach mit Schwimmweste |
+| Tschiggi | Dorf | goldbraun, abstehende Kippohren, dunkelblaues Geschirr |
+| Ivy | Berge | klein, creme, beige Kippohren, hellblauer Mantel |
+
+- **Motive je Ort:**
+
+| Ort | Aus dem Material |
+|---|---|
+| Haus | beiges Sofa am Fenster, dunkelblaue Decke, Schaffell, salbeigrüne Wand, Holzboden |
+| Garten | das Haus im Hintergrund, Lattenzaun, knorriger Baum, Kiesweg, Feuerschale, gelber Tennisball. **Mintgrüner Liegestuhl als Trampolin** |
+| Wald | Herbstlaub, Moos, Wurzeln, Tannenzapfen |
+| Bach | bewaldete Hügel, Ufergebüsch. **Pinkes Surfbrett als bewegte Plattform** |
+| Dorf | Steinbrunnen, Efeumauer aus Felsblöcken, Ziegeldächer |
+| Berge | Raureif an Bäumen und Gräsern, Felskuppe mit Weitblick |
+
+- **Das Haus** (Grobform nach dem 3D-Modell des Auftraggebers): zwei Vollgeschosse auf Steinsockel, cremefarbene Fassade, grüne Fensterläden. Steiles Walmdach mit dunkelroten Ziegeln, in der Mitte eine breite Lukarne mit Giebel und zwei Fenstern, daneben ein Kamin. Darunter mittig ein dreiseitiger Erker mit Balkon obendrauf, links eine Veranda mit Balkon und Aussentreppe.
+- **Privates bleibt draussen:** keine Adresse, kein Grundriss, keine Masse, kein Link zum Modell in Repo oder Spiel. Keine Fotos, Nachbarhäuser, Autoschilder oder echten Personen.
 - **Animationen (Bilder):** lauf 12, sprung 4, fall 4, pirouette 12, sitz 12, schmusen 12, treffer 4, fenster 8. 256 × 256 px, transparent.
 - **Welten:** je 3 Ebenen mit Tiefenwirkung (2048 × 1024, nahtlos wiederholbar) plus Boden- und Dekoteile.
 - **Ton:** Musik und Geräusche im Browser erzeugt, keine fremden Dateien. Ein Schalter, Zustand wird gemerkt.

@@ -37,7 +37,7 @@ Der Orchestrator schreibt Task 0 selbst, verteilt danach und behält die Zusamme
 | D | 9 Zusammenbau und Nachweise | alle |
 | E | 10 Deploy | Freigabe |
 
-Höchstens ein Blender-Lauf gleichzeitig. Zwei Fotos liegen vor und genügen für den Anfang. Liegen beim Start weitere da, haben Seitenansicht und Hinterbein-Foto Vorrang für die Proportionen.
+Höchstens ein Blender-Lauf gleichzeitig. Das Fotomaterial ist vollständig und ausgewertet, Ergebnis in Spec §8. Trotzdem vor dem Modellieren selbst ansehen. Galopp im Video bei 6.4 bis 8.0 s, Sprung auf den Liegestuhl bei 10.3 bis 11.7 s, Rute und Rücken bei 13 bis 14 s. Bilder daraus: `swiftc -O docs/referenz/videobilder.swift -o <scratchpad>/frames`, dann `frames <video|gif> <ziel.jpg> [von] [bis]`, ohne Sandbox.
 
 ## Dateien
 ```
@@ -48,7 +48,7 @@ src/game/    main.ts · assets.ts · platzhalter.ts · PlayScene.ts · input.ts 
 src/ui/      app.ts · screens/*.ts · texte.ts · style.css · storage.ts · scores-client.ts
 src/audio/   audio.ts
 server/      index.ts · db.ts · validate.ts · sperrliste.ts · loeschen.ts
-grafik/      stil.py · ronja.py · ronja.json · menschen.py · geraete.py · welten.py · symbole.py · packen.py · pruefen.py
+grafik/      stil.py · hund.py · hunde/*.json · menschen.py · geraete.py · welten.py · symbole.py · packen.py · pruefen.py
 public/      assets/ (erzeugt) · manifest.webmanifest · sw.js
 tests/       sim/ · levels/ · server/ · ui/ · e2e/
 ```
@@ -90,9 +90,12 @@ export interface LeaderboardResponse { entries: LeaderboardEntry[]; you: Leaderb
 export type ApiError = { error: 'nick_vergeben'|'nick_ungueltig'|'resultat_ungueltig'|'zu_viele'|'token_fehlt' }
 // POST /api/scores · GET /api/leaderboard?level=1..5|gesamt · GET /health
 ```
+In `types.ts` ausserdem `export const GAST: Record<LevelId, string> = { 0:'ava', 1:'hera', 2:'gaius', 3:'yuki', 4:'tschiggi', 5:'ivy' }`; Darstellung 80 px rechts vom Ziel, Sprite `hund_<name>`.
+Sprite-Varianten: Gibt es `<name>_<welt>`, gilt es in dieser Welt statt `<name>`.
 Grafik-Vertrag `public/assets/manifest.json`:
 ```ts
-interface Manifest { ronja: { atlas: string[]; frameSize: 256; anims: Record<PlayerAnim, { frames: string[]; fps: number; loop: boolean }> }
+interface DogAtlas { atlas: string[]; frameSize: 256; anims: Record<PlayerAnim, { frames: string[]; fps: number; loop: boolean }> }
+interface Manifest { ronja: DogAtlas; ronjaWeste: DogAtlas // Weste nur in Welt 'bach', erst dort laden
   sprites: Record<string, { atlas: string; frames: string[]; fps: number }>
   worlds: Record<WorldId, { layers: [string, string, string]; tiles: Record<'boden'|'boden_oben'|'einweg'|'wasser'|'eis', string>; deko: string[] }>
   story: [string, string, string, string]; ui: Record<'herz'|'herz_leer'|'knochen'|'kissen'|'kissen_leer'|'stern'|'stern_leer'|'pause'|'ton_an'|'ton_aus', string> }
@@ -193,29 +196,30 @@ Levels sind ASCII-Abschnitte zu 11 Zeilen, aneinandergehängt. Zeichen: `#` Bode
 - [ ] **Step 3: E2E mit Attrappe:** erster Start → Geschichte überspringen → Tutorial → Level 1 frei; Spitzname vergeben → verständlicher Hinweis; Hochformat → Dreh-Hinweis; alle Tippflächen ≥ 48 px auf 667 × 375. Commit `feat: Menüs und Bestenliste`.
 
 ### Task 6: Ronja in Blender
-**Files:** Create `grafik/ronja.py`, `grafik/ronja.json`, `public/assets/ronja*.webp`; `docs/referenz/ronja-blatt.png`
+**Files:** Create `grafik/hund.py`, `grafik/hunde/{ronja,yuki,gaius,hera,ivy,tschiggi,ava}.json`, `public/assets/ronja*.webp`; `docs/referenz/ronja-blatt.png`
 **Consumes:** `stil.py`, `packen.py`
 **Produces:** `public/assets/teile/ronja.json`
 
 Aufruf, ausserhalb der Bash-Sandbox (in ihr: Absturz beim Import):
-`uv run --no-project --python 3.13 --with bpy==5.2.5 python grafik/ronja.py`
+`uv run --no-project --python 3.13 --with bpy==5.2.5 python grafik/hund.py ronja`
 `docs/referenz/blender-machbarkeit.py` zeigt funktionierende Toon- und Kontur-Materialien. Cycles, 16 Samples, rund 0.2 s pro Bild bei 512 px.
 
-- [ ] **Step 1:** Alle Fotos ansehen, Merkmale nach Spec §8 in `ronja.json` festhalten: Fellfarben mit Flächen, `graues_ohr: "rechts"`, Ohrform, Rute, Schnauzenlänge, Beinlänge zu Körper, Geschirr. Nur Ronja, nicht Yuki oder Ivy. Keine Personen oder Orte beschreiben.
-- [ ] **Step 2:** Modell: zusammenhängender Körper (Metaballs oder Remesh, geglättet), Fellbüschel für die struppige Silhouette, Farbflächen, grosse Augen, Skelett. In der Seitenansicht müssen beide Ohrfarben sichtbar sein, darum Kopf leicht zur Kamera drehen. Blick nach rechts, Seitenansicht mit leichter Drehung zur Kamera.
-- [ ] **Step 3:** Standbild neben Fotos vergleichen, höchstens 5 Runden, bis Merkmal für Merkmal aus `ronja.json` erkennbar ist. **Dann dem Auftraggeber das Bild mit `SendUserFile` zeigen** und mit den übrigen Tasks weiterarbeiten.
+- [ ] **Step 1:** Alle Fotos ansehen, Merkmale nach Spec §8 in `hunde/*.json` festhalten: Fellfarben mit Flächen, Fell-Länge, Ohrform und -farbe, Rute, Schnauzenlänge, Beinlänge zu Körper, Grösse, Geschirr, Kleidung. Ein Modell, sieben Parametersätze. Keine Personen oder Orte beschreiben.
+- [ ] **Step 2:** Modell: zusammenhängender Körper (Metaballs oder Remesh, geglättet), Fellbüschel für die struppige Silhouette, Farbflächen, grosse Augen, Skelett. Kopf leicht zur Kamera gedreht, damit beide Ohren und das Gesicht sichtbar sind. Blick nach rechts, Seitenansicht mit leichter Drehung zur Kamera.
+- [ ] **Step 3:** Standbild neben Fotos vergleichen, höchstens 5 Runden, bis Merkmal für Merkmal aus `ronja.json` erkennbar ist. Probe: Neben Yuki gestellt muss Ronja sofort zu unterscheiden sein (Ohren). **Dann dem Auftraggeber das Bild mit `SendUserFile` zeigen** und mit den übrigen Tasks weiterarbeiten.
 - [ ] **Step 4:** Alle Animationen nach Spec §8. Lauf ist ein nahtloser Galopp, Pirouette eine volle Drehung auf den Hinterbeinen, `fenster` zeigt sie von hinten auf dem Sofa.
+- [ ] **Step 4b:** Ronja mit Schwimmweste (gleiche Animationen) und die sechs Familienhunde, je nur sitzend und wedelnd mit 8 Bildern: `hund_<name>`.
 - [ ] **Step 5:** Mit `packen.py` WebP-Atlanten und Manifest-Teil bauen; Pfoten in allen Laufbildern auf ±2 px gleicher Höhe. Kontrollblatt ansehen. Commit `feat: Ronja als 3D-Figur`.
 
 ### Task 7: Welt, Geräte, Menschen, Symbole
 **Files:** Create `grafik/{menschen,geraete,welten,symbole}.py`, `public/assets/*`; `docs/referenz/welten-blatt.png`
 **Consumes:** `stil.py`, `packen.py`
-**Produces:** `public/assets/teile/welt.json` mit `sprites`, `worlds`, `story`, `ui`. Sprite-Namen: `EntityKind`, dazu `<gerät>_ko`, `backofen_warnung`, `backofen_aktiv`, `geschirrspueler_aktiv`, `checkpoint_umarmt`, `ziel_umarmt`, `decke`
+**Produces:** `public/assets/teile/welt.json` mit `sprites`, `worlds`, `story`, `ui`. Sprite-Namen: `EntityKind`, dazu `<gerät>_ko`, `backofen_warnung`, `backofen_aktiv`, `geschirrspueler_aktiv`, `checkpoint_umarmt`, `ziel_umarmt`, `decke`, `sofa_garten` (Liegestuhl), `plattform_bach` (Surfbrett). `hund_<name>` liefert Task 6 in `teile/ronja.json`
 
 - [ ] **Step 1:** Geräte mit Comic-Gesicht, je Phase eigene Bilder; auf 60 px Breite unterscheidbar.
 - [ ] **Step 2:** Zwei Menschen (Checkpoint, Ziel) mit offenen Armen, danach mit Ronja im Arm (Modell aus Task 6; bis es da ist, mit dem Hund aus dem Machbarkeitsskript, in Task 9 neu rendern). Frei erfunden, keine echten Personen nachbilden.
-- [ ] **Step 3:** Sechs Welten: 3 nahtlose Ebenen, Bodenteile, Deko. Hintergrund heller und blasser als die Spielebene, damit Gefahren auffallen.
-- [ ] **Step 4:** Geschichte (4 Bilder, Ronja, Yuki und Ivy im Schlussbild; Endfassung in Task 9 mit dem fertigen Modell), Symbole, App-Icon 192 und 512 px.
+- [ ] **Step 3:** Sechs Welten nach den Motiven in Spec §8: 3 nahtlose Ebenen, Bodenteile, Deko. Das Haus als eigenes Modell, sichtbar im Garten und in der Geschichte. Hintergrund heller und blasser als die Spielebene, damit Gefahren auffallen.
+- [ ] **Step 4:** Geschichte (4 Bilder, alle sieben Hunde im Schlussbild; Endfassung in Task 9 mit dem fertigen Modell), Symbole, App-Icon 192 und 512 px.
 - [ ] **Step 5:** Test `grafik/pruefen.py`: linke und rechte Bildkante jeder Ebene stimmen überein, Grössenbudget eingehalten. Kontrollblatt ansehen. Commit `feat: Spielwelt in Blender`.
 
 ### Task 8: Ton
