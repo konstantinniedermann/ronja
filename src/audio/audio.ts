@@ -11,6 +11,8 @@ const BLENDE = 0.4
 const MUSIKPEGEL = 0.22
 /** Knochen innert dieser Zeit (s) steigen in der Tonhöhe. */
 const SERIE = 0.8
+/** So lange (ms) gelten Geräusche noch, während der Kontext aufwacht. */
+const WECKFRIST = 500
 
 export interface Audio {
   /** Aus jeder Berührung heraus aufrufen (iOS), auch nach einem App-Wechsel. */
@@ -90,9 +92,11 @@ function achtel(lied: Lied, schritt: number, t: number): Ton[] {
     toene.push({
       t,
       dauer: laenge * 1.6,
-      welle: 'triangle',
+      // Der Grundton liegt unter dem, was Handylautsprecher wiedergeben: Die Obertöne tragen ihn.
+      welle: 'sawtooth',
       f: stufe(lied, akkord + (nr % 4 === 0 ? 0 : 4), -1),
-      pegel: nr % 4 === 0 ? 0.3 : 0.22,
+      pegel: nr % 4 === 0 ? 0.18 : 0.13,
+      filter: { art: 'lowpass', f: 900 },
     })
   }
 
@@ -116,6 +120,9 @@ export function erzeugeAudio(neuerKontext: () => AudioContext = webAudio): Audio
   let ohne = false
   let an = true
   let weckt = false
+  /** Ein resume() ist unterwegs. Es darf für immer hängen. */
+  let offen = false
+  let weckfrist: ReturnType<typeof setTimeout> | undefined
   let wunsch: WorldId | null = null
   let laeuft: Laeuft | null = null
   let takt: ReturnType<typeof setInterval> | undefined
@@ -195,14 +202,19 @@ export function erzeugeAudio(neuerKontext: () => AudioContext = webAudio): Audio
       if (!b) return
       const { ctx } = b
       if (ctx.state !== 'running') {
-        weckt = true
+        // Die Frist läuft einmal: Weitere Tipps verlängern sie nicht, solange resume() hängt.
+        if (!offen) {
+          offen = weckt = true
+          weckfrist = setTimeout(() => (weckt = false), WECKFRIST)
+        }
         // ältere iOS brauchen zusätzlich eine in der Berührung gestartete Quelle
         const stille = ctx.createBufferSource()
         stille.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
         stille.connect(ctx.destination)
         stille.start()
         const fertig = () => {
-          weckt = false
+          offen = weckt = false
+          clearTimeout(weckfrist)
         }
         ctx.resume().then(fertig, fertig)
       }

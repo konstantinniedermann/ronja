@@ -12,3 +12,12 @@ document.title = MENUE.titel
 const test = new URLSearchParams(location.search).has('test')
 // Mit `?test` startet das Spiel sofort mit, damit `window.__ronja` von Anfang an da ist.
 startApp(document.getElementById('app')!, test ? { ...window.__ronjaAnschluesse, sofort: true } : undefined)
+
+// Offline-Betrieb, nur im Build. Erst etwas nach dem Laden, damit das Titelbild Vorrang hat.
+if (import.meta.env.PROD && 'serviceWorker' in navigator)
+  addEventListener('load', () =>
+    setTimeout(() => {
+      // Ohne Service Worker (privater Modus, gesperrt) spielt man eben nur mit Netz.
+      navigator.serviceWorker.register('./sw.js').catch(() => {})
+    }, 2000),
+  )

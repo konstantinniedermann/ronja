@@ -89,3 +89,9 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Geschichtsbild 1 zeigt die Geräte schon in der Tür, damit die Flucht in Bild 2 verständlich ist.
 - Einweg-Plattformen bestehen aus einzelnen Kacheln mit eigener Kontur, darum braucht es keine Endstücke.
 - Das Haus im Garten steht erhöht hinter niedrigem Zaun, damit die Aussentreppe sichtbar ist; der Kiesweg führt durch ein Gartentor.
+
+## Offline-Betrieb
+- Eine neue Version lädt im Hintergrund und gilt ab dem nächsten Öffnen. Offene Seiten behalten ihre Fassung, damit sich Alt und Neu nie mischen; von selbst neu geladen wird nie.
+- Jede Datei wird am Inhalts-Hash geprüft. Passt sie nach drei Versuchen nicht, bleibt die bisherige Version.
+- Kein Speicherfehler darf eine Antwort verhindern: Eine Antwort geht vor Versionstreue.
+- Das Webmanifest hat keine `id`, damit die Kennung unter `/ronja/` liegt und sich nicht mit anderen Projekten derselben Domain überschneidet.
