@@ -29,6 +29,20 @@ const VERSUCHE_KISSEN = [
 /** So weit hinter dem Kissen gilt es als verpasst. */
 const VERPASST = 60
 
+/** Ein Tipp, wie ihn die drei Läufe (geplant, zu früh, zu spät) erleben. */
+export interface BotTipp {
+  /** Ort des geplanten Laufs in px */
+  x: number
+  /** Abstand jedes Laufs zum geplanten, in Ticks Laufweg */
+  versatz: readonly number[]
+  /** Ein Lauf stand an einer Wand oder am Wartepunkt: Dort ist jeder Tipp derselbe, egal wann er kommt. */
+  steht: boolean
+}
+export interface BotLoesung {
+  band: boolean[]
+  tipps: BotTipp[]
+}
+
 interface Versuch {
   breite: number
   /** So viele px Vorsprung ist ein Knochen wert. */
@@ -40,6 +54,8 @@ interface Knoten {
   down: boolean
   wert: number
   tipps: number
+  /** nur wenn dieser Knoten mit einem neuen Tipp beginnt */
+  tipp: BotTipp | null
   /** Tasten des geplanten Laufs seit `eltern` */
   tasten: readonly boolean[]
   eltern: Knoten | null
@@ -86,7 +102,7 @@ function spiele(
   return s
 }
 
-function suche(level: LevelDef, goal: BotZiel, { breite, knochen }: Versuch): boolean[] | null {
+function suche(level: LevelDef, goal: BotZiel, { breite, knochen }: Versuch): BotLoesung | null {
   const { slack, noHit, pillowId } = goal
   // Alle Läufe bekommen dieselben Tasten; wer vorher länger wartet, tippt später.
   const warten = slack > 0 ? [slack, 0, 2 * slack] : [0]
@@ -99,7 +115,15 @@ function suche(level: LevelDef, goal: BotZiel, { breite, knochen }: Versuch): bo
   const fertig = (s: SimState) =>
     s.status === 'ziel' || (kissen >= 0 && hat(s) && s.status === 'schmust' && s.hugTicks > 0)
 
-  /** `extra`: zusätzliche Ticks je Lauf; gibt nach einem Wartepunkt den Versatz zurück. */
+  const proTick = level.speed / HZ
+  const vorsprung = (k: Knoten) => k.laeufe.map((s) => (s.player.x - k.laeufe[0]!.player.x) / proTick)
+  const tippAus = (k: Knoten): BotTipp => ({
+    x: k.laeufe[0]!.player.x,
+    versatz: vorsprung(k),
+    steht: k.laeufe.some((s) => s.status === 'wartet' || (s.player.vx === 0 && s.player.onGround)),
+  })
+
+  /** `extra`: zusätzliche Ticks je Lauf, um den Versatz herzustellen. */
   const weiter = (k: Knoten, down: boolean, ticks: number, extra?: readonly number[]): Knoten | null => {
     const laeufe: SimState[] = []
     for (let i = 0; i < k.laeufe.length; i++) {
@@ -114,14 +138,37 @@ function suche(level: LevelDef, goal: BotZiel, { breite, knochen }: Versuch): bo
       laeufe,
       down,
       tipps,
+      tipp: down && !k.down ? tippAus(k) : null,
+      // Verglichen wird bei gleicher Zeit: Wer länger wartete, ist nicht weiter.
       wert:
         Math.min(...laeufe.map((l) => l.player.x)) -
+        proTick * s.tick -
         2 * tipps +
         knochen * s.bones +
         (kissen >= 0 && hat(s) ? 1000 : 0),
       tasten: Array<boolean>(ticks + (extra?.[0] ?? 0)).fill(down),
       eltern: k,
     }
+  }
+  /**
+   * Ein neuer Tipp. An Wänden und Stufen holen die Läufe einander ein; darum warten sie vor jedem Tipp so lange,
+   * bis der frühe und der späte wieder um slack auseinanderliegen.
+   */
+  const tippe = (k: Knoten): Knoten | null => {
+    let bereit = k
+    // Mehrmals, weil bewegte Plattformen die Läufe beim Warten verschieden weit tragen.
+    for (let i = 0; i < 3; i++) {
+      if (bereit.laeufe.some((s) => s.status !== 'laeuft')) return null
+      const fehlt = vorsprung(bereit).map((v, i) => warten[i]! - v)
+      const wenigste = Math.min(...fehlt)
+      const extra = fehlt.map((v) => Math.round(v - wenigste))
+      if (extra.every((n) => n === 0)) break
+      const gewartet = weiter(bereit, false, 0, extra)
+      if (!gewartet) return null
+      bereit = gewartet
+    }
+    if (bereit.laeufe.some((s) => s.status !== 'laeuft')) return null
+    return weiter(bereit, true, ENTSCHEID_TICKS)
   }
   const schluessel = ({ laeufe, down }: Knoten): number => {
     const s = laeufe[0]!
@@ -139,6 +186,7 @@ function suche(level: LevelDef, goal: BotZiel, { breite, knochen }: Versuch): bo
     down: false,
     wert: 0,
     tipps: 0,
+    tipp: null,
     tasten: Array<boolean>(warten[0]!).fill(false),
     eltern: null,
   }
@@ -160,29 +208,35 @@ function suche(level: LevelDef, goal: BotZiel, { breite, knochen }: Versuch): bo
         continue
       }
       nimm(weiter(k, false, ENTSCHEID_TICKS))
-      const schmust = k.laeufe.every((s) => s.status === 'schmust' && s.hugTicks > ENTSCHEID_TICKS)
-      if (wartend === 0 && !schmust) nimm(weiter(k, true, ENTSCHEID_TICKS))
+      nimm(k.down ? weiter(k, true, ENTSCHEID_TICKS) : tippe(k))
     }
     strahl = [...neu.values()].sort((a, b) => b.wert - a.wert)
     const ende = strahl.find((k) => k.laeufe.every(fertig))
     if (ende) {
       const teile: (readonly boolean[])[] = []
-      for (let k: Knoten | null = ende; k; k = k.eltern) teile.push(k.tasten)
-      return teile.reverse().flat()
+      const tipps: BotTipp[] = []
+      for (let k: Knoten | null = ende; k; k = k.eltern) {
+        teile.push(k.tasten)
+        if (k.tipp) tipps.push(k.tipp)
+      }
+      return { band: teile.reverse().flat(), tipps: tipps.reverse() }
     }
     strahl.length = Math.min(strahl.length, breite)
   }
   return null
 }
 
-/** Taste je Tick ab Start (oder Checkpoint) bis zum Ziel, oder null, wenn der Bot keinen Weg findet. */
-export function solve(level: LevelDef, goal: BotZiel): boolean[] | null {
+/** Wie `solve`, dazu jeder Tipp mit seinem Versatz. */
+export function loese(level: LevelDef, goal: BotZiel): BotLoesung | null {
   for (const versuch of goal.pillowId === undefined ? VERSUCHE : VERSUCHE_KISSEN) {
-    const band = suche(level, goal, versuch)
-    if (band) return band
+    const loesung = suche(level, goal, versuch)
+    if (loesung) return loesung
   }
   return null
 }
+
+/** Taste je Tick ab Start (oder Checkpoint) bis zum Ziel, oder null, wenn der Bot keinen Weg findet. */
+export const solve = (level: LevelDef, goal: BotZiel): boolean[] | null => loese(level, goal)?.band ?? null
 
 /** Fehlerfreies Band vom Start bis zum Ziel, zum Abspielen im echten Spiel. */
 export function vollesBand(level: LevelDef, slack = 2): boolean[] {

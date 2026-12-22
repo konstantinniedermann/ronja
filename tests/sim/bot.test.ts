@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { amCheckpoint, solve, spieleBand, vollesBand } from '../../src/sim/bot'
+import { amCheckpoint, loese, solve, spieleBand, vollesBand } from '../../src/sim/bot'
 import { minilevel } from '../fixtures/minilevel'
 import { bau } from './hilfen'
 
@@ -18,6 +18,26 @@ describe('Bot', () => {
     const verschoben = n < 0 ? band.slice(-n) : [...Array<boolean>(n).fill(false), ...band]
     const ende = spieleBand(minilevel, [...verschoben, ...Array<boolean>(10).fill(false)])
     expect([ende.status, ende.noHit]).toEqual(['ziel', true])
+  })
+  describe('mit einer Stufe im Weg, an der sich die Läufe einholen', () => {
+    // Stufe von 2 Kacheln in Spalte 12, danach eine Lücke von 7 Kacheln: zu eng für ±8 Ticks, weit genug für ±4.
+    const stufe = bau({
+      kachel: (r, c) => (c >= 16 && c < 23 ? 'leer' : c >= 12 && r >= 7 ? 'boden' : undefined),
+      objekte: [['ziel', 40 * 48, 7 * 48]],
+    })
+    it('gilt der Versatz auch danach', () => {
+      expect(solve(stufe, { noHit: true, slack: 0 })).not.toBeNull()
+      expect(solve(stufe, { noHit: true, slack: 8 })).toBeNull()
+    })
+    it('hat jeder Tipp danach den vollen Versatz', () => {
+      const { tipps } = loese(stufe, { noHit: true, slack: 4 })!
+      const danach = tipps.filter((t) => t.x > 12 * 48)
+      expect(danach.length).toBeGreaterThan(0)
+      for (const t of danach) {
+        expect(t.versatz[1]).toBeLessThanOrEqual(-3)
+        expect(t.versatz[2]).toBeGreaterThanOrEqual(3)
+      }
+    })
   })
   it('beginnt am Checkpoint', () => {
     const band = solve(minilevel, { noHit: true, slack: 2, fromCheckpoint: checkpoint.id })!

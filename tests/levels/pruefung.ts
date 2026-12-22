@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LEVELS } from '../../src/levels'
 import type { EntityKind, LevelDef, LevelId } from '../../src/shared/types'
-import { amCheckpoint, solve, spieleBand } from '../../src/sim/bot'
+import { amCheckpoint, loese, solve, spieleBand, type BotTipp } from '../../src/sim/bot'
 import { LEVEL_VORGABEN, ROWS, SIZE, TILE } from '../../src/sim/constants'
 import { createSim, step } from '../../src/sim/sim'
 import { HINWEISE } from '../../src/ui/texte'
@@ -22,6 +22,16 @@ export function pruefeLevel(id: LevelId): void {
   const alle = (...arten: EntityKind[]) => level.entities.filter((e) => arten.includes(e.kind))
   const checkpoints = alle('checkpoint')
   const geraete = alle('waschmaschine', 'tumbler', 'geschirrspueler', 'backofen')
+
+  /** Jeder Tipp wurde wirklich um slack zu früh und zu spät geprüft (auf ganze Ticks gerundet). */
+  const pruefeVersatz = (tipps: BotTipp[]) => {
+    for (const t of tipps) {
+      if (t.steht) continue
+      expect(t.versatz[1], `zu früh bei Spalte ${t.x / TILE}`).toBeLessThanOrEqual(1 - slack)
+      expect(t.versatz[2], `zu spät bei Spalte ${t.x / TILE}`).toBeGreaterThanOrEqual(slack - 1)
+    }
+    expect(tipps.filter((t) => t.steht).length).toBeLessThanOrEqual(tipps.length / 2)
+  }
 
   describe(`Level ${id}`, () => {
     it('hält die Vorgaben ein', () => {
@@ -89,9 +99,10 @@ export function pruefeLevel(id: LevelId): void {
     it(
       'ist fehlerfrei zu schaffen',
       () => {
-        const band = solve(level, { noHit: true, slack })
-        expect(band).not.toBeNull()
-        const ende = spieleBand(level, band!)
+        const loesung = loese(level, { noHit: true, slack })
+        expect(loesung).not.toBeNull()
+        pruefeVersatz(loesung!.tipps)
+        const ende = spieleBand(level, loesung!.band)
         expect([ende.status, ende.noHit, ende.hearts]).toEqual(['ziel', true, 3])
       },
       LANGE,
@@ -100,9 +111,10 @@ export function pruefeLevel(id: LevelId): void {
     it.each(checkpoints.map((c, i) => [i + 1, c.id]))(
       'ist ab Checkpoint %i fehlerfrei zu schaffen',
       (_, fromCheckpoint) => {
-        const band = solve(level, { noHit: true, slack, fromCheckpoint })
-        expect(band).not.toBeNull()
-        const ende = spieleBand(level, band!, amCheckpoint(level, fromCheckpoint))
+        const loesung = loese(level, { noHit: true, slack, fromCheckpoint })
+        expect(loesung).not.toBeNull()
+        pruefeVersatz(loesung!.tipps)
+        const ende = spieleBand(level, loesung!.band, amCheckpoint(level, fromCheckpoint))
         expect([ende.status, ende.noHit]).toEqual(['ziel', true])
       },
       LANGE,
