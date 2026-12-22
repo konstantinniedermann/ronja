@@ -4,7 +4,7 @@ Als Skript (über grafik/blender.sh):
   hund.py <name> [--anim lauf,sitz] [--bilder 0,3] [--zubehoer weste] [--gross 2] [--ziel ORDNER]   Probebilder
   hund.py <name> --packen      Atlas und Manifest-Teil eines Tiers (ronja --packen --zubehoer weste: mit Weste)
   hund.py alle                 alle Tiere rendern und packen
-  hund.py standbild            docs/referenz/ronja-standbild.png
+  hund.py standbild | zubehoer Kontrollbilder in docs/referenz/
 
 Als Modul:
   stil.leer(); stil.kamera(...)
@@ -16,6 +16,15 @@ darf also danach noch verschoben werden). ort = Boden unter der Körpermitte. dr
   pose      lauf, sprung, fall, pirouette, sitz, schmusen, treffer, fenster, steh, liegen; phase 0 bis 1
   zubehoer  geschirr, weste, halstuch, decke, mantel. None = was der Hund in seiner JSON-Datei trägt
   ueber     einzelne Werte der Pose überschreiben, siehe _grundpose()
+Unbekannte Namen in ueber lösen einen Fehler aus.
+
+Einschränkungen:
+- Die Kontur ist für die Kamera aus stil.kamera versetzt (Neigung 10, Drehung 0). Bei anderer Kamera, besonders
+  perspektivisch, oder nach nachträglichem Drehen hund.kontur_ausrichten(obj) aufrufen, sobald der Hund am Platz steht.
+- Das Halstuch ersetzt das Geschirr. Weste, Mantel und Decke nur einzeln und ohne Geschirr verwenden.
+- lauf, sprung, fall und treffer sind auf Seitenansicht ausgelegt (drehung etwa -30 bis 0).
+- liegen richtet die Pfoten auf eine Bildzeile aus; bei fester Unterlage in 3D ueber={"flach": 0} setzen.
+
 Die Schattengrenze folgt dem Licht aus stil.py, die Kontur braucht 48 transparente Lagen (setzt stelle() selbst).
 
 Aufbau: Das Skelett steuert Grundkörper, die zu einer glatten Oberfläche verschmelzen. Die Fellbüschel sitzen an
@@ -32,6 +41,7 @@ from pathlib import Path
 
 import bpy
 import numpy as np
+from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import stil  # noqa: E402
@@ -51,7 +61,8 @@ ANIMS = {
     "treffer": (4, 12, False, -16),
     "fenster": (8, 8, True, 112),
 }
-# Verschiebung (x, z), damit Rute und Ohren im Rahmen bleiben und die Pfoten auf der Standlinie stehen
+# Verschiebung (x, z). fenster: Ronja sitzt 9.5 Weltpixel über der Standlinie auf dem Sofa, das die Szene zeichnet.
+# Sonst: damit Rute und Ohren im Rahmen bleiben und die Pfoten auf der Standlinie stehen
 LAGE = {"pirouette": (0.0, 0.0), "sitz": (0.0, 0.0), "schmusen": (0.0, 0.0), "fenster": (0.0, 0.095)}
 FAMILIE = ("yuki", "gaius", "hera", "ivy", "tschiggi", "ava")
 
@@ -283,6 +294,7 @@ def _grundpose():
         "schenkel": 1.0,  # Dicke der Oberschenkel
         "rute": (125.0, -115.0, 0.0),  # Richtung am Ansatz, Einrollung, seitlicher Ausschlag
         "ohr": (0.0, 0.0),  # Heben des nahen und fernen Ohrs, 1 = waagrecht
+        "ohr_zurueck": 0.0,  # Ohren nach hinten angelegt, 0 bis 1
         "maul": 0.0,  # 0 zu bis 1 offen mit Zunge
         "augen": "offen",  # offen, zu, zugekniffen
         "blick": (0.0, 0.0),
@@ -292,14 +304,14 @@ def _grundpose():
     }
 
 
-def _huepf(t, start, stand, vor, zurueck, heben, z0=0.0):
-    """Pfotenbahn: am Boden von vorn nach hinten, dann im Bogen nach vorn."""
+def _huepf(t, start, stand, vor, zurueck, heben, z0=0.0, eilig=1.0):
+    """Pfotenbahn: am Boden von vorn nach hinten, dann im Bogen nach vorn. eilig < 1: früher vorn."""
     u = (t - start) % 1.0
     if u < stand:
         a = u / stand
         return vor + (zurueck - vor) * a, z0, 0.0 if a < 0.7 else -45 * (a - 0.7) / 0.3
     a = (u - stand) / (1 - stand)
-    x = zurueck + (vor - zurueck) * (0.5 - 0.5 * math.cos(math.pi * a))
+    x = zurueck + (vor - zurueck) * (0.5 - 0.5 * math.cos(math.pi * a**eilig))
     x += 0.04 * (-math.sin(2 * math.pi * a))
     return x, z0 + heben * math.sin(math.pi * a) ** 1.1, -45 - 35 * math.sin(math.pi * min(1, a * 1.3)) if a < 0.75 else -45 * (1 - a) / 0.25
 
@@ -318,7 +330,8 @@ def pose(name, t):
         P["hals"] = 40 - 6 * s
         P["kopf"] = (-40, 2 + 4 * math.sin(w - 0.6), 0)
         for k, start in (("vf", 0.93), ("vn", 0.07)):
-            P[k] = _huepf(t, start, 0.36, 0.33, -0.02, 0.12)
+            x, z, n = _huepf(t, start, 0.36, 0.35, -0.02, 0.055, eilig=0.62)
+            P[k] = (x, z, n * 0.7)
         for k, start in (("hf", 0.45), ("hn", 0.56)):
             x, z, n = _huepf(t, start, 0.4, 0.06, -0.38, 0.1)
             P[k] = (x, z, n, 14 + (-n) * 0.75)
@@ -365,7 +378,8 @@ def pose(name, t):
         P["hf"] = (0.0, 0.0, 0, 8)
         P["spreiz_v"], P["spreiz_h"], P["schenkel"] = 0.05, 0.01, 0.85
         P["rute"] = (170, -60, 32)
-        P["ohr"] = (0.72, 0.72)
+        P["ohr"] = (0.5, 0.5)
+        P["ohr_zurueck"] = 0.75
         P["maul"] = 0.8
     elif name in ("sitz", "schmusen", "fenster"):
         atem = math.sin(w)
@@ -541,7 +555,7 @@ def skelett(D, P):
     if "ringel_grad" in m:
         # Ringelrute: erst ein Stück gerade, dann eine feste Schlaufe
         roll, kr, ke = -m["ringel_grad"], 1.6, 0.008
-        w0 = min(w0, 160)
+        w0, seit = min(w0, 160), seit * 0.4 + 6  # wenig Ausschlag, sonst klappt der Ring im Bild um
     for i in range(n):
         u = (i + 0.5) / n
         w = math.radians(w0 + P["becken_w"] * (0.6 if P["becken_w"] < 30 else 0.0) + roll * u**kr)
@@ -757,7 +771,7 @@ def ohren(netz, name, D, F, P):
             # Winkel über der Waagrechten: erst hinaus, dann weich nach unten
             w = 28 - 100 * stufe(0.0, 0.42, u) + np.clip(heb, -0.3, 1.5) * 75 * stufe(0.05, 0.6, u)
             w = np.radians(w)
-            ri = np.stack([0.12 * u, np.cos(w) * seite, np.sin(w)], 1)
+            ri = np.stack([0.12 * u - 1.3 * P["ohr_zurueck"] * u, np.cos(w) * seite, np.sin(w)], 1)
             quer = norm(v(1, 0.18 * seite, 0.05))
             start = v(-0.018, 0.098 * seite * D["masse"]["kopf_breit"], 0.078)
             breite = np.interp(u, [0, 0.15, 0.45, 0.75, 0.92, 1], [0.6, 0.8, 1.0, 0.92, 0.62, 0.15])
@@ -935,30 +949,29 @@ def kleidung(stuecke, D, koerper, F):
         g = D.get("geschirr", {})
         if s == "geschirr" and g:
             grund, rand = farbe(g["farbe"]), farbe(g.get("rand", g["farbe"]))
-            tupf = farbe(g["muster"]) if "muster" in g else None
             br = g.get("breite", 1.0)
 
             def bereich(p, br=br):
+                """Y-Geschirr: zwei Schultergurte treffen sich vorn an der Brust, schmaler Steg zum Bauchgurt."""
                 q = lok(p)
-                gurt = np.abs(q[:, 0] + 0.052) - 0.029 * br
-                n = norm(v(0.72, 0, 0.7))
-                schraeg = np.maximum(np.abs(q @ n - 0.062) - 0.021 * br, -q[:, 0] - 0.06)
-                platte = np.maximum(np.maximum(np.abs(q[:, 1]) - 0.052 * br, q[:, 2] - 0.03), -q[:, 0])
-                platte = np.maximum(platte, q @ n - 0.07)
-                ruecken = np.maximum(np.maximum(np.abs(q[:, 1]) - 0.034, -q[:, 2]), np.abs(q[:, 0] + 0.01) - 0.06)
-                return np.minimum(np.minimum(gurt, schraeg), np.minimum(platte, ruecken))
+                y = np.abs(q[:, 1])
+                n, bauch = norm(v(0.72, 0, 0.7)), norm(v(0.7, 0, -0.72))
+                unten = stufe(-0.02, 0.03, q @ bauch)
+                gurt = np.abs(q[:, 0] + 0.052) - 0.023 * br
+                hoehe = q @ n - 0.066 + 0.1 * unten * np.clip(1 - y / 0.092, 0, 1)
+                schulter = np.maximum(np.abs(hoehe) - 0.019 * br * (1 + 0.4 * unten), -q[:, 0] - 0.06)
+                steg = np.maximum(np.maximum(y - 0.019 * br, hoehe), np.maximum(-q[:, 0] - 0.052, -q @ bauch))
+                ruecken = np.maximum(np.maximum(y - 0.024, -q[:, 2]), np.abs(q[:, 0] + 0.01) - 0.06)
+                return np.minimum(np.minimum(gurt, schulter), np.minimum(steg, ruecken))
 
-            def fb(p, bereich=bereich, grund=grund, rand=rand, tupf=tupf):
-                c = mix(grund, rand, stufe(-0.011, -0.006, bereich(p)))
-                if tupf is not None:
-                    q = lok(p)
-                    c = mix(c, tupf, stufe(0.55, 0.75, np.sin(q[:, 0] * 130 + 2 * np.sin(q[:, 2] * 60)) * np.sin(q[:, 2] * 120 + q[:, 1] * 90)))
+            def fb(p, bereich=bereich, grund=grund, rand=rand):
+                c = mix(grund, rand, stufe(-0.009, -0.005, bereich(p)))
                 return c
 
             aus.append((0.021, bereich, fb))
         elif s in ("weste", "mantel", "decke"):
             weste = s == "weste"
-            ende = {"weste": abst * 0.86, "mantel": abst * 0.8, "decke": abst * 1.12}[s]
+            ende = {"weste": abst * 0.8, "mantel": abst * 0.8, "decke": abst * 1.12}[s]
 
             def bereich(p, s=s, ende=ende):
                 q = lok(p)
@@ -1094,7 +1107,8 @@ def stelle(name, pose="sitz", phase=0.0, ort=(0, 0, 0), drehung=-20.0, groesse=1
     netz.dazu(p, f, faerben(D, koerper, p), n, n, 0.0155)
     stoff = kleidung(zubehoer, D, koerper, F)
     # Stoff und Gurte liegen über den Oberarmen, Mantel und Decke auch über den Oberschenkeln
-    lang = "mantel" in zubehoer or "decke" in zubehoer
+    # (die Weste nur im Laufen und Springen, im Sitzen liegen die Knie davor)
+    lang = "mantel" in zubehoer or "decke" in zubehoer or ("weste" in zubehoer and P["becken_w"] < 30)
     glieder = [t for t in koerper.teile if t.name in ("vn_ober", "vf_ober") or (lang and t.name in ("hn_ober", "hf_ober"))]
 
     def rumpf(p):
@@ -1151,8 +1165,9 @@ def stelle(name, pose="sitz", phase=0.0, ort=(0, 0, 0), drehung=-20.0, groesse=1
     winkel = math.radians(drehung + P["dreh"])
     weg = v(math.sin(winkel) * 0.985, math.cos(winkel) * 0.985, -0.174) * 0.055 * skala  # Blickrichtung von stil.kamera
     mit = li[fk].min(1) > 0
-    kontur = _objekt(f"hund_{name}_kontur", pk + nn * li[:, None] * min(1.0, skala**0.5) + weg, fk[mit][:, ::-1], stil.tinte())
+    kontur = _objekt(f"hund_{name}_kontur", pk + nn * li[:, None] * min(1.0, skala**0.5), fk[mit][:, ::-1], stil.tinte())
     kontur.parent = obj
+    kontur.location = weg
     obj.location = ort
     obj.rotation_euler = (0, 0, winkel)
     ziel = sammlung or bpy.context.scene.collection
@@ -1162,28 +1177,25 @@ def stelle(name, pose="sitz", phase=0.0, ort=(0, 0, 0), drehung=-20.0, groesse=1
     return obj
 
 
+def kontur_ausrichten(obj):
+    """Richtet die Kontur auf die Kamera der Szene aus. Aufrufen, wenn der Hund an seinem Platz steht."""
+    bpy.context.view_layer.update()
+    kam = bpy.context.scene.camera
+    m = obj.matrix_world
+    blick = kam.matrix_world.to_3x3() @ Vector((0, 0, -1))
+    if kam.data.type == "PERSP":
+        blick = m @ Vector((0, 0, 0.35)) - kam.matrix_world.translation
+    for k in obj.children:
+        if "_kontur" in k.name:
+            k.location = (m.to_3x3().inverted() @ blick).normalized() * k.location.length
+
+
 # ---------- Bilder ----------
-def _polster():
-    """Sofapolster für die Animation «fenster»: beiger Stoff mit Keder."""
-    for z, h, x, y, ton in ((0.05, 0.05, 0.42, 0.24, "#cfc0a4"),):
-        bpy.ops.mesh.primitive_cube_add(location=(0, 0.2, z))
-        o = bpy.context.object
-        o.scale = (x, y, h)
-        bpy.ops.object.transform_apply(location=False, rotation=False)
-        k = o.modifiers.new("rund", "BEVEL")
-        k.width, k.segments = min(0.045, h * 0.95), 6
-        bpy.ops.object.shade_smooth()
-        o.data.materials.append(stil.toon("polster" + ton, tuple(farbe(ton)), 0.72))
-        stil.kontur(o, 0.014)
-
-
 def bild(pfad, name, anim, phase, zubehoer=None, drehung=None, massstab=1):
     """Ein Animationsbild im Massstab des Spiels."""
     sc = stil.leer()
     sc.cycles.samples = 24
     stil.kamera((BILD, BILD))
-    if anim == "fenster":
-        _polster()
     x, z = LAGE.get(anim, (-0.03, 0.0))
     if drehung is None:
         drehung = ANIMS.get(anim, (0, 0, 0, -16))[3]
@@ -1254,6 +1266,18 @@ def familie_packen(ziel, namen):
         kontrollblatt(HIER.parent / "docs/referenz/familie-blatt.png", alle, BILD)
 
 
+def zubehoer_blatt(ziel):
+    """Ronja mit jedem Kleidungsstück, zur Kontrolle."""
+    reihen = [
+        [rendern(ziel, "ronja", f"z_{z}", [a], [z], [0])[a][0] for a in ("steh", "sitz", "liegen", "lauf")]
+        for z in ("geschirr", "halstuch", "weste", "decke")
+    ]
+    kontrollblatt(HIER.parent / "docs/referenz/zubehoer-blatt.png", reihen)
+    # Geschirre von vorn und von der Seite
+    reihen = [[rendern(ziel, n, f"g{w}_{n}", [a], ["geschirr"], [0], w)[a][0] for n in ("ronja", "yuki", "gaius", "hera", "tschiggi", "ava")] for a, w in (("sitz", -88), ("steh", -16))]
+    kontrollblatt(HIER.parent / "docs/referenz/geschirr-blatt.png", reihen, BILD)
+
+
 def standbild(ziel):
     """Ronja gross, daneben klein Yuki."""
     from PIL import Image
@@ -1273,7 +1297,7 @@ def standbild(ziel):
 
 def main():
     ap = argparse.ArgumentParser(description="Rendert Ronja und ihre Familie")
-    ap.add_argument("name", help="ronja, ein Familienhund, standbild oder alle")
+    ap.add_argument("name", help="ronja, ein Familienhund, standbild, zubehoer oder alle")
     ap.add_argument("--zubehoer", help="Komma-Liste, sonst das Übliche des Hundes")
     ap.add_argument("--anim", default=",".join(ANIMS))
     ap.add_argument("--bilder", help="nur diese Bildnummern, z. B. 0,3")
@@ -1284,6 +1308,8 @@ def main():
     a = ap.parse_args()
     if a.name == "standbild":
         standbild(a.ziel)
+    elif a.name == "zubehoer":
+        zubehoer_blatt(a.ziel)
     elif a.name == "alle" or a.packen:
         if a.name in ("alle", "ronja"):
             if a.zubehoer != "weste":
