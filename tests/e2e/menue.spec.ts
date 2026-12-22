@@ -387,7 +387,7 @@ test('Abbruch, solange das Programm noch lädt: Es startet nichts nach', async (
   await page.addInitScript(() => {
     const { ladeSpiel } = window.__ronjaAnschluesse!
     window.__ronjaAnschluesse!.ladeSpiel = async () => {
-      await new Promise((r) => setTimeout(r, 2500))
+      await new Promise((r) => addEventListener('test-weiter', r, { once: true }))
       return ladeSpiel!()
     }
   })
@@ -395,7 +395,8 @@ test('Abbruch, solange das Programm noch lädt: Es startet nichts nach', async (
   await zuLevels(page)
   await level(page, 1).click()
   await knopf(page, 'Zurück').click()
-  await page.waitForTimeout(2600)
+  await page.evaluate(() => dispatchEvent(new Event('test-weiter')))
+  await page.waitForTimeout(500)
   expect((await aufrufe(page)).filter((a) => a.startsWith('play'))).toEqual([])
   await expect(page.getByRole('heading', { name: 'Wohin gehts?' })).toBeVisible()
 })
