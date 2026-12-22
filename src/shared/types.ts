@@ -153,11 +153,13 @@ export interface SpriteDef {
   frames: string[]
   fps: number
 }
+/** rand_links/rand_rechts an der obersten Bodenkachel, `_tief` für die Reihen darunter. */
+export type RandArt = 'rand_links' | 'rand_rechts' | 'rand_links_tief' | 'rand_rechts_tief'
 export interface WorldArt {
   /** hinten, Mitte, vorne; je 2048 × 1024, waagrecht nahtlos, die hinterste deckend */
   layers: [string, string, string]
   /** Bilddateien 384 × 96 (4 Kacheln breit, nahtlos): Kachel in Spalte c zeigt Ausschnitt c % 4 */
-  tiles: Record<TileArt, string> & Partial<Record<'rand_links' | 'rand_rechts', string>>
+  tiles: Record<TileArt, string> & Partial<Record<RandArt, string>>
   /** Schlüssel in `sprites`. rand_*: 96 × 96, transparent, über der äussersten Bodenkachel */
   deko: string[]
 }
@@ -168,6 +170,8 @@ export interface Manifest {
   /** Gibt es `<name>_<welt>`, gilt es in dieser Welt statt `<name>`. */
   sprites: Record<string, SpriteDef>
   worlds: Record<WorldId, WorldArt>
+  /** Vorschaubild je Welt für die Levelauswahl, 384 × 384 */
+  orte: Record<WorldId, string>
   story: [string, string, string, string]
   ui: Record<UiArt, string>
 }

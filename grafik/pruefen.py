@@ -1,0 +1,130 @@
+"""Prüft die fertigen Weltbilder: Vertrag, nahtlose Kanten, Deckung, Grössenbudget, keine Metadaten.
+
+uv run --no-project --python 3.13 --with pillow python grafik/pruefen.py
+"""
+import json
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageStat
+
+from packen import ASSETS
+
+WURZEL = ASSETS.parent.parent
+WELTEN = ("haus", "garten", "wald", "bach", "dorf", "berge")
+SPRITES = (
+    "waschmaschine tumbler geschirrspueler backofen waschmaschine_ko tumbler_ko geschirrspueler_ko backofen_ko "
+    "backofen_warnung backofen_aktiv geschirrspueler_aktiv knochen kissen checkpoint checkpoint_umarmt ziel ziel_umarmt "
+    "sofa sofa_garten plattform plattform_bach decke"
+).split()
+UI = "herz herz_leer knochen kissen kissen_leer stern stern_leer pause ton_an ton_aus".split()
+KACHELN = "boden boden_oben einweg wasser eis rand_links rand_rechts rand_links_tief rand_rechts_tief".split()
+BUDGET_WELT = 8 * 1024 * 1024
+BUDGET_TITEL = 1 * 1024 * 1024  # erstes Geschichtsbild, Garten-Ebenen und Symbole
+
+fehler = []
+
+
+def pruefe(bedingung, text):
+    if not bedingung:
+        fehler.append(text)
+
+
+def spalte(im, x):
+    return im.crop((x, 0, x + 1, im.height))
+
+
+def unterschied(a, b):
+    """Mittlere Abweichung zweier Spalten, Farbe mit Deckung gewichtet."""
+    def flach(s):
+        grund = Image.new("RGBA", s.size, (128, 128, 128, 255))
+        grund.alpha_composite(s)
+        return grund.convert("RGB")
+    return sum(ImageStat.Stat(ImageChops.difference(flach(a), flach(b))).mean) / 3
+
+
+def nahtlos(pfad, im):
+    """Der Sprung über die Bildkante darf nicht grösser sein als zwischen Nachbarspalten im Bild."""
+    im = im.convert("RGBA")
+    kante = unterschied(spalte(im, 0), spalte(im, im.width - 1))
+    innen = max(unterschied(spalte(im, x), spalte(im, x + 1)) for x in range(8, im.width - 8, max(1, im.width // 256)))
+    pruefe(kante <= max(2.0, innen), f"{pfad}: Kante {kante:.1f}, im Bild höchstens {innen:.1f}")
+    return kante
+
+
+def main():
+    m = json.loads((ASSETS / "teile" / "welt.json").read_text())
+    dateien = {"teile/welt.json"}
+
+    def oeffne(pfad):
+        dateien.add(pfad)
+        ganz = ASSETS / pfad
+        if not ganz.exists():
+            fehler.append(f"{pfad} fehlt")
+            return Image.new("RGBA", (1, 1))
+        return Image.open(ganz)
+
+    for name in SPRITES:
+        pruefe(name in m["sprites"], f"Sprite {name} fehlt")
+    for name, s in m["sprites"].items():
+        dateien.add(s["atlas"])
+        d = json.loads((ASSETS / s["atlas"]).read_text())
+        blatt = oeffne(str(Path(s["atlas"]).parent / d["meta"]["image"]))
+        pruefe(max(blatt.size) <= 2048, f"{s['atlas']}: grösser als 2048")
+        for f in s["frames"]:
+            pruefe(f in d["frames"], f"{name}: Bild {f} fehlt im Atlas")
+            q, g = d["frames"][f]["spriteSourceSize"], d["frames"][f]["sourceSize"]
+            # Berührt ein Motiv den Bildrand, ist es abgeschnitten.
+            frei = q["x"] > 0 and q["y"] > 0 and q["x"] + q["w"] < g["w"] and q["y"] + q["h"] < g["h"]
+            pruefe(frei, f"{f}: am Bildrand abgeschnitten")
+    for name in UI:
+        pruefe(oeffne(m["ui"][name]).size == (128, 128), f"Symbol {name}: Grösse")
+    pruefe(len(m["story"]) == 4, "Geschichte: vier Bilder")
+    for p in m["story"]:
+        pruefe(oeffne(p).size == (1600, 900), f"{p}: Grösse")
+    for welt in WELTEN:
+        pruefe(oeffne(m["orte"][welt]).size == (384, 384), f"Vorschaubild {welt}: Grösse")
+        w = m["worlds"][welt]
+        pruefe(len(w["layers"]) == 3, f"{welt}: drei Ebenen")
+        for i, p in enumerate(w["layers"]):
+            im = oeffne(p)
+            pruefe(im.size == (2048, 1024), f"{p}: Grösse")
+            kante = nahtlos(p, im)
+            deckend = im.convert("RGBA").getchannel("A").getextrema()[0] == 255
+            pruefe(deckend or i > 0, f"{p}: hinterste Ebene ist nicht deckend")
+            pruefe(i == 0 or not deckend, f"{p}: Ebene verdeckt alles")
+            print(f"{p:24} Kante {kante:4.1f}")
+        for art in KACHELN:
+            im = oeffne(w["tiles"][art])
+            if art.startswith("rand"):
+                pruefe(im.size == (96, 96), f"{welt} {art}: Grösse")
+            else:
+                pruefe(im.size == (384, 96), f"{welt} {art}: Grösse")
+                nahtlos(w["tiles"][art], im)
+        pruefe(len(w["deko"]) >= 6, f"{welt}: mindestens sechs Dekoteile")
+        for d in w["deko"]:
+            pruefe(d in m["sprites"], f"{welt}: {d} ohne Sprite")
+
+    summe = sum((ASSETS / p).stat().st_size for p in dateien if (ASSETS / p).exists())
+    titel = sum((ASSETS / p).stat().st_size for p in (m["story"][0], *m["worlds"]["garten"]["layers"], *m["ui"].values()))
+    pruefe(summe <= BUDGET_WELT, f"Weltbilder {summe / 1e6:.1f} MB, erlaubt sind 8 MB")
+    pruefe(titel <= BUDGET_TITEL, f"Titelbild-Bestandteile {titel / 1e6:.1f} MB")
+
+    icons = WURZEL / "public" / "icons"
+    for name, g in (("icon-192", 192), ("icon-512", 512), ("icon-maskable-512", 512)):
+        p = icons / f"{name}.png"
+        pruefe(p.exists() and Image.open(p).size == (g, g), f"{name}.png fehlt oder hat die falsche Grösse")
+    # Blender schreibt Dateipfade in PNG-Textblöcke, die dürfen nicht ins öffentliche Repo.
+    for p in [*icons.glob("*.png"), *(WURZEL / "docs" / "referenz").glob("*.png"), *ASSETS.rglob("*.webp")]:
+        with Image.open(p) as im:
+            im.load()
+            extra = set(im.info) - {"transparency", "gamma", "dpi", "loop", "background", "timestamp", "duration"}
+            pruefe(not extra, f"{p.name}: Metadaten {sorted(extra)}")
+
+    print(f"{len(dateien)} Dateien, {summe / 1e6:.2f} MB, Titelbild {titel / 1e6:.2f} MB")
+    if fehler:
+        raise SystemExit("\n".join(fehler))
+    print("Alles in Ordnung")
+
+
+if __name__ == "__main__":
+    main()
