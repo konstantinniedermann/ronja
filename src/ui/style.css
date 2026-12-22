@@ -1,0 +1,1360 @@
+/* Menüs von Ronja. Gestaltungsidee: Tafeln sind die Kuscheldecke (hellblaues Frottee mit Webstreifen),
+   alles trägt die dunkle Kontur und die zwei Helligkeitsstufen der Spielgrafik.
+   1rem = 16 px bei 667 × 375 und wächst mit dem Bildschirm. */
+:root {
+  --tinte: #2b1d1a;
+  --creme: #fff6e0;
+  --creme-tief: #ead9b2;
+  --gelb: #ffc93c;
+  --gelb-tief: #f29f1f;
+  --rosa: #f4607f;
+  --rosa-tief: #c93a5d;
+  --frottee: #a9d4f2;
+  --frottee-hell: #c6e4f8;
+  --frottee-tief: #7db4de;
+  --strich: 2.5px;
+  --himmel: #93d8f5;
+  --welt: #a9c3a0;
+  --welt-hell: #bcd3b4;
+  --schrift:
+    ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', 'Baloo 2', Nunito, 'Google Sans', Roboto,
+    system-ui, sans-serif;
+  --tipp: max(48px, 3rem);
+  --links: max(0.9rem, env(safe-area-inset-left));
+  --rechts: max(0.9rem, env(safe-area-inset-right));
+  --unten: max(0.7rem, env(safe-area-inset-bottom));
+  --oben: max(0.7rem, env(safe-area-inset-top));
+  font-size: clamp(13px, min(4.27vh, 2.4vw), 34px);
+  font-size: clamp(13px, min(4.27dvh, 2.4vw), 34px);
+}
+[data-welt='garten'] {
+  --welt: #7ccbef;
+  --welt-hell: #98d9f5;
+}
+[data-welt='wald'] {
+  --welt: #eda457;
+  --welt-hell: #f5b974;
+}
+[data-welt='bach'] {
+  --welt: #45b9cf;
+  --welt-hell: #66cadc;
+}
+[data-welt='dorf'] {
+  --welt: #e58a6c;
+  --welt-hell: #efa287;
+}
+[data-welt='berge'] {
+  --welt: #8fabdf;
+  --welt-hell: #a8c0ea;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--himmel);
+  color: var(--tinte);
+  font-family: var(--schrift);
+  font-weight: 800;
+  line-height: 1.2;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+h1,
+h2,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  font-weight: inherit;
+}
+ul,
+ol {
+  list-style: none;
+}
+h2 {
+  font-size: 1.7rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+[hidden] {
+  display: none !important;
+}
+.nur-vorlesen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- Ebenen --- */
+#app,
+.spielfeld,
+.schirm,
+.drehen {
+  position: absolute;
+  inset: 0;
+}
+.spielfeld {
+  visibility: hidden;
+  touch-action: none;
+  transition: visibility 0s 0.45s;
+}
+.spielt .spielfeld {
+  visibility: visible;
+  transition: none;
+}
+.schirme,
+.schirm,
+.dialoge {
+  isolation: isolate;
+}
+.schirm {
+  /* clip statt hidden: Der Fokus darf den Schirm nicht verschieben. */
+  overflow: clip;
+  background: var(--welt);
+  outline: none;
+}
+.schirm.kommt {
+  animation: iris-auf 0.45s cubic-bezier(0.5, 0, 0.3, 1);
+}
+/* Beim Wechsel öffnet sich der neue Schirm darüber; vor dem Spiel schliesst sich der alte. */
+.schirm.geht:last-child {
+  animation: iris-zu 0.45s cubic-bezier(0.6, 0, 0.5, 1) forwards;
+}
+.geht,
+.gesperrt {
+  pointer-events: none;
+}
+@keyframes iris-auf {
+  from {
+    clip-path: circle(0 at 50% 55%);
+  }
+  to {
+    clip-path: circle(75% at 50% 55%);
+  }
+}
+@keyframes iris-zu {
+  from {
+    clip-path: circle(75% at 50% 55%);
+  }
+  to {
+    clip-path: circle(0 at 50% 55%);
+  }
+}
+
+/* --- Zeichnungen --- */
+.zeichnung {
+  display: block;
+}
+.zeichnung svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Auf dem svg gesetzt und vererbt, damit Farbe und Breite an einzelnen Zügen vorgehen. */
+.zeichnung svg,
+.symbol svg {
+  stroke: var(--tinte);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.zeichnung svg {
+  stroke-width: var(--strich);
+}
+.zeichnung svg * {
+  vector-effect: non-scaling-stroke;
+}
+.zeichnung .o,
+.zeichnung .o * {
+  stroke: none;
+}
+.zeichnung .l {
+  fill: none;
+}
+.symbol {
+  display: inline-block;
+  flex: none;
+  width: 1.6em;
+  height: 1.6em;
+}
+.symbol svg,
+.symbol img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  overflow: visible;
+}
+.symbol svg {
+  stroke-width: 3.4;
+}
+.figur {
+  display: block;
+  pointer-events: none;
+}
+.bild,
+.bild > * {
+  width: 100%;
+  height: 100%;
+}
+.bild > img {
+  display: block;
+  object-fit: cover;
+}
+.strahlen {
+  position: absolute;
+  inset: -60vmax;
+  background: repeating-conic-gradient(var(--welt-hell) 0 9deg, var(--welt) 9deg 18deg);
+  animation: drehen 90s linear infinite;
+}
+@keyframes drehen {
+  to {
+    rotate: 360deg;
+  }
+}
+.medaillon {
+  position: relative;
+  overflow: hidden;
+  border: 0.35rem solid var(--creme);
+  border-radius: 50%;
+  outline: 3px solid var(--tinte);
+  box-shadow: 0 0.35rem 0 3px var(--tinte);
+}
+.medaillon .zeichnung {
+  height: 100%;
+}
+.band {
+  display: inline-block;
+  padding: 0.25rem 1rem 0.3rem;
+  background: linear-gradient(var(--frottee) 68%, var(--frottee-tief) 68%);
+  border: 3px solid var(--tinte);
+  border-radius: 0.5rem 0.9rem 0.5rem 0.9rem;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+/* --- Knöpfe --- */
+.knopf {
+  --flaeche: var(--creme);
+  --kante: var(--creme-tief);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: var(--tipp);
+  min-height: var(--tipp);
+  margin: 0;
+  padding: 0 1rem 0.2rem;
+  border: 3px solid var(--tinte);
+  border-radius: 1.6rem;
+  background: var(--flaeche);
+  box-shadow:
+    inset 0 -0.35rem 0 var(--kante),
+    0 0.22rem 0 var(--tinte);
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: translate 0.08s;
+}
+.knopf.haupt {
+  --flaeche: var(--gelb);
+  --kante: var(--gelb-tief);
+}
+.knopf.still {
+  --flaeche: var(--frottee-hell);
+  --kante: var(--frottee-tief);
+}
+.knopf:active {
+  translate: 0 0.22rem;
+  box-shadow:
+    inset 0 -0.2rem 0 var(--kante),
+    0 0 0 var(--tinte);
+}
+.knopf.rund {
+  flex: none;
+  width: var(--tipp);
+  padding: 0 0 0.2rem;
+  border-radius: 50%;
+}
+.knopf.riesig {
+  min-height: 4rem;
+  padding-inline: 1.7rem;
+  border-radius: 2rem;
+  font-size: 1.6rem;
+}
+.knopf.gross {
+  width: max(56px, 3.6rem);
+  height: max(56px, 3.6rem);
+  font-size: 1.2rem;
+}
+.knopf.klein {
+  font-size: 0.95rem;
+}
+:is(button, input):focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 1px;
+  filter: drop-shadow(0 0 0 #1c4fd6) drop-shadow(0 0 2px #1c4fd6) drop-shadow(0 0 3px #1c4fd6);
+}
+.reihe {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.ecke-rechts,
+.ecke-links {
+  position: absolute;
+  top: var(--oben);
+  z-index: 2;
+}
+.ecke-rechts {
+  right: var(--rechts);
+}
+.ecke-links {
+  left: var(--links);
+}
+
+/* --- Kuscheldecke als Tafel --- */
+.decke {
+  position: relative;
+  padding: 0.9rem 1.2rem 1.5rem;
+  border: 3px solid var(--tinte);
+  border-radius: 1.5rem 1.3rem 1.6rem 1.25rem;
+  background:
+    linear-gradient(#fff, #fff) 0 calc(100% - 0.75rem) / 100% 0.2rem no-repeat,
+    linear-gradient(#fff, #fff) 0 calc(100% - 0.4rem) / 100% 0.12rem no-repeat,
+    radial-gradient(circle at 50% 50%, var(--frottee-hell) 0.09rem, transparent 0.11rem) 0 0 / 0.42rem 0.42rem,
+    var(--frottee);
+  box-shadow:
+    inset 0 -0.3rem 0 var(--frottee-tief),
+    0 0.35rem 0 var(--tinte);
+}
+
+/* --- Titel --- */
+.buehne {
+  position: absolute;
+  --breite: max(100vw, 213.34vh);
+  bottom: 0;
+  /* Auf schmalen Schirmen fällt vor allem links Wand weg, das Fenster bleibt ganz. */
+  right: calc((100vw - var(--breite)) * 0.15);
+  width: var(--breite);
+  aspect-ratio: 800 / 375;
+}
+.buehne > .zeichnung {
+  height: 100%;
+}
+.am-fenster {
+  position: absolute;
+  bottom: 18%;
+  left: 72%;
+  width: 30%;
+  translate: -50% 0;
+}
+.titel-links {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  width: 46%;
+  padding: var(--oben) 0 var(--unten) var(--links);
+}
+.titel h1 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.logo {
+  width: 19.5rem;
+  animation: logo-huepft 0.7s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+}
+.logo svg {
+  height: auto;
+  overflow: visible;
+}
+.logo svg path {
+  fill: none;
+  vector-effect: none;
+}
+.logo .logo-tief {
+  stroke-width: 54;
+}
+.logo .logo-rand {
+  stroke-width: 54;
+}
+.logo .logo-weiss {
+  stroke: var(--creme);
+  stroke-width: 42;
+}
+.logo .logo-farbe {
+  stroke: url(#logo);
+  stroke-width: 30;
+}
+.logo .logo-glanz {
+  stroke: #fff6c9;
+  stroke-width: 6;
+}
+.titel .band {
+  margin-top: -0.55rem;
+  rotate: -2deg;
+}
+@keyframes logo-huepft {
+  from {
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+.titel .reihe .knopf {
+  padding-inline: 0.8rem;
+  font-size: 0.95rem;
+}
+/* Nur das Symbol pulsiert: Die Tippfläche bleibt ruhig. */
+.titel .riesig .symbol {
+  animation: atmet 2.2s ease-in-out infinite;
+}
+@keyframes atmet {
+  50% {
+    scale: 1.18;
+  }
+}
+.ziehend {
+  animation: ziehen 40s ease-in-out infinite alternate;
+}
+@keyframes ziehen {
+  to {
+    translate: 60px 0;
+  }
+}
+.tipp {
+  position: absolute;
+  right: var(--rechts);
+  bottom: var(--unten);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 48%;
+  font-size: 0.85rem;
+}
+.tipp:empty {
+  display: none;
+}
+.tipp:has(p) {
+  padding: 0.2rem 0.3rem 0.2rem 0.7rem;
+  border: 3px solid var(--tinte);
+  border-radius: 1.8rem;
+  background: var(--creme);
+}
+.tipp .rund {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+/* --- Geschichte --- */
+.geschichte {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: var(--oben) var(--rechts) var(--unten) var(--links);
+  background:
+    radial-gradient(circle, var(--welt-hell) 0.16rem, transparent 0.18rem) 0 0 / 0.8rem 0.8rem,
+    var(--welt);
+}
+.comic {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 0.3rem solid var(--creme);
+  border-radius: 0.8rem 1.2rem 0.9rem 1.1rem;
+  outline: 3px solid var(--tinte);
+  background: var(--creme);
+  cursor: pointer;
+}
+.comic-bild {
+  animation: bild-kommt 0.5s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes bild-kommt {
+  from {
+    translate: 12% 0;
+    scale: 1.08;
+    opacity: 0;
+  }
+}
+.comic-fuss {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.comic-text {
+  flex: 1;
+  padding: 0.7rem 0.6rem 0.8rem;
+  border: 3px solid var(--tinte);
+  border-radius: 1rem 1.2rem 1rem 0.4rem;
+  background: var(--creme);
+  font-size: 1.1rem;
+  text-align: center;
+}
+.comic-punkte {
+  display: flex;
+  gap: 0.2rem;
+}
+.comic-punkte .symbol {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: var(--tinte);
+  opacity: 0.28;
+}
+.comic-punkte .symbol:nth-child(even) {
+  translate: 0 -0.35rem;
+}
+.comic-punkte .an {
+  opacity: 1;
+}
+
+/* --- Levelauswahl --- */
+.levels {
+  display: flex;
+  flex-direction: column;
+  padding: var(--oben) var(--rechts) var(--unten) var(--links);
+}
+.hintergrund {
+  position: absolute;
+  inset: 0;
+}
+.kopf {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.kopf h2 {
+  flex: 1;
+  color: #fff;
+  -webkit-text-stroke: 0.4rem var(--tinte);
+  paint-order: stroke fill;
+}
+.spieler-knopf {
+  padding-left: 0.4rem;
+}
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 2.5px solid var(--tinte);
+  border-radius: 50%;
+  background: var(--farbe);
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.avatar .symbol {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.nick {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.karte {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.spur {
+  position: absolute;
+  width: 1.15rem;
+  height: 1.15rem;
+  translate: -50% -50%;
+  fill: #3d5a3a;
+  opacity: 0.35;
+}
+.spur.an {
+  fill: var(--tinte);
+  opacity: 1;
+}
+.orte li {
+  position: absolute;
+  translate: -50% -50%;
+}
+.ort {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 6.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ort-bild {
+  position: relative;
+  width: 5.6rem;
+  height: 5.6rem;
+  overflow: hidden;
+  border: 0.28rem solid var(--creme);
+  border-radius: 50%;
+  outline: 3px solid var(--tinte);
+  background: var(--creme);
+  box-shadow: 0 0.3rem 0 3px var(--tinte);
+  transition: translate 0.08s;
+}
+.ort-bild .zeichnung {
+  height: 100%;
+  --strich: 1.6px;
+}
+.ort:active .ort-bild {
+  translate: 0 0.25rem;
+}
+.ort-schild {
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: -0.7rem;
+  padding: 0.12rem 0.75rem 0.18rem;
+  border: 3px solid var(--tinte);
+  border-radius: 1rem;
+  background: var(--creme);
+  font-size: 0.95rem;
+}
+.ort-schild b {
+  color: var(--rosa-tief);
+  font-weight: 900;
+}
+.ort-sterne {
+  display: flex;
+  gap: 0.05rem;
+  margin-top: 0.1rem;
+}
+.ort-sterne .symbol {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+.ort-sterne .symbol:nth-child(2) {
+  translate: 0 0.2rem;
+}
+.ort.zu .ort-bild .zeichnung {
+  filter: grayscale(0.65) brightness(0.82);
+}
+.ort.zu .ort-sterne {
+  visibility: hidden;
+}
+.ort.zu .ort-schild {
+  background: #cfd4d6;
+}
+.ort.zu .ort-schild b {
+  color: inherit;
+}
+.ort-schloss {
+  position: absolute;
+  inset: 0;
+  width: 2.3rem;
+  height: 2.3rem;
+  margin: auto;
+}
+.ort.dran .ort-bild {
+  border-color: var(--gelb);
+  animation: huepft 1.3s ease-in-out infinite;
+}
+.ort.dran .ort-schild {
+  background: linear-gradient(var(--gelb) 70%, var(--gelb-tief) 70%);
+}
+.ort.dran .ort-schild b {
+  color: inherit;
+}
+@keyframes huepft {
+  50% {
+    translate: 0 -0.35rem;
+  }
+}
+.ort.wackelt {
+  animation: wackeln 0.35s;
+}
+@keyframes wackeln {
+  25% {
+    translate: -0.35rem 0;
+  }
+  50% {
+    translate: 0.35rem 0;
+  }
+  75% {
+    translate: -0.2rem 0;
+  }
+}
+.ort-gast,
+.ort-ronja {
+  position: absolute;
+  z-index: 1;
+  right: -1.1rem;
+  bottom: 2.4rem;
+  width: 4.2rem;
+}
+.ort-ronja {
+  width: 5rem;
+}
+
+/* --- Laden --- */
+.laden {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+}
+.laden > :not(.strahlen, .ecke-links) {
+  position: relative;
+}
+.laden .medaillon {
+  width: 12rem;
+  height: 12rem;
+}
+.laden .ronja {
+  position: absolute;
+  bottom: 0;
+  left: 12%;
+  width: 76%;
+}
+.laden h2 {
+  font-size: 2.2rem;
+  color: #fff;
+  -webkit-text-stroke: 0.45rem var(--tinte);
+  paint-order: stroke fill;
+}
+.laden-pfoten {
+  display: flex;
+  gap: 0.7rem;
+}
+.laden-pfoten .symbol {
+  width: 1.5rem;
+  height: 1.5rem;
+  rotate: 90deg;
+  opacity: 0.2;
+  animation: pfote 1.5s infinite;
+}
+.laden-pfoten .symbol:nth-child(even) {
+  translate: 0 0.5rem;
+}
+.laden-pfoten .symbol:nth-child(2) {
+  animation-delay: 0.18s;
+}
+.laden-pfoten .symbol:nth-child(3) {
+  animation-delay: 0.36s;
+}
+.laden-pfoten .symbol:nth-child(4) {
+  animation-delay: 0.54s;
+}
+.laden-pfoten .symbol:nth-child(5) {
+  animation-delay: 0.72s;
+}
+.laden-pfoten.zaehlt .symbol {
+  animation: none;
+  transition: opacity 0.15s;
+}
+.laden-pfoten.zaehlt .an {
+  opacity: 1;
+}
+@keyframes pfote {
+  15%,
+  60% {
+    opacity: 1;
+  }
+}
+
+/* --- Dialoge --- */
+.spielknoepfe {
+  position: absolute;
+  top: var(--oben);
+  /* links neben dem Pause-Knopf des Spiels */
+  right: calc(var(--rechts) + max(64px, 4.6rem));
+}
+.dialoge:not(:empty) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--oben) var(--rechts) var(--unten) var(--links);
+  background:
+    radial-gradient(circle, rgb(43 29 26 / 0.75) 0.14rem, transparent 0.16rem) 0 0 / 0.55rem 0.55rem,
+    rgb(43 29 26 / 0.5);
+}
+.dialoge > * {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  max-width: 100%;
+  outline: none;
+  text-align: center;
+  animation: decke-kommt 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes decke-kommt {
+  from {
+    translate: 0 2rem;
+    rotate: -3deg;
+    scale: 0.85;
+    opacity: 0;
+  }
+}
+.dialoge h2 {
+  font-size: 2rem;
+}
+.pause,
+.leer,
+.ladefehler {
+  padding-inline: 2rem;
+}
+.leer .herzen {
+  display: flex;
+  gap: 0.6rem;
+}
+.leer .herzen .symbol {
+  width: 3.2rem;
+  height: 3.2rem;
+  animation: stern-knallt 0.45s cubic-bezier(0.3, 1.8, 0.5, 1) 0.25s backwards;
+}
+.leer .herzen .symbol:nth-child(2) {
+  animation-delay: 0.45s;
+}
+.leer .herzen .symbol:nth-child(3) {
+  animation-delay: 0.65s;
+}
+.spitzname {
+  /* Oben, weil die Tastatur im Querformat mehr als die halbe Höhe braucht. */
+  align-self: start;
+  align-items: stretch;
+  gap: 0.6rem;
+  width: 26rem;
+}
+.name-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.spitzname h2 {
+  font-size: 1.6rem;
+}
+.namensschild {
+  display: flex;
+  gap: 0.6rem;
+}
+.namensschild input {
+  flex: 1;
+  min-width: 0;
+  height: var(--tipp);
+  padding: 0 1rem;
+  border: 3px solid var(--tinte);
+  border-radius: 1.4rem;
+  background: #fffdf6;
+  box-shadow: inset 0 0.25rem 0 #e6dcc3;
+  font-size: max(16px, 1.3rem);
+  font-weight: 900;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.namensschild input[aria-invalid] {
+  border-color: var(--rosa-tief);
+  animation: wackeln 0.35s;
+}
+.name-hinweis {
+  min-height: 1.6rem;
+  font-size: 0.95rem;
+}
+.name-hinweis.fehler {
+  font-size: 1.05rem;
+  color: #8f1236;
+}
+.spielerwahl {
+  width: 37rem;
+}
+.spieler-liste {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.6rem;
+  width: 100%;
+  max-height: 11rem;
+  padding: 0.3rem 0.3rem 1rem;
+  mask-image: linear-gradient(#000 85%, transparent);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.spieler-karte {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0 0.5rem;
+  min-height: max(48px, 3.6rem);
+  padding: 0.3rem 0.5rem;
+  border: 3px solid var(--tinte);
+  border-radius: 1.2rem;
+  background: var(--creme);
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+}
+.spieler-karte .avatar {
+  grid-row: span 2;
+}
+.spieler-karte[aria-pressed='true'] {
+  background: linear-gradient(var(--gelb) 78%, var(--gelb-tief) 78%);
+}
+.spieler-sterne {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+.zu-ecke {
+  position: absolute;
+  top: -0.6rem;
+  right: -0.6rem;
+}
+
+/* --- Resultat --- */
+.resultat {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / 31% minmax(0, 1fr);
+  gap: 0.7rem 1rem;
+  padding: var(--oben) var(--rechts) var(--unten) var(--links);
+}
+.resultat > :not(.strahlen, .nur-vorlesen) {
+  position: relative;
+}
+.resultat-figur {
+  display: grid;
+  grid-template-columns: 100%;
+  place-items: center;
+  min-height: 0;
+}
+.resultat-figur > * {
+  grid-area: 1 / 1;
+}
+.resultat-figur .medaillon {
+  width: 11.4rem;
+  height: 11.4rem;
+}
+.resultat-figur .ronja {
+  z-index: 1;
+  align-self: end;
+  width: 14rem;
+  translate: -0.6rem -1.4rem;
+}
+.resultat-figur .gast {
+  z-index: 1;
+  align-self: end;
+  justify-self: end;
+  width: 8rem;
+  translate: 0.4rem -1.2rem;
+}
+.resultat-figur .band {
+  z-index: 2;
+  align-self: end;
+  margin-bottom: 0.2rem;
+  rotate: -2deg;
+}
+.resultat-tafel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  min-height: 0;
+  padding: 0.5rem 0.9rem 1.5rem;
+}
+.ergebnis-sterne {
+  display: flex;
+  gap: 1.1rem;
+}
+.ergebnis-stern {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 5.4rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.ergebnis-stern:nth-child(2) {
+  translate: 0 -0.35rem;
+}
+.stern-platz {
+  position: relative;
+  width: 4rem;
+  height: 4rem;
+}
+.stern-platz .symbol {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.stern-voll {
+  opacity: 0;
+}
+.ergebnis-stern.an .stern-voll {
+  opacity: 1;
+  animation: stern-knallt 0.5s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+@keyframes stern-knallt {
+  from {
+    scale: 2.4;
+    rotate: -50deg;
+    opacity: 0;
+  }
+}
+.punkte {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+.zeilen {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.2rem 0.7rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.zeilen li {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  opacity: 0;
+}
+.zeilen .symbol {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+.zeilen b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.zeilen li.an {
+  opacity: 1;
+  animation: zeile-kommt 0.2s ease-out;
+}
+@keyframes zeile-kommt {
+  from {
+    translate: -0.6rem 0;
+    opacity: 0;
+  }
+}
+.summe {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 6.6rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.summe-zahl {
+  font-size: 2.2rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.stempel {
+  position: absolute;
+  top: 0.7rem;
+  right: -0.5rem;
+  z-index: 1;
+  padding: 0.2rem 0.7rem 0.25rem;
+  border: 3px solid var(--tinte);
+  border-radius: 0.6rem;
+  background: linear-gradient(var(--gelb) 70%, var(--gelb-tief) 70%);
+  font-size: 0.95rem;
+  white-space: nowrap;
+  rotate: 7deg;
+  visibility: hidden;
+}
+.fertig .stempel {
+  visibility: visible;
+  animation: stern-knallt 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.tutorial-fertig {
+  font-size: 1.3rem;
+  text-align: center;
+}
+.fussleiste {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.6rem;
+}
+.fussleiste .knopf:not(.rund) {
+  flex: 1 1 auto;
+  gap: 0.35rem;
+  padding-inline: 0.6rem;
+  font-size: 0.95rem;
+}
+.fussleiste .knopf.haupt:not(.rund) {
+  flex-grow: 2;
+  font-size: 1.2rem;
+}
+
+/* --- Bestenliste --- */
+.bestenliste {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: var(--oben) var(--rechts) var(--unten) var(--links);
+}
+.bestenliste > :not(.strahlen) {
+  position: relative;
+}
+.reiter-leiste {
+  display: flex;
+  flex: 1;
+  gap: 0.35rem;
+}
+.reiter {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: max(48px, 3rem);
+  min-height: var(--tipp);
+  padding: 0 0.3rem;
+  border: 3px solid var(--tinte);
+  border-radius: 1rem;
+  background: var(--creme);
+  box-shadow: inset 0 -0.3rem 0 var(--creme-tief);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.reiter[aria-selected='true'] {
+  background: var(--gelb);
+  box-shadow: inset 0 -0.3rem 0 var(--gelb-tief);
+}
+.reiter-bild {
+  flex: none;
+  width: 1.8rem;
+  height: 1.8rem;
+}
+.reiter-bild:not(.symbol) {
+  overflow: hidden;
+  border: 2px solid var(--tinte);
+  border-radius: 50%;
+}
+.reiter-bild .zeichnung {
+  height: 100%;
+  --strich: 0.7px;
+}
+.rangliste {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  justify-content: center;
+  gap: 1.2rem;
+  min-height: 0;
+}
+.podest {
+  display: grid;
+  min-width: 0;
+  flex: 0 1 26rem;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  gap: 0.4rem;
+  padding-bottom: 0.3rem;
+}
+.treppchen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.treppchen .avatar {
+  width: 3.2rem;
+  height: 3.2rem;
+  margin-bottom: 0.2rem;
+  font-size: 1.7rem;
+}
+.treppchen .nick {
+  max-width: 100%;
+  font-size: 0.95rem;
+}
+.treppchen b {
+  font-weight: 900;
+  font-size: 1.1rem;
+}
+.treppchen .rang {
+  display: grid;
+  order: 9;
+  place-items: center;
+  width: 100%;
+  height: 4.6rem;
+  margin-top: 0.2rem;
+  border: 3px solid var(--tinte);
+  border-radius: 0.8rem 0.8rem 0.4rem 0.4rem;
+  background: linear-gradient(var(--podest-hell) 74%, var(--podest-tief) 74%);
+  font-size: 2.2rem;
+  font-weight: 900;
+}
+.treppchen:nth-child(1) {
+  --podest-hell: var(--gelb);
+  --podest-tief: var(--gelb-tief);
+  grid-area: 1 / 2;
+}
+.treppchen:nth-child(1) .rang {
+  height: 6.6rem;
+}
+.treppchen:nth-child(2) {
+  --podest-hell: #e4ebee;
+  --podest-tief: #b9c6cc;
+  grid-area: 1 / 1;
+}
+.treppchen:nth-child(3) {
+  --podest-hell: #e9a876;
+  --podest-tief: #c67d49;
+  grid-area: 1 / 3;
+}
+.treppchen:nth-child(3) .rang {
+  height: 3.2rem;
+}
+.treppchen.ich .avatar {
+  outline: 0.25rem solid #fff;
+}
+.restliste {
+  display: flex;
+  flex: 0 1 20rem;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.5rem 0.6rem 1.2rem;
+}
+.zeile {
+  display: grid;
+  flex: 0 1 2rem;
+  grid-template-columns: 1.8rem 1fr auto;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.7rem;
+  border-radius: 0.8rem;
+}
+.zeile.ich {
+  background: var(--gelb);
+  outline: 2.5px solid var(--tinte);
+}
+.leere-liste {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  gap: 0.7rem;
+  padding: 1.2rem 2.4rem 1.9rem;
+  font-size: 1.2rem;
+  text-align: center;
+}
+.leere-liste > .symbol {
+  width: 5rem;
+  height: 5rem;
+}
+.benennen {
+  text-align: center;
+}
+
+/* --- Meldung und Dreh-Hinweis --- */
+.meldung {
+  position: absolute;
+  bottom: var(--unten);
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+}
+/* Auf dem Resultat liegt unten die Knopfleiste. */
+.schirme:has(> .resultat:not(.geht)) ~ .meldung {
+  bottom: calc(var(--unten) + var(--tipp) + 0.8rem);
+}
+.meldung p {
+  padding: 0.5rem 1.2rem 0.6rem;
+  border: 3px solid var(--tinte);
+  border-radius: 1.4rem;
+  background: var(--creme);
+  box-shadow: 0 0.25rem 0 var(--tinte);
+  white-space: nowrap;
+  animation: decke-kommt 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.drehen {
+  display: none;
+}
+@media (orientation: portrait) {
+  .drehen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2.5rem;
+    background: repeating-conic-gradient(#98d9f5 0 9deg, #7ccbef 9deg 18deg);
+    font-size: 1.7rem;
+    text-align: center;
+  }
+  :root {
+    font-size: clamp(16px, 4.6vw, 30px);
+  }
+  .drehen .symbol {
+    width: 9rem;
+    height: 9rem;
+    animation: kippen 2.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+  }
+  .drehen .symbol svg {
+    stroke-width: 2;
+  }
+  .drehen p {
+    padding: 0.5rem 1.4rem 0.7rem;
+    border: 3px solid var(--tinte);
+    border-radius: 1.6rem;
+    background: var(--creme);
+  }
+}
+@keyframes kippen {
+  0%,
+  20% {
+    rotate: 0deg;
+  }
+  60%,
+  100% {
+    rotate: -90deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .drehen .symbol {
+    rotate: -90deg;
+  }
+}

@@ -9,18 +9,23 @@ export function parTimeMs(level: LevelDef): number {
   return Math.round(((level.width * TILE) / level.speed) * RESERVE * 1000)
 }
 
+export type PunkteArt = 'knochen' | 'kissen' | 'ko' | 'serie' | 'herzen' | 'fehlerfrei' | 'zeit'
+
+/** Aufschlüsselung für den Resultatbildschirm; die Summe ist `computeScore`. */
+export function punkteTeile(r: RunResult, level: LevelDef): Record<PunkteArt, number> {
+  return {
+    knochen: r.bones * PUNKTE.knochen,
+    kissen: r.pillows * PUNKTE.kissen,
+    ko: r.kos * PUNKTE.ko,
+    serie: r.serie * PUNKTE.serie,
+    herzen: r.helped ? 0 : r.hearts * PUNKTE.herz,
+    fehlerfrei: r.noHit && !r.helped ? PUNKTE.fehlerfrei : 0,
+    zeit: Math.max(0, Math.round(((parTimeMs(level) - r.timeMs) / 1000) * PUNKTE.sekunde)),
+  }
+}
+
 export function computeScore(r: RunResult, level: LevelDef): number {
-  const fehlerfrei = r.noHit && !r.helped
-  const zeit = Math.max(0, Math.round(((parTimeMs(level) - r.timeMs) / 1000) * PUNKTE.sekunde))
-  return (
-    r.bones * PUNKTE.knochen +
-    r.pillows * PUNKTE.kissen +
-    r.kos * PUNKTE.ko +
-    r.serie * PUNKTE.serie +
-    (r.helped ? 0 : r.hearts * PUNKTE.herz) +
-    (fehlerfrei ? PUNKTE.fehlerfrei : 0) +
-    zeit
-  )
+  return Object.values(punkteTeile(r, level)).reduce((summe, p) => summe + p, 0)
 }
 
 export function stars(r: RunResult): { ziel: true; fehlerfrei: boolean; kissen: boolean } {
