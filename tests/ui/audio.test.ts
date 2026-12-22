@@ -299,3 +299,88 @@ it('sechs Schleifen: A und B, mindestens 16 Takte, eigene Tonart, steigendes Tem
     expect(l.takte.slice(0, 8)).not.toEqual(l.takte.slice(8, 16))
   }
 })
+
+it('ein hängendes resume() lässt Geräusche nicht dauerhaft stauen', () => {
+  const a = neu()
+  a.unlock()
+  ctx().state = 'suspended'
+  ctx().resume = () => new Promise<void>(() => {})
+  a.unlock()
+  // Kurz nach der Berührung klingt der Tipp noch: resume() braucht einen Moment.
+  const vorher = ctx().quellen.length
+  a.play('sprung')
+  expect(ctx().quellen.length).toBeGreaterThan(vorher)
+  // Weitere Berührungen verlängern die Gnadenfrist nicht.
+  for (let i = 0; i < 4; i++) {
+    vi.advanceTimersByTime(400)
+    a.unlock()
+  }
+  vi.advanceTimersByTime(400)
+  const danach = ctx().quellen.length
+  a.play('sprung')
+  expect(ctx().quellen).toHaveLength(danach)
+})
+
+it('der Bass hat Obertöne, die ein Handylautsprecher wiedergibt', () => {
+  for (const welt of WELTEN) {
+    const a = neu()
+    a.unlock()
+    a.music(welt)
+    vor(8)
+    const tief = ctx().quellen.filter((q) => q.frequency.werte.length === 1 && q.frequency.werte[0]! < 200)
+    expect(tief.length, welt).toBeGreaterThan(0)
+    for (const q of tief) expect(q.type, welt).toBe('sawtooth')
+    a.music(null)
+  }
+})
+
+it('ein Weltwechsel startet neue Quellen in der neuen Tonart', () => {
+  const a = neu()
+  a.unlock()
+  a.music('haus')
+  vor(1)
+  const anzahl = ctx().quellen.length
+  const wechsel = ctx().currentTime
+  a.music('berge')
+  vor(1)
+  const neue = ctx().quellen.slice(anzahl)
+  expect(neue.length).toBeGreaterThan(3)
+  for (const q of neue) expect(q.start_).toBeGreaterThanOrEqual(wechsel)
+  // Die neue Musik klingt weiter, die alte Blende kappt sie nicht.
+  expect(neue.some((q) => q.stop_ > wechsel + 0.45)).toBe(true)
+})
+
+it('im Hintergrund wird der Ton angehalten, danach fortgesetzt', () => {
+  let sichtbar = () => {}
+  const seite = {
+    hidden: false,
+    addEventListener: (art: string, tu: () => void) => {
+      if (art === 'visibilitychange') sichtbar = tu
+    },
+  }
+  vi.stubGlobal('document', seite)
+  const a = neu()
+  a.unlock()
+  a.music('haus')
+  seite.hidden = true
+  sichtbar()
+  expect(ctx().state).toBe('suspended')
+  seite.hidden = false
+  sichtbar()
+  expect(ctx().state).toBe('running')
+})
+
+it('am Stimmenlimit weicht mit laufender Musik zuerst das älteste Geräusch', () => {
+  const a = neu()
+  a.unlock()
+  a.music('haus')
+  vor(1)
+  const musik = ctx().quellen.filter((q) => q.stop_ > ctx().currentTime)
+  const bis = musik.map((q) => q.stop_)
+  const anzahl = ctx().quellen.length
+  for (let i = 0; i < 9; i++) a.play('sturz')
+  const geraeusche = ctx().quellen.slice(anzahl)
+  expect(geraeusche[0]!.stop_).toBeLessThan(ctx().currentTime + 0.02)
+  expect(geraeusche.at(-1)!.stop_).toBeGreaterThan(ctx().currentTime + 0.3)
+  expect(musik.map((q) => q.stop_)).toEqual(bis)
+})
