@@ -76,7 +76,8 @@ export class Sprechblase {
     else this.rest -= dt
     const ziel = this.rest > 0 ? 1 : 0
     this.auf += (ziel - this.auf) * (1 - Math.exp(-dt * 16))
-    const da = this.auf > 0.02
+    // Beim Schliessen früher weg, sonst bleibt ein winziger Strich stehen.
+    const da = this.auf > (ziel ? 0.02 : 0.2)
     this.grund.setVisible(da)
     this.zipfel.setVisible(da)
     this.text.setVisible(da)

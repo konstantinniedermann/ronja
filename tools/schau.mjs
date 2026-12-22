@@ -47,7 +47,7 @@ const baender = Promise.all(
   ),
 )
 
-let url = process.env.RONJA_URL
+let url = process.env.RONJA_URL?.replace(/\/*$/, '/')
 let server
 if (!url) {
   await build({ logLevel: 'error' })

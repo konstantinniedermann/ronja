@@ -168,14 +168,14 @@ export class Effekte {
     // Zwei gleichzeitige Meldungen am selben Ort nicht übereinander
     for (const q of this.punkte)
       if (q !== p && q.alter < 0.3 && Math.abs(q.text.x - x) < 90 && Math.abs(q.y - p.y) < 34) p.y = q.y - 40
-    p.text.setText(text).setPosition(x, p.y).setTint(farbe).setVisible(true).setAlpha(1)
-    // Eine neue Meldung löst die alten ab, die sie verdecken würde.
+    p.text.setText(text).setScale(gross).setPosition(x, p.y).setTint(farbe).setVisible(true).setAlpha(1)
+    // Eine neue Meldung löst die alten ab, die sie verdecken würde. `width` ist schon mit der Skalierung gerechnet.
     for (const q of this.punkte)
       if (
         q !== p &&
         q.alter >= 0.3 &&
         q.alter < PUNKTE_DAUER &&
-        Math.abs(q.text.x - x) < (q.text.width * q.gross + p.text.width * gross) / 2 &&
+        Math.abs(q.text.x - x) < (q.text.width + p.text.width) / 2 &&
         Math.abs(q.text.y - p.y) < 70
       ) {
         q.alter = PUNKTE_DAUER

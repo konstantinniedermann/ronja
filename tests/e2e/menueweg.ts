@@ -7,6 +7,13 @@ import { computeScore } from '../../src/shared/score'
 import type { LevelId, RunResult, SimState } from '../../src/shared/types'
 import { bandFuer } from './baender'
 
+declare global {
+  interface Window {
+    /** Tastenwechsel, die `tippeBand` zu spät gab */
+    __verpasst: number[]
+  }
+}
+
 /** Was die Simulation in Node zum Band des Levels sagt. */
 export function erwartet(id: LevelId): { ende: SimState; lauf: RunResult; punkte: number } {
   let ende!: SimState
@@ -57,6 +64,36 @@ export async function tippeInsLevel(page: Page, id: LevelId, stand: unknown): Pr
   await expect(ort).toBeVisible()
   await ort.tap()
   await page.waitForFunction(() => (window.__ronja?.zustand()?.tick ?? 0) > 5, null, { timeout: 40_000 })
+}
+
+/**
+ * Spielt das Band mit Tipps über die normale Eingabe, sobald ein Level läuft; vor `tippeInsLevel` aufrufen.
+ * Vor jedem Tastenwechsel bremst das Tempo so weit, dass je Bild höchstens ein Tick läuft: Dann trifft jeder
+ * Tipp genau seinen Tick, auch auf einem ausgelasteten Rechner.
+ */
+export async function tippeBand(page: Page, id: LevelId): Promise<void> {
+  const band = bandFuer(id)
+  const wechsel = band.flatMap((an, i) => (an !== (band[i - 1] ?? false) ? [i] : []))
+  await page.addInitScript((ticks) => {
+    window.__verpasst = []
+    let n = 0
+    const bild = () => {
+      requestAnimationFrame(bild)
+      const s = window.__ronja?.zustand()
+      if (!s) return
+      const fehlt = (ticks[n] ?? Infinity) - s.tick
+      window.__ronja!.tempo(fehlt > 24 ? 4 : fehlt > 6 ? 1 : 0.2)
+      if (fehlt > 0) return
+      if (fehlt < 0) window.__verpasst.push(ticks[n]!)
+      const art = n % 2 === 0 ? 'pointerdown' : 'pointerup'
+      const [clientX, clientY] = [innerWidth / 2, innerHeight / 2]
+      document
+        .elementFromPoint(clientX, clientY)!
+        .dispatchEvent(new PointerEvent(art, { pointerId: 9, clientX, clientY, bubbles: true }))
+      n++
+    }
+    requestAnimationFrame(bild)
+  }, wechsel)
 }
 
 /** Startet das Band und wartet, bis das alte Level weg und das neue da ist. */

@@ -1,7 +1,7 @@
 // Der Bot spielt jedes Level im fertigen Spiel durch, über die echten Menüs. Läuft auch mit RONJA_URL.
 import { expect, test } from '@playwright/test'
 import type { LevelId, SimState } from '../../src/shared/types'
-import { erwartet, lausche, spieleImBrowser, standVor, tippeInsLevel } from './menueweg'
+import { erwartet, lausche, spieleImBrowser, standVor, tippeBand, tippeInsLevel } from './menueweg'
 
 const IDS: LevelId[] = [0, 1, 2, 3, 4, 5]
 const zahl = (text: string | null) => Number((text ?? '').replace(/\D/g, ''))
@@ -43,6 +43,24 @@ for (const id of IDS)
       const summe = Object.values(best).reduce((a, b) => a + b, 0)
       await expect.poll(async () => zahl(await liste.locator('.ich b').textContent())).toBe(summe)
     }
+    expect(meldungen).toEqual([])
+  })
+
+// Oben startet das Band das Level neu. Hier zählt der Lauf, den die Menüs gestartet haben, mit Tipps wie von Hand.
+for (const id of [0, 1] as const)
+  test(`Level ${id} mit Tipps über die normale Eingabe, ohne Neustart`, async ({ page }) => {
+    test.setTimeout(240_000)
+    const meldungen = lausche(page)
+    const { ende, punkte } = erwartet(id)
+    await tippeBand(page, id)
+    await tippeInsLevel(page, id, standVor(id, {}))
+    await page.waitForFunction(() => window.__ronja!.zustand()?.status === 'ziel', null, { timeout: 180_000 })
+    expect(await page.evaluate(() => window.__verpasst)).toEqual([])
+    const s = await page.evaluate(() => window.__ronja!.zustand())
+    expect(JSON.parse(JSON.stringify(s))).toEqual(JSON.parse(JSON.stringify(ende)))
+    const resultat = page.locator('.resultat')
+    await expect(resultat).toHaveClass(/fertig/, { timeout: 30_000 })
+    if (id > 0) expect(zahl(await resultat.locator('.summe-zahl').textContent())).toBe(punkte)
     expect(meldungen).toEqual([])
   })
 

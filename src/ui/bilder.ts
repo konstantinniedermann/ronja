@@ -28,28 +28,36 @@ interface Atlas {
   bild: HTMLImageElement
 }
 
+const NEUER_VERSUCH_MS = 600
+
+/** Ein kurzer Aussetzer im Netz soll keine leere Fläche hinterlassen: nach einer Pause ein zweiter Versuch. */
+const zweimal = <T>(tun: () => Promise<T>): Promise<T> =>
+  tun().catch(() => new Promise((ok) => setTimeout(ok, NEUER_VERSUCH_MS)).then(tun))
+
 let manifest: Promise<Teilmanifest> | undefined
 const atlanten = new Map<string, Promise<Atlas>>()
 const bereit = new Map<string, string>()
 
 export function ladeManifest(): Promise<Teilmanifest> {
-  manifest ??= fetch(`${ORDNER}manifest.json`)
-    .then((a) => {
-      if (!a.ok) throw new Error(`Manifest: ${a.status}`)
-      return a.json()
-    })
-    .catch(() => {
-      // Beim nächsten Bildschirm nochmals versuchen.
-      manifest = undefined
-      return {}
-    })
+  manifest ??= zweimal(async () => {
+    const a = await fetch(`${ORDNER}manifest.json`)
+    if (!a.ok) throw new Error(`Manifest: ${a.status}`)
+    return a.json()
+  }).catch(() => {
+    // Beim nächsten Bildschirm nochmals versuchen.
+    manifest = undefined
+    return {}
+  })
   return manifest
 }
 
 function ladeBild(pfad: string): Promise<HTMLImageElement> {
-  const bild = new Image()
-  bild.src = ORDNER + pfad
-  return bild.decode().then(() => bild)
+  return zweimal(async () => {
+    const bild = new Image()
+    bild.src = ORDNER + pfad
+    await bild.decode()
+    return bild
+  })
 }
 
 /** Lädt Symbole und Ortsbilder vor, damit sie beim Bildschirmwechsel sofort stehen. Mehrfach aufrufbar. */

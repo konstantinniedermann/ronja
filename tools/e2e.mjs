@@ -1,10 +1,15 @@
 // Baut einmal, startet einen Server und prüft Chromium und WebKit gleichzeitig.
 // Die Leistungsprüfung läuft danach allein: Neben acht anderen Browsern mässe sie nur deren Last.
 // Weitere Argumente gehen an Playwright, z. B. node tools/e2e.mjs menue.spec.ts
+// Mit eigenen Argumenten entfällt die getrennte Messung; leistung.spec.ts dann nur mit --workers 1 aufrufen.
+// RONJA_URL prüft eine veröffentlichte Seite, ohne Bau und eigenen Server. Prüfungen, die nur den lokalen Stand
+// ansehen (spiel, offline, Dateigrössen in dist/), bleiben dann weg: Sie sagten nichts über die fremde Seite.
 import { spawn, spawnSync } from 'node:child_process'
 import { preview } from 'vite'
 
-let url = process.env.RONJA_URL
+// Ohne Schrägstrich am Ende führte «./» eine Ebene zu hoch.
+let url = process.env.RONJA_URL?.replace(/\/*$/, '/')
+const fremd = Boolean(url)
 let server
 if (!url) {
   if (spawnSync('npm', ['run', 'build', '--silent'], { stdio: 'inherit' }).status !== 0) process.exit(1)
@@ -33,7 +38,14 @@ function laufe(name, browser, weitere) {
   )
 }
 
-const parallel = eigene.length ? eigene : ['--grep-invert', LEISTUNG]
+const FREMD = ['menue.spec.ts', 'komplett.spec.ts', 'groesse.spec.ts']
+const NUR_LOKAL = 'alles zusammen höchstens|kein Bild grösser'
+const parallel = eigene.length
+  ? eigene
+  : fremd
+    ? [...FREMD, '--grep-invert', NUR_LOKAL]
+    : ['--grep-invert', LEISTUNG]
+console.log(`Geprüft wird ${url}`)
 const ergebnisse = await Promise.all(['chromium', 'webkit'].map((b) => laufe(b, b, parallel)))
 if (!eigene.length)
   ergebnisse.push(await laufe('leistung', 'chromium', ['leistung.spec.ts', '--workers', '1']))

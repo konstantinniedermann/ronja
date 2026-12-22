@@ -6,17 +6,13 @@ import type { LevelDef, RandArt, TileArt, WorldId } from '../shared/types'
 import type { Ansicht } from './ansicht'
 import { streueDeko, streuwert, type Deko } from './deko'
 import { EBENE } from './effekte'
+import { ferneLinks, ferneZoom } from './ferne'
 import type { Kamera } from './kamera'
 import { bildNummer, zeigeBild, type Bildfolge, type Kunst } from './kunst'
 import { F, FX } from './zeichen'
 
-/** Wie schnell die drei Ebenen mitziehen, hinten bis vorne. */
+/** Wie schnell die drei Ebenen mitziehen, hinten bis vorne. Waagrecht gilt für die hinterste ferne.ts. */
 const TIEFE = [0.12, 0.3, 0.55]
-/**
- * Hinterste Ebene, wo sie etwas Einmaliges zeigt: Beginn (Anteil der Bildbreite) und Tempo so gewählt, dass
- * das Haus im Garten nie zweimal im Bild steht.
- */
-const FERNE: Partial<Record<WorldId, { ab: number; tiefe: number }>> = { garten: { ab: -0.25, tiefe: 0.055 } }
 /** Bodenlinie der Ebenen, Anteil ihrer Höhe. Darunter zeigt die vorderste das Erdreich hinter den Lücken. */
 const BODENLINIE = 0.822
 /** Oberkante des Bodens auf Grundhöhe. */
@@ -53,7 +49,6 @@ export class Welt {
   private readonly wetter: Flocke[]
   private readonly art: Record<TileArt, string>
   private readonly rand: Record<RandArt, string | null>
-  private readonly ferne: { ab: number; tiefe: number }
   /** Spalten ohne Boden: Dort wird es nach unten dunkel, damit keine Lücke wie ein Weg aussieht. */
   private readonly abgruende: { von: number; bis: number }[] = []
   private tiefen: Phaser.GameObjects.Image[] = []
@@ -81,7 +76,6 @@ export class Welt {
       rand_links_tief: kunst.rand('rand_links_tief'),
       rand_rechts_tief: kunst.rand('rand_rechts_tief'),
     }
-    this.ferne = FERNE[level.world] ?? { ab: 0, tiefe: TIEFE[0]! }
     this.dekoFolgen = kunst.deko()
     this.deko = streueDeko(level, this.dekoFolgen.length)
     this.sucheWasser()
@@ -140,8 +134,8 @@ export class Welt {
   richteEin(a: Ansicht): void {
     this.ebenen.forEach((e, i) => {
       const s = a.hoehe / 1024
-      // Die Ferne füllt die ganze Breite, sonst stünde am Rand schon ihre Wiederholung. Die Bodenlinie bleibt.
-      const z = i === 0 ? Math.max(1, a.breite / (2048 * s)) : 1
+      // Auch vergrössert bleibt die Bodenlinie der Ferne, wo sie ist.
+      const z = i === 0 ? ferneZoom(a) : 1
       e.setSize(a.breite, a.hoehe + 1).setTileScale(s * z, s * z)
       e.tilePositionY = 1024 * BODENLINIE * (1 - 1 / z)
     })
@@ -158,8 +152,8 @@ export class Welt {
     const hub = kam.ruhe - kam.y
     for (let i = 0; i < 3; i++) {
       const e = this.ebenen[i]!
-      const zug = i === 0 ? this.ferne.tiefe : TIEFE[i]!
-      e.tilePositionX = ((kam.x * zug) / e.tileScaleX + (i === 0 ? this.ferne.ab * 2048 : 0)) % 2048
+      const links = i === 0 ? ferneLinks(this.level.world, kam.x, a) : (kam.x * TIEFE[i]!) / e.tileScaleX
+      e.tilePositionX = links % 2048
       e.y = i === 0 ? 0 : hub * TIEFE[i]!
     }
 

@@ -1,7 +1,8 @@
 .DEFAULT_GOAL := help
-.PHONY: help dev build test e2e lint format grafik handy
+.PHONY: help dev build test e2e schau lint format grafik handy
 
 BLENDER := grafik/blender.sh
+ORDNER ?= test-results/schau
 
 help: ## Alle Befehle anzeigen
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -17,6 +18,9 @@ test: ## Schnelle Tests (Simulation, Levels, Logik)
 
 e2e: ## Spiel im Browser prüfen (Chromium und WebKit, ohne Bash-Sandbox)
 	npm run e2e
+
+schau: ## Bildschirmfotos zum Durchsehen (ORDNER=…, FILTER="level3 844", ohne Bash-Sandbox)
+	node tools/schau.mjs $(ORDNER) $(FILTER)
 
 lint: ## Typen, ESLint und Formatierung prüfen
 	npm run lint

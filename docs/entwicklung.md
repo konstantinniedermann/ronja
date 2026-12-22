@@ -1,7 +1,7 @@
 # Entwicklung
 `make help` zeigt alle Befehle.
 
-- **Playwright** startet nur ohne Bash-Sandbox. Die Browser (Chromium, WebKit) sind installiert. In parallelen Worktrees je einen eigenen Port setzen: `RONJA_PORT=4181 npm run e2e`. Die veröffentlichte Seite prüft `RONJA_URL=https://… npx playwright test`.
+- **Playwright** startet nur ohne Bash-Sandbox. Die Browser (Chromium, WebKit) sind installiert. In parallelen Worktrees je einen eigenen Port setzen: `RONJA_PORT=4181 npm run e2e`. Die veröffentlichte Seite prüft `RONJA_URL=https://… npm run e2e`: ohne Bau und ohne eigenen Server, mit den Menüs, allen Levels, der Ladegrösse und der Leistung. Nicht `npx playwright test` nehmen, sonst läuft die Leistungsprüfung neben den anderen Tests und misst deren Last.
 - **Blender** startet nur ohne Bash-Sandbox, immer über `grafik/blender.sh <skript>`. Eine Sperre lässt über alle Worktrees höchstens einen Lauf gleichzeitig zu, weitere warten.
 - **Testzugang:** Mit `?test` in der Adresse gibt es `window.__ronja` (Vertrag `TestApi` in `src/shared/types.ts`).
 - **Massstab:** 2 Bildpixel = 1 Weltpixel, Standlinie 16 Bildpixel über dem unteren Bildrand. Einzelheiten in `src/shared/types.ts`.
@@ -34,10 +34,15 @@ flowchart LR
 |---|---|
 | `make test` | Simulation, Levels (vom Bot fehlerfrei zu schaffen), Punkte, Speicher, Ton, Werkzeuge |
 | `make lint` | Typen, ESLint, Formatierung |
-| `make e2e` | gebautes Spiel in Chromium und WebKit: Menüs, Darstellung, Offline-Betrieb, Grössenbudget |
+| `make e2e` | gebautes Spiel in Chromium und WebKit: Menüs, Darstellung, Offline-Betrieb, Grössenbudget, danach allein die Leistung |
+| `make schau` | nichts von selbst: Bildschirmfotos aller Menüs und Levelabschnitte in drei Grössen, als Kontaktbögen zum Durchsehen |
 | `node tools/pages-check.mjs dist` | nur relative Pfade, keine Fotos oder Bild-Metadaten, höchstens 15 MB |
 
 Die Browser-Tests sperren den Service Worker, damit er nicht an `page.route` vorbeiliefert; nur `tests/e2e/offline.spec.ts` lässt ihn zu. Dort heisst «offline», dass der eigene Testserver abgeschaltet wird: Das wirkt in beiden Browsern gleich.
+
+Die Leistungsprüfung (`tests/e2e/leistung.spec.ts`, nur Chromium) bremst den Prozessor vierfach und verlangt an der dichtesten Stelle der Levels 3 und 5 im 95. Perzentil unter 8 ms Rechenzeit je Bild; dazu darf der Speicher nicht wachsen. `npm run e2e` führt sie nach den übrigen Tests allein aus. Einzeln: `npm run e2e -- leistung.spec.ts --workers 1`.
+
+`make schau` legt die Bilder nach `test-results/schau` (anders mit `ORDNER=…`). `FILTER` wählt aus, z. B. `make schau FILTER="level3 844"`; die Bildfolgen der Bewegungen gibt es nur mit `FILTER=bewegung`.
 
 ## Offline-Prinzip
 - Beim Build trägt `tools/offline-plugin.ts` jede Datei aus `dist/` mit Inhalts-Hash in `public/sw.js` ein. Die Version ist der Hash dieser Liste und des Service Workers.

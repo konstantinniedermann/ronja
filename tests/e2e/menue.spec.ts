@@ -82,6 +82,58 @@ test('Geschichte zeigt drei Bilder und führt ins Tutorial, danach zur Levelausw
   await expect(level(page, 1)).toHaveAccessibleName(/0 von 3 Sternen/)
 })
 
+/** Lässt die ersten `n` Anfragen je passender Datei scheitern; zählt alle Anfragen. */
+async function stoere(page: Page, muster: RegExp, n: number): Promise<Map<string, number>> {
+  const anfragen = new Map<string, number>()
+  await page.route(muster, (r) => {
+    const pfad = new URL(r.request().url()).pathname.split('/assets/')[1]!
+    const nr = (anfragen.get(pfad) ?? 0) + 1
+    anfragen.set(pfad, nr)
+    return nr <= n ? r.abort() : r.continue()
+  })
+  return anfragen
+}
+const geladen = (page: Page, ort: string) =>
+  expect
+    .poll(() =>
+      page
+        .locator(ort)
+        .evaluateAll((alle) => alle.length > 0 && alle.every((e) => e.querySelector('img')?.naturalWidth)),
+    )
+    .toBe(true)
+
+test('fällt ein Bild der Geschichte oder eines Orts einmal aus, kommt es im zweiten Versuch', async ({
+  page,
+}) => {
+  const anfragen = await stoere(page, /assets\/(manifest\.json|geschichte\/|orte\/)/, 1)
+  await page.goto('./?test')
+  await knopf(page, 'Spielen').click()
+  await geladen(page, '.schirm:not(.geht) .comic-bild')
+  expect(anfragen.get('manifest.json')).toBe(2)
+  expect(anfragen.get('geschichte/1.webp')).toBe(2)
+  await knopf(page, 'Überspringen').click()
+  await gestartet(page, 0)
+  await knopf(page, 'Überspringen').click()
+  await expect(level(page, 1)).toBeVisible()
+  await geladen(page, '.schirm:not(.geht) .ort-foto')
+  fehler.length = 0
+})
+
+test('fehlen Geschichts- und Ortsbilder ganz, bleibt alles bedienbar', async ({ page }) => {
+  await stoere(page, /assets\/(geschichte|orte)\//, Infinity)
+  await page.goto('./?test')
+  await knopf(page, 'Spielen').click()
+  await expect(page.getByText('Ronja sitzt auf dem Sofa')).toBeVisible()
+  for (let i = 0; i < 3; i++) await knopf(page, 'Weiter').click()
+  await gestartet(page, 0)
+  await knopf(page, 'Überspringen').click()
+  await level(page, 1).click()
+  await gestartet(page, 1)
+  // Nur die gescheiterten Anfragen, kein Fehler im Programm.
+  expect(fehler.filter((f) => !/load resource|access control|Blocked by/i.test(f))).toEqual([])
+  fehler.length = 0
+})
+
 test('gesperrtes Level startet nicht und sagt, was zuerst kommt', async ({ page }) => {
   await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
   await zuLevels(page)
@@ -147,7 +199,7 @@ test('vergebener Name gibt einen Hinweis, Namenswechsel zeigt dessen Fortschritt
   await expect(level(page, 2)).toHaveAccessibleName(/gesperrt/)
 })
 
-test('Resultat teilen kopiert Text und Adresse, wenn es kein Teilen-Menü gibt', async ({ page }) => {
+test('Resultat teilen kopiert Text und Adresse, wenn es kein Teilen-Menü gibt', async ({ page, baseURL }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { value: undefined })
     Object.defineProperty(navigator, 'clipboard', {
@@ -161,7 +213,7 @@ test('Resultat teilen kopiert Text und Adresse, wenn es kein Teilen-Menü gibt',
   await expect(page.getByText('Kopiert!')).toBeVisible()
   const text = await page.title()
   expect(text).toMatch(/im Garten 2\D?406 Punkte und 3 von 3 Sternen/)
-  expect(text).toMatch(/\/ronja\/$/)
+  expect(text.endsWith(` ${baseURL}`)).toBe(true)
 })
 
 test('doppelt gemeldetes Ziel zählt einmal, Weiter startet das nächste Level', async ({ page }) => {

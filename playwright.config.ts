@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 // RONJA_URL prüft die veröffentlichte Seite, RONJA_PORT trennt parallele Worktrees.
 const port = Number(process.env.RONJA_PORT ?? 4173)
-const extern = process.env.RONJA_URL
+const extern = process.env.RONJA_URL?.replace(/\/*$/, '/')
 const viewport = { width: 844, height: 390 }
 
 export default defineConfig({
