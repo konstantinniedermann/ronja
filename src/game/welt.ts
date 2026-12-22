@@ -19,6 +19,8 @@ const TIEFE = [0.12, 0.3, 0.55]
 const FERNE: Partial<Record<WorldId, { ab: number; tiefe: number }>> = { garten: { ab: -0.25, tiefe: 0.055 } }
 /** Bodenlinie der Ebenen, Anteil ihrer Höhe. Darunter zeigt die vorderste das Erdreich hinter den Lücken. */
 const BODENLINIE = 0.822
+/** Oberkante des Bodens auf Grundhöhe. */
+const BODEN_Y = (ROWS - 2) * TILE
 /** Reihen unter dem Level, für hohe Bildschirme */
 const REIHEN = ROWS + 6
 const WELLE_B = 192
@@ -242,8 +244,9 @@ export class Welt {
   }
 
   private zeichneAbgruende(kam: Kamera, a: Ansicht, hub: number): void {
-    // Die vorderste Ebene hebt sich langsamer als die Welt; das Dunkel klebt an ihrer Bodenlinie.
-    const oben = kam.y + BODENLINIE * a.hoehe + hub * TIEFE[2]!
+    // Die vorderste Ebene hebt sich langsamer als die Welt; das Dunkel klebt an ihrer Bodenlinie, ragt aber nie
+    // über den Boden hinaus.
+    const oben = Math.max(kam.y + BODENLINIE * a.hoehe + hub * TIEFE[2]!, BODEN_Y)
     let n = 0
     for (const { von, bis } of this.abgruende) {
       if (bis * TILE < kam.x || von * TILE > kam.x + a.breite) continue
