@@ -1,3 +1,3 @@
 import { pruefeLevel } from './pruefung'
 
-pruefeLevel(4)
+pruefeLevel(4, 'start')
