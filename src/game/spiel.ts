@@ -1,0 +1,569 @@
+// Spielszene: rechnet die Simulation in festen Schritten und zeichnet den Zustand dazwischen.
+import Phaser from 'phaser'
+import { TILE } from '../sim/constants'
+import { continueRun, createSim, step, toResult } from '../sim/sim'
+import type { Input, LevelDef, SimEvent, SimState } from '../shared/types'
+import { berechneAnsicht, type Ansicht } from './ansicht'
+import { Blende, Ladeanzeige } from './blende'
+import { EBENE, Effekte } from './effekte'
+import type { TapInput } from './eingabe'
+import { Hud, type Notch } from './hud'
+import { Kamera } from './kamera'
+import { Kunst } from './kunst'
+import type { Messung } from './messung'
+import { Objekte } from './objekte'
+import { RonjaBild } from './ronja'
+import { schriftAnlegen } from './schrift'
+import { Sprechblase } from './sprechblase'
+import { Takt } from './takt'
+import type { GameCallbacks } from './vertrag'
+import { Welt } from './welt'
+import { F, zeichenAnlegen } from './zeichen'
+
+export interface Auftrag {
+  lade: () => Promise<LevelDef>
+  /** Test: feste Tastenfolge statt Eingabe */
+  band: boolean[] | null
+}
+
+/** Was die Szene von aussen braucht und mit main.ts teilt. */
+export interface Umgebung {
+  cb: GameCallbacks
+  tap: TapInput
+  feld: HTMLElement
+  schriftart: string
+  bestand: Set<string>
+  messung: Messung
+  tempo: number
+  notch(): Notch
+  ruhig(): boolean
+  onLaden(anteil: number): void
+  /** Level ist geladen: pausieren, falls die App gerade verdeckt ist oder das Handy hochkant steht */
+  bereit(): void
+}
+
+type Phase = 'laden' | 'fehler' | 'laeuft' | 'sturz' | 'ende' | 'fertig'
+
+const ZU = 0.34
+const AUF = 0.42
+/** Kurzes Innehalten bei k.o. und Treffer in Sekunden. Ein Tipp beendet es sofort. */
+const HALT_KO = 0.05
+const HALT_TREFFER = 0.07
+const ENDE_ZIEL = 1.5
+const ENDE_LEER = 1
+const LAENGSTES_BILD = 100
+const BUNT = [0xff5d73, 0xffd93d, 0x5ec8f2, 0x7ed36a, 0xc58bf2]
+const GOLD = 0xffd93d
+
+export class SpielSzene extends Phaser.Scene {
+  private phase: Phase = 'laden'
+  private auftrag: Auftrag | null = null
+  pausiert = false
+  private frisch = true
+  private neueGroesse = true
+  private bilderBisSchlaf = 2
+
+  private level!: LevelDef
+  private alt!: SimState
+  private neu!: SimState
+  /** Zustand nach dem Sturz, solange die Blende sich noch schliesst */
+  private danach: SimState | null = null
+  private bandStelle = 0
+  private readonly takt = new Takt()
+  private zeit = 0
+  private halt = 0
+  private rest = 0
+  private boden = 0
+  private herzTakt = 0
+  private gehuepft = false
+  private amZiel = false
+
+  private a: Ansicht = berechneAnsicht(844, 390, 1)
+  private readonly kam = new Kamera()
+  private kunst!: Kunst
+  private welt!: Welt
+  private objekte!: Objekte
+  private ronja!: RonjaBild
+  private fx!: Effekte
+  private hud!: Hud
+  private blase!: Sprechblase
+  private blende!: Blende
+  private schreck!: Phaser.GameObjects.Image
+  private raender: Phaser.GameObjects.Image[] = []
+  private lader: Ladeanzeige | null = null
+
+  constructor(private readonly u: Umgebung) {
+    super('spiel')
+  }
+
+  // --- Aufbau ------------------------------------------------------------------------------------
+
+  init(auftrag: Auftrag): void {
+    this.auftrag = auftrag
+    this.phase = 'laden'
+    this.pausiert = false
+    this.danach = null
+    this.amZiel = false
+    this.lader = null
+    this.raender = []
+    this.bandStelle = 0
+    this.halt = this.rest = this.zeit = 0
+    this.takt.leeren()
+    this.neueGroesse = this.frisch = true
+    this.u.messung.leeren()
+  }
+
+  create(): void {
+    void this.baue(this.auftrag!)
+  }
+
+  private async baue(auftrag: Auftrag): Promise<void> {
+    const nochAktuell = () => this.auftrag === auftrag && this.sys.isActive()
+    try {
+      zeichenAnlegen(this.textures)
+      await schriftAnlegen(this, this.u.schriftart)
+      if (!nochAktuell()) return
+      this.lader = new Ladeanzeige(this)
+      const level = await auftrag.lade()
+      if (!nochAktuell()) return
+      this.level = level
+      this.kunst = new Kunst(this, level, this.u.bestand)
+      await this.kunst.lade((anteil) => {
+        if (!nochAktuell()) return
+        this.lader?.setze(anteil)
+        this.u.onLaden(anteil)
+      })
+      if (!nochAktuell()) return
+      this.stelleAuf()
+    } catch (fehler) {
+      if (!nochAktuell()) return
+      console.error('Level konnte nicht geladen werden', fehler)
+      this.phase = 'fehler'
+      this.lader?.fehler()
+      this.pausiert = true
+      this.u.cb.onPause('app')
+    }
+  }
+
+  private stelleAuf(): void {
+    const { level, kunst } = this
+    this.fx = new Effekte(this)
+    this.welt = new Welt(this, level, kunst, !this.u.ruhig())
+    this.objekte = new Objekte(this, level, kunst, this.fx)
+    this.ronja = new RonjaBild(this, level, kunst)
+    this.hud = new Hud(this, kunst)
+    this.blase = new Sprechblase(this, level, this.u.schriftart)
+    this.schreck = this.add
+      .image(0, 0, 'schreck', '0')
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(EBENE.rand)
+      .setAlpha(0)
+      .setVisible(false)
+    this.raender = [0, 1].map((i) =>
+      this.add
+        .image(0, 0, 'verlauf', '0')
+        .setOrigin(i, 0)
+        .setFlipX(i === 1)
+        .setScrollFactor(0)
+        .setDepth(EBENE.rand)
+        .setVisible(false),
+    )
+    this.blende = new Blende(this)
+    if (kunst.fehlend.size > 0) console.warn(`Platzhalter aktiv: ${[...kunst.fehlend].join(', ')}`)
+
+    this.alt = this.neu = createSim(level)
+    this.boden = this.neu.player.y
+    this.lader?.weg()
+    this.lader = null
+    this.phase = 'laeuft'
+    this.neueGroesse = this.frisch = true
+    this.richteEin()
+    this.kam.springe(this.a, level.width * TILE, this.neu.player.x, this.boden)
+    this.blende.oeffne(AUF)
+    this.u.tap.cancelAll()
+    this.u.bereit()
+  }
+
+  // --- Von aussen --------------------------------------------------------------------------------
+
+  /** Nimmt das Spiel gerade Tipps an? */
+  get spielt(): boolean {
+    return !this.pausiert && (this.phase === 'laeuft' || this.phase === 'sturz')
+  }
+  /** Läuft etwas, das eine Pause anhalten kann? */
+  get haltbar(): boolean {
+    return !this.pausiert && this.phase !== 'fertig' && this.phase !== 'laden' && this.phase !== 'fehler'
+  }
+  /** Ist nichts mehr zu zeichnen, darf die Schleife schlafen. */
+  get schlaeft(): boolean {
+    return this.bilderBisSchlaf <= 0
+  }
+
+  halteAn(): void {
+    this.pausiert = true
+    this.u.tap.cancelAll()
+    this.takt.leeren()
+  }
+  setzeFort(): void {
+    if (this.phase === 'fehler') {
+      this.scene.restart(this.auftrag!)
+      return
+    }
+    this.pausiert = false
+    this.frisch = true
+    this.u.tap.cancelAll()
+    this.takt.leeren()
+  }
+  nochmal(): void {
+    if (this.phase !== 'fertig' || this.neu.status !== 'leer') return
+    this.neu = this.alt = continueRun(this.neu, this.level)
+    this.ronja.blinke(true)
+    this.erscheine()
+    this.setzeFort()
+  }
+  groesseGeaendert(): void {
+    this.neueGroesse = true
+  }
+  zustand(): SimState | null {
+    return this.phase === 'laden' || this.phase === 'fehler' ? null : (this.danach ?? this.neu)
+  }
+  aufPause(cssX: number, cssY: number): boolean {
+    return this.hud.aufPause(cssX / this.a.css, cssY / this.a.css)
+  }
+
+  // --- Bild für Bild -----------------------------------------------------------------------------
+
+  private richteEin(): void {
+    this.neueGroesse = false
+    const { feld, messung } = this.u
+    const a = (this.a = berechneAnsicht(
+      feld.clientWidth,
+      feld.clientHeight,
+      window.devicePixelRatio || 1,
+      messung.stufe,
+    ))
+    const b = Math.max(1, Math.round(a.breite * a.zoom))
+    const h = Math.max(1, Math.round(a.hoehe * a.zoom))
+    if (this.scale.width !== b || this.scale.height !== h) this.scale.resize(b, h)
+    // Phaser setzt feste Pixelmasse; der Bildschirm gibt die Grösse vor, nicht die Auflösung.
+    Object.assign(this.game.canvas.style, { width: '100%', height: '100%', margin: '0' })
+    this.cameras.main.setViewport(0, 0, b, h).setOrigin(0, 0).setZoom(a.zoom).setScroll(0, 0)
+    if (!this.welt || this.lader || this.phase === 'laden') return
+    this.welt.richteEin(a)
+    this.hud.richteEin(a, this.u.notch())
+    this.blase.richteEin(a, this.u.notch().oben)
+    this.schreck.setDisplaySize(a.breite, a.hoehe)
+    this.raender.forEach((r, i) =>
+      r
+        .setVisible(a.rand > 1)
+        .setPosition(i * a.breite, 0)
+        .setDisplaySize(a.rand * 1.2, a.hoehe),
+    )
+  }
+
+  override update(): void {
+    const start = performance.now()
+    let ms = Math.min(this.game.loop.rawDelta, LAENGSTES_BILD)
+    if (this.frisch) ms = 0
+    this.frisch = false
+    if (this.neueGroesse) this.richteEin()
+
+    if (this.phase === 'laden' || this.phase === 'fehler') {
+      this.zeit += ms / 1000
+      this.bilderBisSchlaf = 2
+      this.lader?.zeichne(this.a, this.zeit, ms / 1000)
+      return
+    }
+    if (this.pausiert || this.phase === 'fertig') {
+      this.bilderBisSchlaf--
+      this.zeichne(0, 0)
+      return
+    }
+    this.bilderBisSchlaf = 2
+
+    const dt = (ms / 1000) * this.u.tempo
+    const ruht = this.laufe(dt)
+    this.zeichne(ruht ? 0 : dt, dt)
+    if (this.u.messung.bild(performance.now() - start, ms)) this.neueGroesse = true
+  }
+
+  /** Rechnet weiter. true: Das Bild bleibt gerade kurz stehen. */
+  private laufe(dt: number): boolean {
+    const { tap } = this.u
+    if (this.phase === 'sturz') {
+      tap.cancelAll()
+      if (this.blende.zu) {
+        this.alt = this.neu = this.danach!
+        this.danach = null
+        this.erscheine()
+        this.phase = 'laeuft'
+      }
+      return false
+    }
+    if (this.phase === 'ende') {
+      this.rest -= dt
+      if (this.neu.status === 'ziel') this.feiere(dt)
+      if (this.rest <= 0) this.beende()
+      return false
+    }
+
+    const tipp = tap.wartend && !this.auftrag!.band
+    if (this.halt > 0) {
+      this.halt = tipp ? 0 : this.halt - dt
+      if (this.halt > 0) return true
+    }
+    this.gehuepft = false
+    const n = this.takt.schritte(dt * 1000, tipp, this.u.tempo)
+    for (let i = 0; i < n && this.phase === 'laeuft'; i++) this.tick()
+    if (this.phase !== 'laeuft') this.takt.leeren()
+    // Auch ein Tipp, der erst bei der Landung wirkt, zeigt sofort etwas.
+    if (tipp && !this.gehuepft && this.phase === 'laeuft') {
+      const p = this.neu.player
+      this.ronja.stosse(0.12)
+      this.fx.streue(F.funke, 3, p.x, p.y - 6, { tempo: 90, dauer: 0.3, gross: 0.4 })
+    }
+    if (this.neu.status === 'schmust') this.feiere(dt)
+    return false
+  }
+
+  private lies(): Input {
+    const band = this.auftrag!.band
+    if (!band) return this.u.tap.read()
+    const i = this.bandStelle++
+    const down = band[i] ?? false
+    return { down, pressed: down && !(band[i - 1] ?? false) }
+  }
+
+  private tick(): void {
+    this.alt = this.neu
+    this.neu = step(this.alt, this.level, this.lies())
+    const s = this.neu
+    if (s.player.onGround) this.boden = s.player.y
+    let kos = 0
+    for (const e of s.events) if (e.type === 'ko') kos++
+    for (const e of s.events) {
+      if (e.type === 'ko') kos--
+      this.zeigeEreignis(e, s.chain - kos)
+      this.u.cb.onEvent(e)
+    }
+    if (s.status === 'ziel' || s.status === 'leer') {
+      this.phase = 'ende'
+      this.rest = s.status === 'ziel' ? ENDE_ZIEL : ENDE_LEER
+      this.u.tap.cancelAll()
+    } else if (this.phase === 'sturz') {
+      // Das Spiel ist schon wieder am Checkpoint; gezeigt wird noch der Sturz.
+      this.danach = s
+      this.neu = this.alt
+    }
+  }
+
+  private beende(): void {
+    this.phase = 'fertig'
+    if (this.neu.status === 'ziel') this.u.cb.onFinish(toResult(this.neu, this.level))
+    else this.u.cb.onEmpty()
+  }
+
+  /** Ronja steht am Checkpoint, die Blende geht um sie herum auf. */
+  private erscheine(): void {
+    const p = this.neu.player
+    this.boden = p.y
+    this.kam.springe(this.a, this.level.width * TILE, p.x, p.y)
+    this.ronja.zurueck()
+    this.blende.oeffne(AUF)
+    this.phase = 'laeuft'
+    this.u.tap.cancelAll()
+    this.takt.leeren()
+  }
+
+  private feiere(dt: number): void {
+    this.herzTakt -= dt
+    if (this.herzTakt > 0) return
+    this.herzTakt = 0.13
+    const p = this.neu.player
+    this.fx.streue(F.herz, 1, p.x, p.y - 74, {
+      weite: 1.6,
+      tempo: 110,
+      g: -40,
+      dauer: 1,
+      gross: 0.42,
+      ende: 0.2,
+      um: 26,
+    })
+    if (!this.amZiel) return
+    this.fx.streue(F.schnipsel, 3, p.x, p.y - 210, {
+      winkel: Math.PI / 2,
+      weite: 2.6,
+      tempo: 120,
+      g: 200,
+      dauer: 1.3,
+      gross: 0.3,
+      ende: 0.2,
+      um: 230,
+      farben: BUNT,
+    })
+  }
+
+  private zeigeEreignis(e: SimEvent, kette: number): void {
+    const { fx, ronja, hud } = this
+    const wer = e.id === undefined ? undefined : this.neu.entities.find((x) => x.id === e.id)
+    const x = wer?.x ?? e.x
+    const y = wer?.y ?? e.y
+    switch (e.type) {
+      case 'sprung':
+        this.gehuepft = true
+        ronja.stosse(0.26)
+        fx.staub(e.x - 12, this.boden, 6, -2.4, 130)
+        break
+      case 'pirouette':
+        this.gehuepft = true
+        ronja.stosse(0.2)
+        fx.streue(F.stern, 6, e.x, e.y - 26, { tempo: 170, dauer: 0.45, gross: 0.26 })
+        fx.streue(F.staub, 4, e.x, e.y, {
+          winkel: Math.PI / 2,
+          weite: 1.8,
+          tempo: 120,
+          dauer: 0.35,
+          gross: 0.3,
+        })
+        break
+      case 'landung': {
+        const wucht = Math.min(1, Math.max(0.35, this.alt.player.vy / 800))
+        ronja.stosse(-0.28 * wucht)
+        fx.staub(e.x - 14, e.y, 3, Math.PI + 0.35, 130 * wucht)
+        fx.staub(e.x + 14, e.y, 3, -0.35, 130 * wucht)
+        break
+      }
+      case 'knochen':
+        fx.streue(F.funke, 4, x, y - 16, { tempo: 120, dauer: 0.35, gross: 0.5 })
+        this.sammle('knochen', x, y - 16, hud.zielKnochen, 0.42)
+        break
+      case 'kissen':
+        fx.streue(F.herz, 7, x, y - 18, { tempo: 220, dauer: 0.7, gross: 0.4, g: 120 })
+        fx.streue(F.stern, 7, x, y - 18, { tempo: 260, dauer: 0.6, gross: 0.34, g: 120 })
+        fx.zeigePunkte('+250', x, y - 60, 0xff9fbb, 1.25)
+        this.sammle('kissen', x, y - 18, hud.zielKissen(this.neu.pillows - 1), 0.42)
+        break
+      case 'ko':
+        if (wer) fx.purzelbaum(this.kunst.sprite(`${wer.kind}_ko`), x, y)
+        fx.streue(F.stern, 8, x, y - 40, { tempo: 280, dauer: 0.6, gross: 0.42, g: 300 })
+        fx.staub(x, y - 24, 4)
+        if (kette >= 2)
+          fx.zeigePunkte(`${hud.serienText(kette)} +${(kette - 1) * 50}`, x, y - 118, GOLD, 1.15)
+        fx.zeigePunkte('+50', x, y - 74)
+        ronja.stosse(0.24)
+        this.ruettle(5)
+        this.halt = HALT_KO
+        break
+      case 'treffer':
+        ronja.stosse(-0.3)
+        ronja.blinke(true)
+        fx.streue(F.stern, 7, e.x + 16, e.y - 30, {
+          tempo: 230,
+          dauer: 0.5,
+          gross: 0.36,
+          farben: [0xffffff, 0xff9a8a],
+        })
+        this.schreck.setAlpha(0.85)
+        this.ruettle(9)
+        this.halt = HALT_TREFFER
+        break
+      case 'checkpoint':
+      case 'ziel':
+        ronja.blinke(false)
+        fx.streue(F.herz, 9, x, y - 70, { tempo: 210, dauer: 0.9, gross: 0.46, g: 60 })
+        if (e.type === 'ziel') {
+          this.amZiel = true
+          this.objekte.feiere()
+        } else if (this.neu.hearts > this.alt.hearts) {
+          const ziel = hud.zielHerz(this.neu.hearts - 1)
+          const f = { key: ['fx'], frame: [F.herz], fps: 1, loop: true }
+          fx.fliege(f, ...this.imBild(x, y - 80), ziel.x, ziel.y, 0.6, () => {})
+        }
+        break
+      case 'sofa':
+        this.objekte.stoss(e.id)
+        ronja.stosse(0.36)
+        fx.staub(e.x - 26, e.y, 3, Math.PI + 0.5, 150)
+        fx.staub(e.x + 26, e.y, 3, -0.5, 150)
+        break
+      case 'sturz': {
+        const nass = this.nass(e.x)
+        ronja.stuerze(this.alt.player.x, this.alt.player.y)
+        ronja.blinke(true)
+        const oben = nass ?? this.kam.y + this.a.hoehe - 20
+        if (nass !== null)
+          fx.streue(F.tropfen, 16, e.x, oben, {
+            weite: 1.5,
+            tempo: 420,
+            g: 1100,
+            dauer: 0.75,
+            gross: 0.4,
+            um: 16,
+          })
+        else fx.staub(e.x, oben, 9, -Math.PI / 2, 240)
+        this.schreck.setAlpha(0.7)
+        this.ruettle(7)
+        if (this.neu.status !== 'leer') {
+          this.phase = 'sturz'
+          this.blende.schliesse(ZU)
+        }
+        break
+      }
+      case 'leer':
+        break
+    }
+  }
+
+  private sammle(
+    art: 'knochen' | 'kissen',
+    x: number,
+    y: number,
+    ziel: Phaser.GameObjects.Image,
+    gross: number,
+  ): void {
+    this.hud.unterwegs[art]++
+    this.fx.fliege(this.kunst.sprite(art), ...this.imBild(x, y), ziel.x, ziel.y, gross, () => {
+      this.hud.unterwegs[art]--
+    })
+  }
+  private imBild(x: number, y: number): [number, number] {
+    return [x - this.kam.x, y - this.kam.y]
+  }
+  /** Wasserspiegel an dieser Stelle, null über einem Abgrund. */
+  private nass(x: number): number | null {
+    for (const c of [Math.floor(x / TILE), Math.floor((x + 29) / TILE), Math.floor((x - 29) / TILE)]) {
+      const r = this.level.tiles.findIndex((reihe) => reihe[c] === 'wasser')
+      if (r >= 0) return r * TILE
+    }
+    return null
+  }
+  private ruettle(px: number): void {
+    if (!this.u.ruhig()) this.kam.wackle(px)
+  }
+
+  /** dt: Zeit für alles Bewegte, dtKamera läuft auch beim kurzen Innehalten weiter. */
+  private zeichne(dt: number, dtKamera: number): void {
+    const { a, alt, neu, kam } = this
+    this.zeit += dt
+    const t = this.takt.anteil
+    // Am Checkpoint abgesetzt: nicht quer durchs Level gleiten.
+    const weit = Math.abs(neu.player.x - alt.player.x) > 60 || Math.abs(neu.player.y - alt.player.y) > 60
+    const x = weit ? neu.player.x : alt.player.x + (neu.player.x - alt.player.x) * t
+    const y = weit ? neu.player.y : alt.player.y + (neu.player.y - alt.player.y) * t
+    if (this.phase !== 'sturz')
+      kam.folge(a, this.level.width * TILE, x, Math.min(y, this.boden), this.boden, dtKamera)
+    this.cameras.main.setScroll(kam.x + kam.wackelX, kam.y + kam.wackelY)
+
+    this.welt.zeichne(a, kam, this.zeit, dt)
+    this.objekte.zeichne(alt, neu, t, kam.x, a, this.zeit, dt)
+    this.ronja.zeichne(neu, x, y, t, this.zeit, dt)
+    this.fx.bewege(dt)
+    this.hud.zeichne(this.danach ?? neu, this.zeit, dt)
+    this.blase.zeichne(neu, a, x - kam.x, this.zeit, dt)
+    this.blende.zeichne(a, x - kam.x, Math.min(y - 24 - kam.y, a.hoehe - 40), dt)
+    const rot = this.schreck
+    rot.setVisible(rot.alpha > 0.02)
+    if (rot.visible) rot.alpha *= Math.exp(-dt * 4)
+  }
+}
