@@ -22,8 +22,8 @@ const LEVELS: readonly LevelId[] = [0, 1, 2, 3, 4, 5]
 /** Der letzte bekannte Stand. Er gilt nur, wenn das Lesen oder das letzte Schreiben scheiterte. */
 let stand: Save | undefined
 let ungesichert = false
-/** Namensschlüssel des Profils, das in diesem Tab spielt */
-let spieler: string | undefined
+/** Wer in diesem Tab spielt. Der Platz zählt, wenn das Profil anderswo umbenannt wurde: Profile fallen nie weg. */
+let spieler: { name: string; platz: number } | undefined
 let erbeten = false
 
 type Felder = Record<string, unknown>
@@ -74,7 +74,7 @@ function leseStand(roh: unknown): Save {
 
 /**
  * Der Stand vom Gerät. Andere Tabs schreiben auch, darum jedes Mal frisch; nur wer spielt, merkt sich
- * jeder Tab selbst. Sonst bekäme ein Lauf den Namen, der inzwischen anderswo gewählt wurde.
+ * jeder Tab selbst, bis er neu lädt. Sonst bekäme ein Lauf den Namen, der inzwischen anderswo gewählt wurde.
  */
 function lies(): Save {
   if (stand && ungesichert) return stand
@@ -89,14 +89,18 @@ function lies(): Save {
   } catch {
     stand = leer()
   }
-  const hier = stand.profile.findIndex((p) => nickSchluessel(p.nick) === spieler)
-  if (hier >= 0) stand.aktiv = hier
+  if (spieler) {
+    const { name, platz } = spieler
+    const hier = stand.profile.findIndex((p) => nickSchluessel(p.nick) === name)
+    if (hier >= 0) stand.aktiv = hier
+    else if (platz < stand.profile.length) stand.aktiv = platz
+  }
   merkeSpieler(stand)
   return stand
 }
 
 function merkeSpieler(s: Save): void {
-  spieler = nickSchluessel(s.profile[s.aktiv]?.nick ?? '')
+  spieler = { name: nickSchluessel(s.profile[s.aktiv]?.nick ?? ''), platz: s.aktiv }
 }
 
 /** Bittet den Browser, den Spielstand nicht von selbst zu löschen. Kann er es nicht, bleibt alles wie bisher. */
