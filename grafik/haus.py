@@ -123,8 +123,18 @@ def haus(ort=(0, 0, 0), groesse=1.0, drehung=14.0, neigung=7.0):
         gelaender(x0 + 0.02, x1 - 0.1, -0.98, S, h=0.2)
         with gruppe((x0, -0.25, 0), (0, 0, 90)):
             gelaender(-0.72, 0.72, 0, S + 1.02)
+        # Die Treppe führt seitlich vom Garten auf die Veranda, so zeigt sie ihr Profil.
+        tritt, hell = stoff("#efe6d3"), stoff("#c3b7a4", schatten=0.78)
         for i in range(4):
-            kiste((xm, -1.02 - i * 0.12, 0), (0.5, 0.14, S * (1 - (i + 0.5) / 4.5)), stein, rund=0.01, unten=True, linie=0.009)
+            hoch, x = S * (4 - i) / 5, x0 - 0.1 - i * 0.19
+            kiste((x, -0.6, 0), (0.19, 0.62, hoch), hell, rund=0.005, unten=True, linie=0.012)
+            kiste((x - 0.01, -0.61, hoch), (0.23, 0.68, 0.035), tritt, rund=0.008, linie=0.011)
+        x1 = x0 - 0.1 - 3 * 0.19
+        y = -0.93
+        rohr([(x0, y, S + 0.36), (x1 - 0.05, y, S / 5 + 0.38)], 0.02, holz, linie=0.011)
+        for t in (0.0, 0.5, 1.0):
+            x = x0 - 0.03 + (x1 - x0) * t
+            rohr([(x, y, S * (1 - 0.8 * t)), (x, y, S * (1 - 0.8 * t) + 0.37)], 0.016, holz, linie=0.01)
 
 
 def dorfhaus(ort, breite, hoehe, farbe, dach, laden="#7a4a32", groesse=1.0, giebel=True, tuer=True, drehung=0.0, start=0):

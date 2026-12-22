@@ -5,6 +5,7 @@ grafik/blender.sh grafik/symbole.py [symbole icons]
 import math
 from pathlib import Path
 
+import stil
 from formen import (
     bild, gewaehlt, gruppe, herz_umriss, kiste, kugel, platte, polster, rohr, stern_umriss, stoff, szene, verlauf,
 )
@@ -96,6 +97,7 @@ def symbole():
 def icon_szene(rand):
     """Ronjas Kopf vor Himmel und Hügel. rand: Verkleinerung für den Schutzrand maskierbarer Icons."""
     szene(64)
+    stil.kamera((512, 512), neigung=0, standlinie=256)  # vor dem Bau, Ronjas Kontur richtet sich nach ihr
     kiste((0, 9, 0), (6, 0.1, 6), verlauf([(-1.3, "#ffe9b0"), (0.0, "#8fd3f2"), (1.3, "#3f9fe0")]), rund=0, linie=0)
     kugel((0, 6, -3.35), (3.4, 0.5, 2.75), stoff("#7ccb4a", matt=True), linie=0.03, fein=4)
     kugel((1.2, 5, -2.75), (2.2, 0.5, 1.9), stoff("#5fb33c", matt=True), linie=0.03, fein=4)
@@ -110,7 +112,7 @@ def icons():
     ICONS.mkdir(parents=True, exist_ok=True)
     for name, rand, groessen in (("icon", 1.0, (512, 192)), ("icon-maskable", 0.8, (512,))):
         icon_szene(rand)
-        p = bild(f"icons/{name}", (512, 512), neigung=0, standlinie=256)
+        p = bild(f"icons/{name}", (512, 512))
         for g in groessen:
             im = Image.open(p).convert("RGB").resize((g, g), Image.LANCZOS)
             # Neu aufgebaut, damit keine Textblöcke mit Dateipfaden aus Blender mitkommen.

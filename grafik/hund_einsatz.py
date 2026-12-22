@@ -21,6 +21,7 @@ def hund_einsetzen(name, pose, ort, drehung=0.0, groesse=1.0, phase=None, zubeho
     """Stellt einen Hund auf `ort`, bei `arm` und `schoss` ist das die Unterlage. Hängt in der offenen `gruppe`.
 
     drehung in Grad um die Hochachse, 0 schaut nach rechts (+x), -90 zur Kamera. groesse 1 = Ronja im Spiel.
+    Die Kamera muss schon stehen, die Kontur richtet sich nach ihr.
     """
     art, standard, werte = POSEN[pose]
     z = standard if phase is None else phase
@@ -30,7 +31,7 @@ def hund_einsetzen(name, pose, ort, drehung=0.0, groesse=1.0, phase=None, zubeho
         gier, nick, roll = werte["kopf"]
         werte["kopf"] = (gier + 5 * s, nick + 3 * math.cos(math.tau * z), roll - 5 * s)
     werte.update(ueber)
-    # Die Kontur wird entlang der Blickrichtung versetzt: Drehungen der umgebenden Gruppen gehören dazu.
+    # hund.stelle rechnet mit der Drehung in der Welt: Drehungen der umgebenden Gruppen gehören dazu.
     rahmen = sum(math.degrees(e.rotation_euler.z) for e in _eltern)
     o = hund.stelle(name, art, z, (0, 0, 0), drehung + rahmen, min(1.0, groesse), zubehoer, werte)
     o.rotation_euler.z -= math.radians(rahmen)
@@ -39,5 +40,5 @@ def hund_einsetzen(name, pose, ort, drehung=0.0, groesse=1.0, phase=None, zubeho
     o.scale = (max(1.0, groesse),) * 3
     if _eltern:
         o.parent = _eltern[-1]
-    bpy.context.view_layer.update()
+    hund.kontur_ausrichten(o)
     return o

@@ -316,10 +316,10 @@ def geraet_bilder(name):
 
 
 def knochen(material=None):
-    m = material or stoff("#fff3d6", schatten=0.78, licht=0.6)
+    m = material or stoff("#f7dda4", schatten=0.74, licht=0.5)
     a = 0.085
     klumpen([(s * a, 0, q * 0.034, 0.045) for s in (-1, 1) for q in (-1, 1)]
-            + [(-a + 2 * a * i / 8, 0, 0, 0.034) for i in range(9)], m, koernung=0.009, linie=0.017)
+            + [(-a + 2 * a * i / 8, 0, 0, 0.034) for i in range(9)], m, koernung=0.009, linie=0.026)
 
 
 def kuschelkissen(farbe="#f26d8f", hell="#ffd0da"):
@@ -369,19 +369,19 @@ def liegestuhl(b=1.16):
     holz = stoff("#e9e4da", schatten=0.7)
     y0, y1 = -0.16, 0.16
     for y in (y0, y1):
-        rohr([(-b / 2 + 0.06, y, 0.3), (0, y, 0.27), (b / 2 - 0.2, y, 0.29), (b / 2 - 0.03, y, 0.43)], 0.018, holz, linie=0.012)
+        rohr([(-b / 2 + 0.06, y, 0.435), (0, y, 0.41), (b / 2 - 0.2, y, 0.43), (b / 2 - 0.03, y, 0.53)], 0.018, holz, linie=0.012)
         for x0, x1 in ((-0.46, -0.36), (0.33, 0.2)):
-            rohr([(x0, y, 0.02), (x1, y, 0.28)], 0.017, holz, linie=0.012)
+            rohr([(x0, y, 0.02), (x1, y, 0.42)], 0.017, holz, linie=0.012)
     m = stoff("#6fd8b4", schatten=0.76, licht=0.0, muster=("streifen", "#a5efd3", 11, 0, 0.45))
 
     def fn(u, v):
         x = -b / 2 + 0.05 + u * (b - 0.08)
-        hang = 0.045 * math.sin(math.pi * min(1, u / 0.8)) if u < 0.8 else 0
-        kopf = 0.15 * max(0, (u - 0.74) / 0.26) ** 1.1
-        return (x, y0 - 0.02 + v * (y1 - y0 + 0.04), 0.345 - hang + kopf)
+        hang = 0.035 * math.sin(math.pi * min(1, u / 0.8)) if u < 0.8 else 0
+        kopf = 0.11 * max(0, (u - 0.74) / 0.26) ** 1.1
+        return (x, y0 - 0.02 + v * (y1 - y0 + 0.04), 0.475 - hang + kopf)
 
     tuch(fn, m, 0.045, nu=50, nv=6)
-    rohr([(b / 2 - 0.09, y0, 0.45), (b / 2 - 0.09, y1, 0.45)], 0.04, stoff("#ffffff"), linie=0.012)
+    rohr([(b / 2 - 0.09, y0, 0.55), (b / 2 - 0.09, y1, 0.55)], 0.04, stoff("#ffffff"), linie=0.012)
 
 
 def buegelbrett(t=0.0):
@@ -446,20 +446,6 @@ def plattformen():
         bild(f"objekte/{name}_0", (352, 128), neigung=10)
         aus[name] = (1, 1)
     return aus
-
-
-def kuscheldecke(b=0.9, h=0.6, farbe="#9cc4e8", falten=1.0, linie=None, dicke=0.035):
-    """Hellblaues Frottiertuch mit Bordüre, hängt mit Falten in der Bildebene. Oberkante bei z = h."""
-    def fn(u, v):
-        f = falten * (0.35 + 0.65 * (1 - v))
-        return ((u - 0.5) * b * (1 + 0.06 * (1 - v)), 0.05 * f * math.sin(u * 19) + 0.02 * f * math.sin(u * 7 + 1),
-                h * v + 0.03 * (1 - v) * math.sin(u * 12))
-    tuch(fn, stoff(farbe, schatten=0.76, muster=("streifen", "#c9e2f7", 8.5, 1, 0.0)), dicke, linie=linie)
-    for v0, v1, f in ((0.10, 0.16, "#e4f2fd"), (0.2, 0.225, "#e4f2fd")):
-        def band(u, v, v0=v0, v1=v1):
-            x, y, z = fn(u, v0 + (v1 - v0) * v)
-            return (x, y - dicke / 2 - 0.004, z)
-        tuch(band, stoff(f, matt=True), 0.004, nv=2, linie=0)
 
 
 def gefaltete_decke():
