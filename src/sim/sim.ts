@@ -1,7 +1,7 @@
 // Ablauf eines Laufs. Rein: gleiche Eingaben ergeben immer denselben Zustand.
 import type { Input, LevelDef, PlayerAnim, RunResult, SimState } from '../shared/types'
 import { BUFFER_TICKS, COYOTE_TICKS, HUG_TICKS, INVULNERABLE_TICKS, MAX_HEARTS, TICK_MS } from './constants'
-import { bewegeObjekte, geraetInDerNaehe, neueObjekte, sammle, stosse, zurueckgesetzt } from './entities'
+import { bewegeObjekte, neueObjekte, sammle, schutzNachSchmusen, stosse, zurueckgesetzt } from './entities'
 import { abgestuerzt, bewegeRonja } from './player'
 
 /** So lange zeigt Ronja nach einem Treffer den Schreck. */
@@ -96,7 +96,7 @@ function schmuse(n: SimState, level: LevelDef, input: Input): void {
   zeige(n, 'schmusen')
   if (n.hugTicks > 0) return
   n.status = wo ? 'ziel' : 'laeuft'
-  if (!wo && geraetInDerNaehe(n)) p.invulnerable = INVULNERABLE_TICKS
+  if (!wo) p.invulnerable = Math.max(p.invulnerable, schutzNachSchmusen(n))
 }
 
 function pruefeHinweise(n: SimState, level: LevelDef): void {
@@ -108,6 +108,8 @@ function pruefeHinweise(n: SimState, level: LevelDef): void {
     n.status = 'wartet'
     // Wer wartet, muss mit dem Tipp auch etwas auslösen können.
     n.spinUsed = false
+    // Der nächste kommt erst nach dem Tipp.
+    return
   }
 }
 
@@ -158,7 +160,7 @@ export function step(s: SimState, level: LevelDef, input: Input): SimState {
       return n
     }
   } else {
-    const getroffen = stosse(n, s, s.player.invulnerable > 0)
+    const getroffen = stosse(n, s, level, s.player.invulnerable > 0)
     zeige(n, laufAnim(n, wirbelt, getroffen))
     if (s.player.invulnerable > 0) p.invulnerable--
     if (n.spinTicks > 0) n.spinTicks--

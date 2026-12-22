@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EntityKind } from '../../src/shared/types'
-import { AUS, BODEN, Lauf, START_X, bau, fallend } from './hilfen'
+import { AUS, BODEN, HALT, Lauf, START_X, TIPP, bau, fallend } from './hilfen'
 
 const spin = { spinTicks: 27, spinUsed: true, coyote: 0 }
 const phase = (l: Lauf) => l.s.entities[0]!.phase
@@ -77,6 +77,39 @@ describe('Treffer und k.o.', () => {
   })
 })
 
+it('im 2 Kacheln hohen Gang wirft ein k.o. Ronja nicht zurück', () => {
+  let kos = 0
+  for (const kind of ['geschirrspueler', 'tumbler', 'waschmaschine', 'backofen'] as const) {
+    const level = bau({ objekte: [[kind, 620]], kachel: (r, c) => (r === 6 && c >= 3 ? 'boden' : undefined) })
+    for (let t = 1; t < 100; t += 3) {
+      const l = new Lauf(level).tick(AUS, t).tick(TIPP)
+      for (let i = t; i < 130; i++) {
+        const vorher = l.s
+        l.tick(HALT)
+        expect(l.s.player.x).toBeGreaterThanOrEqual(vorher.player.x)
+        if (l.s.kos === vorher.kos) continue
+        kos++
+        expect(l.s.player.vy).toBe(-620)
+        expect(l.s.player.y).toBeGreaterThanOrEqual(7 * 48 + 44)
+        expect(l.tick(HALT).s.player.vx).toBe(240)
+      }
+    }
+  }
+  expect(kos).toBeGreaterThan(10)
+})
+
+it('Sofa und Gerät zugleich in der Pirouette: Die Reihenfolge der Objekte ist egal', () => {
+  const objekte: [EntityKind, number][] = [
+    ['sofa', 300],
+    ['backofen', 385],
+  ]
+  for (const o of [objekte, objekte.toReversed()]) {
+    const l = new Lauf(bau({ objekte: o }), { ...fallend(326, BODEN - 50), ...spin })
+    l.bis((s) => s.events.some((e) => e.type === 'sofa'), AUS, 3)
+    expect([l.s.hearts, l.s.kos, l.s.player.vy]).toEqual([3, 1, -1050])
+  }
+})
+
 describe('Verhalten', () => {
   it('Waschmaschine hüpft alle 90 Ticks 48 px hoch, 30 Ticks lang', () => {
     const l = new Lauf(bau({ objekte: [['waschmaschine', 900]], speed: 0 }))
@@ -96,7 +129,7 @@ describe('Verhalten', () => {
     expect(nah.s.entities[0]!.x).toBeGreaterThanOrEqual(15 * 48 + 28)
     expect(nah.s.entities[0]!.x).toBeLessThan(15 * 48 + 30)
   })
-  it('Geschirrspüler: 60 zu, 60 offen; die offene Klappe trifft von oben, die geschlossene nicht', () => {
+  it('Geschirrspüler: 60 zu, 60 offen; die offene Klappe trifft auch von oben, das Gerät geht immer k.o.', () => {
     const level = bau({ objekte: [['geschirrspueler', 500]], speed: 0 })
     const l = new Lauf(level).tick(AUS, 59)
     expect(phase(l)).toBe('ruhe')
@@ -110,9 +143,11 @@ describe('Verhalten', () => {
     const aufKlappe = fallend(500 - 28 - 45, BODEN - 30)
     expect(new Lauf(level, { ...aufKlappe, entities: objekt('aktiv') }).tick(AUS, 10).s.hearts).toBe(2)
     expect(new Lauf(level, { ...aufKlappe, entities: objekt('ruhe') }).tick(AUS, 10).s.hearts).toBe(3)
-    const aufGeraet = fallend(500, BODEN - 80)
-    const offen = new Lauf(level, { ...aufGeraet, entities: objekt('aktiv') }).tick(AUS, 10)
-    expect([offen.s.hearts, offen.s.kos]).toEqual([2, 0])
+    // Mitten aufs Gerät und auf dessen Kante über der Klappe.
+    for (const x of [500, 450]) {
+      const offen = new Lauf(level, { ...fallend(x, BODEN - 80), entities: objekt('aktiv') }).tick(AUS, 10)
+      expect([offen.s.hearts, offen.s.kos]).toEqual([3, 1])
+    }
     const wirbel = new Lauf(level, { ...aufKlappe, ...spin, entities: objekt('aktiv') }).tick(AUS, 10)
     expect([wirbel.s.hearts, wirbel.s.kos]).toEqual([3, 1])
   })

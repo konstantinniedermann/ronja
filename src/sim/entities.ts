@@ -48,8 +48,9 @@ const VON_OBEN = 20
 /** Flach und bodennah, damit ein Sprung sicher darüber geht. */
 const KLAPPE_HOCH = 12
 const HITZE_HOCH = 48
-/** Steht nach dem Schmusen ein Gerät so nah, ist Ronja kurz unverwundbar. */
-const SCHUTZ_NAEHE = 160
+/** Nach dem Schmusen ist Ronja immer kurz unverwundbar, länger, wenn ein Gerät so nah steht. */
+const SCHUTZ_TICKS = 45
+const SCHUTZ_NAEHE = 320
 
 const [RB, RH] = SIZE.ronja
 
@@ -203,10 +204,20 @@ export function sammle(n: SimState, level: LevelDef): boolean {
   return schmust
 }
 
-function pralltAb(n: SimState, oben: number, vy: number): void {
+/** Höhe für den Abprall: auf die Oberkante, aber nie mit dem Kopf in die Decke. */
+function angehoben(level: LevelDef, x: number, y: number, oben: number): number {
+  if (y <= oben) return y
+  const r = Math.floor((oben - RH) / TILE)
+  for (let c = Math.floor((x - RB / 2) / TILE), ende = Math.ceil((x + RB / 2) / TILE) - 1; c <= ende; c++) {
+    if (fest(kachel(level, r, c))) return Math.min(y, (r + 1) * TILE + RH)
+  }
+  return oben
+}
+
+function pralltAb(n: SimState, level: LevelDef, oben: number, vy: number): void {
   const p = n.player
-  p.y = Math.min(p.y, oben)
-  p.vy = vy
+  p.y = angehoben(level, p.x, p.y, oben)
+  p.vy = Math.min(p.vy, vy)
   p.onGround = false
   n.ownJump = false
   n.spinUsed = false
@@ -215,12 +226,15 @@ function pralltAb(n: SimState, oben: number, vy: number): void {
 }
 
 /** Geräte und Sofa. Ein k.o. im selben Tick geht einem Treffer vor. Liefert true bei einem Treffer. */
-export function stosse(n: SimState, alt: SimState, warUnverwundbar: boolean): boolean {
+export function stosse(n: SimState, alt: SimState, level: LevelDef, warUnverwundbar: boolean): boolean {
   const p = n.player
-  const y = p.y
+  // Stand vor allen Abprallern, damit die Reihenfolge der Objekte egal ist.
+  const vorher = { ...p }
+  const faellt = p.vy > 0
+  const wirbelt = n.spinTicks > 0
   // Vor der Bewegung; am Boden zählt nur, wer wirklich von oben kommt.
   const vonOben = (obenVorher: number) =>
-    alt.player.y <= obenVorher + (p.vy > 0 && !p.onGround ? VON_OBEN : 0)
+    alt.player.y <= obenVorher + (faellt && !vorher.onGround ? VON_OBEN : 0)
   let getroffen = false
   let ko = false
   for (let i = 0; i < n.entities.length; i++) {
@@ -228,8 +242,8 @@ export function stosse(n: SimState, alt: SimState, warUnverwundbar: boolean): bo
     if (!e.alive || !nah(e, p.x, BERUEHRT)) continue
     if (e.kind === 'sofa') {
       const oben = e.y - SIZE.sofa[1]
-      if (p.vy > 0 && beruehrt(p, e) && vonOben(oben)) {
-        pralltAb(n, oben, BOUNCE_SOFA_VY)
+      if (faellt && beruehrt(vorher, e) && vonOben(oben)) {
+        pralltAb(n, level, oben, BOUNCE_SOFA_VY)
         n.spinTicks = 0
         melde(n, 'sofa', e.id)
       }
@@ -237,27 +251,20 @@ export function stosse(n: SimState, alt: SimState, warUnverwundbar: boolean): bo
     }
     if (!GERAETE.has(e.kind)) continue
 
-    // Mit der Höhe vor einem Abprall prüfen, damit die Reihenfolge der Objekte egal ist.
     const [b, h] = SIZE[e.kind]
-    const jetzt = p.y
-    p.y = y
-    const koerper = beruehrt(p, e)
+    const koerper = beruehrt(vorher, e)
     const offen = e.phase === 'aktiv'
     const klappe =
       e.kind === 'geschirrspueler' &&
       offen &&
-      trifft(p, e.x - b / 2 - KLAPPE_LAENGE, e.x - b / 2, e.y - KLAPPE_HOCH, e.y)
+      trifft(vorher, e.x - b / 2 - KLAPPE_LAENGE, e.x - b / 2, e.y - KLAPPE_HOCH, e.y)
     const hitze =
       e.kind === 'backofen' &&
       offen &&
-      trifft(p, e.x - b / 2 - OFEN_REICHWEITE, e.x - b / 2, e.y - HITZE_HOCH, e.y)
-    p.y = jetzt
+      trifft(vorher, e.x - b / 2 - OFEN_REICHWEITE, e.x - b / 2, e.y - HITZE_HOCH, e.y)
     if (!koerper && !klappe && !hitze) continue
 
-    const wirbelt = n.spinTicks > 0
-    const oben = e.y - h
-    const draufgesprungen =
-      koerper && !(e.kind === 'geschirrspueler' && offen) && vonOben(alt.entities[i]!.y - h)
+    const draufgesprungen = koerper && vonOben(alt.entities[i]!.y - h)
     if (draufgesprungen || (wirbelt && (koerper || klappe))) {
       ko = true
       n.kos++
@@ -265,7 +272,7 @@ export function stosse(n: SimState, alt: SimState, warUnverwundbar: boolean): bo
       n.serie += n.chain - 1
       ersetze(n, i, { alive: false, vx: 0, vy: 0 })
       melde(n, 'ko', e.id)
-      if (draufgesprungen) pralltAb(n, oben, BOUNCE_ENEMY_VY)
+      if (draufgesprungen) pralltAb(n, level, e.y - h, BOUNCE_ENEMY_VY)
     } else if (!wirbelt) {
       getroffen = true
     }
@@ -278,5 +285,7 @@ export function stosse(n: SimState, alt: SimState, warUnverwundbar: boolean): bo
   return true
 }
 
-export const geraetInDerNaehe = (n: SimState) =>
+export const schutzNachSchmusen = (n: SimState): number =>
   n.entities.some((e) => e.alive && GERAETE.has(e.kind) && nah(e, n.player.x, SCHUTZ_NAEHE))
+    ? INVULNERABLE_TICKS
+    : SCHUTZ_TICKS
