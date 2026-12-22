@@ -5,7 +5,7 @@ Protokoll mit Commits und Reviews: `.superpowers/sdd/plan/progress.md` (nicht in
 | Task | Stand |
 |---|---|
 | 0 Gerüst | fertig |
-| 1 Simulation | gebaut und gemergt, im Review |
+| 1 Simulation | fertig |
 | 2 Levels und Bot | läuft (Worktree task-2-levels) |
 | 3 Bestenliste, Pages | fertig |
 | 4 Darstellung | läuft (Worktree task-4-darstellung) |
