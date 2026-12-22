@@ -13,7 +13,7 @@ Protokoll mit Commits und Reviews: `.superpowers/sdd/plan/progress.md` (nicht in
 | 6 Ronja | fertig |
 | 7 Welt | fertig |
 | 8 Ton | fertig |
-| 9 Zusammenbau | läuft (Worktrees task-9-zusammenbau, task-9-offline) |
+| 9 Zusammenbau | gebaut; offen: Blick von aussen, Schlussreviews, Spec §12 |
 | 10 Veröffentlichen | offen |
 
 **Nächster Schritt:** Task 9 abschliessen, Blick von aussen (zweimal), Reviews, Spec §12 belegen, dann Task 10.

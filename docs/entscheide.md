@@ -74,7 +74,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 
 ## Hunde
 - `hund_yuki` trägt im Atlas die Schwimmweste, weil sie nur am Bach vorkommt; als Modul standardmässig das schwarz-pinke Geschirr.
-- `fenster` enthält ein beiges Sofapolster als Teil des Bildes.
+- `fenster` enthält nur Ronja, das Sofa gehört zum Titelbild. Sie sitzt darauf und schaut hinaus, statt zu liegen: So ist sie von hinten besser zu erkennen.
 - Pfoten stehen in Spielbildern trotz schräger Kamera auf derselben Bildzeile (`flach`); in freien Szenen perspektivisch korrekt.
 - Kontur reicht 3 px unter die Standlinie.
 - Sprung und Treffer laufen einmal ab, alle anderen Animationen in Schleife. Pirouette 27 Bilder/s = 27 Ticks.
@@ -95,3 +95,11 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Jede Datei wird am Inhalts-Hash geprüft. Passt sie nach drei Versuchen nicht, bleibt die bisherige Version.
 - Kein Speicherfehler darf eine Antwort verhindern: Eine Antwort geht vor Versionstreue.
 - Das Webmanifest hat keine `id`, damit die Kennung unter `/ronja/` liegt und sich nicht mit anderen Projekten derselben Domain überschneidet.
+
+## Zusammenbau
+- Spalten im Boden sind dunkle Abgründe, über Wasser bleibt das Wasser sichtbar: So ist die Gefahr sofort erkennbar.
+- Haus und Kirche stehen in der Ferne höchstens einmal im Bild (`src/game/ferne.ts`).
+- Eine neue Punktmeldung löst alte ab, die sie überdecken würde.
+- Fehlt ein Menübild, wird es einmal neu versucht; danach bleibt die Fläche leer und alles bedienbar.
+- Die Leistung wird getrennt von den übrigen Browsertests gemessen, die Grenze bleibt bei 8 ms.
+- Gegen eine fremde Adresse (`RONJA_URL`) laufen nur die Tests, die etwas über diese Adresse aussagen: Menüs, Levels, Ladegrösse, Leistung.
