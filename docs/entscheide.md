@@ -108,3 +108,8 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Fehlt ein Menübild, wird es zweimal neu versucht; danach bleibt die Fläche leer und alles bedienbar.
 - Die Leistung wird getrennt von den übrigen Browsertests gemessen, die Grenze bleibt bei 8 ms.
 - Gegen eine fremde Adresse (`RONJA_URL`) laufen nur die Tests, die etwas über diese Adresse aussagen: Menüs, Levels, Ladegrösse, Leistung.
+
+## Laden und Speichern
+- Scheitert ein nötiges Bild nach drei Versuchen, startet das Level nicht, sondern bietet «Nochmal versuchen» an. Ersatzgrafik gibt es nur im Entwicklungsserver.
+- Der Spielstand wird vor jedem Ändern frisch gelesen, damit sich zwei offene Tabs nicht überschreiben. Wer spielt, merkt sich jeder Tab selbst, bis er neu geladen wird; danach gilt die zuletzt gespeicherte Wahl.
+- Nach dem ersten Resultat bittet das Spiel den Browser einmal, den Spielstand dauerhaft zu behalten.

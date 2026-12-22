@@ -78,6 +78,8 @@ export class Kunst {
   async lade(fortschritt: (anteil: number) => void): Promise<void> {
     this.m = await holeManifest()
     if (this.abbruch.aborted) return
+    // Ein Lebenszeichen: Der Wächter im Menü rechnet ab dem letzten Fortschritt, und das Manifest kann dauern.
+    fortschritt(0.01)
     const { atlanten, bilder } = bedarf(this.m, this.level)
     const noetig = new Set([...atlanten, ...bilder])
     // Auch Reste eines abgebrochenen Ladens. Platzhalter hängen an der Welt; neu zeichnen ist billiger als behalten.

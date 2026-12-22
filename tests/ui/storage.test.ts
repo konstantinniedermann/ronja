@@ -80,6 +80,17 @@ describe('storage', () => {
     expect(eins.get().profile[eins.get().aktiv]!.nick).toBe('Mia')
   })
 
+  it('wird das namenlose Profil anderswo benannt und dann ein weiteres angelegt, bleibt der Tab beim ersten', async () => {
+    speicherAttrappe()
+    const [a, b] = [await ladeStorage(), await ladeStorage()]
+    a.get()
+    const [ohneName] = b.get().profile
+    b.update({ profile: [{ ...ohneName!, nick: 'Mia' }] })
+    b.update({ profile: [...b.get().profile, { ...ohneName!, nick: 'Tom' }], aktiv: 1 })
+    const jetzt = a.get()
+    expect(jetzt.profile[jetzt.aktiv]!.nick).toBe('Mia')
+  })
+
   it('voller Speicher: Der Stand im RAM gilt, bis das Schreiben wieder gelingt', async () => {
     const attrappe = speicherAttrappe()
     const storage = await ladeStorage()
