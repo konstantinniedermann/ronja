@@ -2,7 +2,7 @@
 import { audio } from '../audio/audio'
 import type { GameHandle, StartGame } from '../game/vertrag'
 import { stars } from '../shared/score'
-import type { LevelDef, LevelId, RunResult } from '../shared/types'
+import { LETZTES_LEVEL, type LevelDef, type LevelId, type RunResult } from '../shared/types'
 import { LEVEL_VORGABEN } from '../sim/constants'
 import { benenne, eintragen, pruefeNick } from './bestenliste'
 import { ladeVor, wenigBewegung } from './bilder'
@@ -43,7 +43,6 @@ const TIPPSPERRE_MS = 400
 const TIPPSPERRE_NACH_LAUF_MS = 600
 /** So lange darf das Laden stillstehen, bis es als gescheitert gilt. */
 const STILLSTAND_MS = 20_000
-const LETZTES_LEVEL: LevelId = 5
 
 export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): void {
   const anschluesse = { ...STANDARD, ...ersatz }

@@ -9,9 +9,8 @@ import {
   WASCHMASCHINE_FLUG,
   WASCHMASCHINE_TAKT,
 } from '../sim/constants'
-import { GAST, type EntityState, type LevelDef, type SimState } from '../shared/types'
+import { GAST, LETZTES_LEVEL, type EntityState, type LevelDef, type SimState } from '../shared/types'
 import type { Ansicht } from './ansicht'
-import { LETZTES_LEVEL } from './bedarf'
 import { EBENE, type Effekte } from './effekte'
 import { bildNummer, zeigeBild, type Bildfolge, type Kunst } from './kunst'
 import { F, FX } from './zeichen'

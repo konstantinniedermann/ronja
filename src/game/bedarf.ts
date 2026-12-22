@@ -1,6 +1,7 @@
 // Welche Bilddateien ein Level braucht. Das Manifest darf unvollständig sein.
 import {
   GAST,
+  LETZTES_LEVEL,
   type DogAtlas,
   type EntityKind,
   type LevelDef,
@@ -35,8 +36,6 @@ export const HUD_BILDER = [
   'kissen_leer',
   'pause',
 ] as const satisfies readonly UiArt[]
-
-export const LETZTES_LEVEL = 5
 
 /** `<name>_<welt>` geht vor, wenn es das gibt. */
 export function variante(sprites: ManifestTeil['sprites'], name: string, welt: WorldId): string {

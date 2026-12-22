@@ -15,7 +15,7 @@ const DAEMPFUNG = 17
 const LAUFTEMPO = 300
 const ARM_HOEHE = { checkpoint: 32, ziel: 26 }
 /** So lange nach einem Treffer bleibt sie voll sichtbar, damit man den Schreck sieht. */
-const SCHRECK_TICKS = 18
+const BLINKPAUSE_TICKS = 18
 const ARTEN: PlayerAnim[] = ['lauf', 'sprung', 'fall', 'pirouette', 'sitz', 'schmusen', 'treffer']
 
 export class RonjaBild {
@@ -110,7 +110,7 @@ export class RonjaBild {
       alpha = Math.max(1 - Math.max(0, (seit - IN_DIE_ARME + 2) / 6), ziel ? 0 : 1 - raus)
       alpha = Math.min(1, Math.max(0, alpha))
     } else if (p.invulnerable === 0) this.blinkt = false
-    else if (this.blinkt && p.invulnerable < INVULNERABLE_TICKS - SCHRECK_TICKS && p.invulnerable % 12 < 6)
+    else if (this.blinkt && p.invulnerable < INVULNERABLE_TICKS - BLINKPAUSE_TICKS && p.invulnerable % 12 < 6)
       alpha = 0.4
 
     const inLuft = !p.onGround && p.anim !== 'pirouette' && p.anim !== 'schmusen'

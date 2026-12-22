@@ -2,6 +2,7 @@
 // Koordinaten: px, y nach unten, Zeile 0 oben. Alle Positionen (auch Ronja) meinen die Mitte der Unterkante.
 
 export type LevelId = 0 | 1 | 2 | 3 | 4 | 5
+export const LETZTES_LEVEL: LevelId = 5
 export type WorldId = 'haus' | 'garten' | 'wald' | 'bach' | 'dorf' | 'berge'
 export type EnemyKind = 'waschmaschine' | 'tumbler' | 'geschirrspueler' | 'backofen'
 export type TileKind = 'leer' | 'boden' | 'einweg' | 'wasser' | 'eis'
