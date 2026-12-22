@@ -9,6 +9,9 @@ export const HINWEISE: Record<string, string> = {
 /** Anzeige während des Spiels. */
 export const SPIEL = {
   pause: 'Pause',
+  laden: 'Ronja kommt gleich …',
+  serie: 'Serie',
+  ladefehler: 'Das Level liess sich nicht laden.',
 }
 
 /** Menüs. */

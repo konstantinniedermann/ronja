@@ -2,7 +2,7 @@
 import type { LevelId, RunResult, SimEvent } from '../shared/types'
 
 export interface GameCallbacks {
-  /** Während des Ladens heisst es: Das Level liess sich nicht laden. */
+  /** Kommt es statt `onLaden(1)`, liess sich das Level nicht laden. */
   onPause(grund: 'knopf' | 'app' | 'hochformat'): void
   onFinish(r: RunResult): void
   onEmpty(): void
@@ -13,7 +13,7 @@ export interface GameCallbacks {
 export interface GameHandle {
   /** Startet das Level von vorn und läuft sofort, auch aus der Pause heraus. */
   play(id: LevelId): void
-  /** Hält an, ohne `onPause` zu melden. Mehrfach aufrufbar. */
+  /** Hält an, ohne `onPause` zu melden. Mehrfach aufrufbar. Während des Ladens gilt es, sobald geladen ist. */
   pause(): void
   resume(): void
   /** Nach `onEmpty`: weiter am letzten Checkpoint mit vollen Herzen. */
@@ -22,7 +22,7 @@ export interface GameHandle {
 }
 
 export interface StartOptionen {
-  /** Ladefortschritt 0..1 nach jedem `play`. 1 kommt immer und heisst: Das Level beginnt. */
+  /** Ladefortschritt 0..1 nach jedem `play`. 1 kommt immer vor einem `onPause` und heisst: Das Level beginnt. */
   onLaden?(anteil: number): void
 }
 
