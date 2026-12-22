@@ -5,3 +5,46 @@
 - **Blender** startet nur ohne Bash-Sandbox, immer über `grafik/blender.sh <skript>`. Eine Sperre lässt über alle Worktrees höchstens einen Lauf gleichzeitig zu, weitere warten.
 - **Testzugang:** Mit `?test` in der Adresse gibt es `window.__ronja` (Vertrag `TestApi` in `src/shared/types.ts`).
 - **Massstab:** 2 Bildpixel = 1 Weltpixel, Standlinie 16 Bildpixel über dem unteren Bildrand. Einzelheiten in `src/shared/types.ts`.
+
+## Architektur
+Gliederung nach arc42, nur mit den Kapiteln, die etwas aussagen. Die Wahl der Technik begründet [ADR 0001](adr/0001-techstack.md).
+
+### Randbedingungen
+- Rein statisch auf GitHub Pages unter `/ronja/`, darum sind alle Pfade relativ.
+- Kein Server, keine Anfragen an Dritte; Spielstand im `localStorage`.
+- iOS Safari ab 17 und Chrome für Android.
+
+### Bausteine
+```mermaid
+flowchart LR
+  ui["src/ui: Menüs und Ablauf"] --> game["src/game: Darstellung mit Phaser"]
+  ui --> audio["src/audio: Ton"]
+  ui --> shared["src/shared: Verträge und Punkte"]
+  game --> sim["src/sim: Regeln und Physik"]
+  game --> levels["src/levels: Levels"]
+  sim --> shared
+  grafik["grafik: Blender-Skripte"] --> assets["public/assets"]
+  assets --> game
+  assets --> ui
+```
+`src/sim/`, `src/shared/` und `src/levels/` kennen weder Browser noch Uhr noch Zufall. Darum spielt der Bot (`src/sim/bot.ts`) in den Tests genau das Spiel, das auch auf dem Handy läuft. Menüs und Spiel reden nur über den Vertrag in `src/game/vertrag.ts`; Phaser wird erst nach dem Titelbild geladen.
+
+## Tests
+| Befehl | Prüft |
+|---|---|
+| `make test` | Simulation, Levels (vom Bot fehlerfrei zu schaffen), Punkte, Speicher, Ton, Werkzeuge |
+| `make lint` | Typen, ESLint, Formatierung |
+| `make e2e` | gebautes Spiel in Chromium und WebKit: Menüs, Darstellung, Offline-Betrieb, Grössenbudget |
+| `node tools/pages-check.mjs dist` | nur relative Pfade, keine Fotos oder Bild-Metadaten, höchstens 15 MB |
+
+Die Browser-Tests sperren den Service Worker, damit er nicht an `page.route` vorbeiliefert; nur `tests/e2e/offline.spec.ts` lässt ihn zu. Dort heisst «offline», dass der eigene Testserver abgeschaltet wird: Das wirkt in beiden Browsern gleich.
+
+## Offline-Prinzip
+- Beim Build trägt `tools/offline-plugin.ts` jede Datei aus `dist/` mit Inhalts-Hash in `public/sw.js` ein. Die Version ist der Hash dieser Liste und des Service Workers.
+- Im Entwicklungsserver gibt es keinen Service Worker. Im Build meldet `src/main.ts` ihn kurz nach dem Laden an; er holt dann im Hintergrund das ganze Spiel.
+- Jede Version hat einen eigenen Cache. Unveränderte Dateien kommen aus dem vorherigen, nur Geändertes aus dem Netz. Passt eine Datei nicht zu ihrem Hash, bleibt die bisherige Version.
+- Eine neue Version gilt ab dem nächsten Laden. Offene Seiten behalten ihre Dateien und werden nie von selbst neu geladen.
+- Gelöscht werden nur Caches mit dem Präfix `ronja-offline-`, denn andere Projekte teilen sich die Domain.
+
+## Veröffentlichung
+`npm run build`, dann `node tools/pages-check.mjs dist` und `make e2e`. Ein Push auf `main` veröffentlicht das Spiel auf GitHub Pages. Wer das Spiel schon hat, sieht die neue Version nach dem zweiten Öffnen: Beim ersten wird sie im Hintergrund geholt.
