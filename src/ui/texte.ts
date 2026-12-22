@@ -41,6 +41,7 @@ export const MENUE = {
   tonAus: 'Ton ist aus',
   ton: 'Ton',
   drehen: 'Bitte Handy drehen',
+  drehenHilfe: 'Dreht sich nichts? Ausrichtungssperre ausschalten.',
 
   orte: {
     haus: { name: 'Haus', im: 'im Haus' },

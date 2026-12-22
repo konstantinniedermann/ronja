@@ -1329,6 +1329,13 @@ input {
     border-radius: 1.6rem;
     background: var(--creme);
   }
+  .drehen .drehen-hilfe {
+    margin-top: -1.5rem;
+    padding: 0 1.5rem;
+    border: 0;
+    background: none;
+    font-size: 1rem;
+  }
 }
 @keyframes kippen {
   0%,

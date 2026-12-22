@@ -52,7 +52,13 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   const schirme = h('div', { class: 'schirme' })
   const dialoge = h('div', { class: 'dialoge' })
   const meldung = h('div', { class: 'meldung', role: 'status' })
-  const drehen = h('div', { class: 'drehen', role: 'alert' }, symbol('handy'), h('p', {}, MENUE.drehen))
+  const drehen = h(
+    'div',
+    { class: 'drehen', role: 'alert' },
+    symbol('handy'),
+    h('p', {}, MENUE.drehen),
+    h('p', { class: 'drehen-hilfe' }, MENUE.drehenHilfe),
+  )
   root.replaceChildren(spielfeld, spielknoepfe, schirme, dialoge, meldung, drehen)
 
   let spiel: GameHandle | undefined
