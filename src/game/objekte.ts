@@ -21,7 +21,7 @@ const S = 0.5
 const STAUCHEN = 0.35
 const RUETTELN = 26
 /** Kuscheldecke neben dem Ziel: wo sie liegt, wie hoch sie fliegt und wo sie auf Ronja landet. */
-const DECKE = { start: -112, x: -14, hoch: 250, y: -22 }
+const DECKE = { start: -112, x: -20, hoch: 250, y: -32 }
 const KLAPPE_WARNT = 20
 const RAND = 320
 
