@@ -60,3 +60,30 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - In den Menüs läuft die Musik «haus», in der Pause ist es still.
 - Homescreen-Tipp schon beim ersten Start, wegklickbar (Schlüssel `ronja-tipp`): Auf dem iPhone hat die Homescreen-Fassung einen eigenen Spielstand.
 - Systemschrift, Logo als eigene Zeichnung.
+
+## Levels und Bot
+- `M` liegt mit der Oberkante bündig zur Zeile, gleich hoch wie `=` in derselben Zeile.
+- `fromCheckpoint` und `pillowId` sind `EntityDef.id`. Mit `pillowId` beginnt das Band beim Menschen vor dem Kissen und endet beim nächsten Menschen oder Ziel.
+- Ein Sturz macht eine Botlösung immer ungültig, auch mit `noHit: false`.
+- Nach einem Wartepunkt gilt der Versatz von `slack` neu ab dem Tipp, sonst wäre er dort wirkungslos.
+- Der Bot versucht zuerst Breite 24, dann 120; bei Kissen 120, dann 480.
+- Knochenbögen lassen die obersten drei Zeilen frei, bei sehr hohen Sprüngen fehlt darum der Scheitel.
+- Je ein Tumbler, Geschirrspüler und Backofen steht zuerst gefahrlos unter einer Brücke. Oben ist man sicher, darum sind diese Geräte auf dem normalen Weg nicht zu holen.
+- Vor der Pirouette wartet das Tutorial zusätzlich beim Absprung («Spring los!»), damit die Lehrstelle immer gelingt.
+- In Level 4 liegen zwei Kissen im selben Abschnitt.
+
+## Hunde
+- `hund_yuki` trägt im Atlas die Schwimmweste, weil sie nur am Bach vorkommt; als Modul standardmässig das schwarz-pinke Geschirr.
+- `fenster` enthält ein beiges Sofapolster als Teil des Bildes.
+- Pfoten stehen in Spielbildern trotz schräger Kamera auf derselben Bildzeile (`flach`); in freien Szenen perspektivisch korrekt.
+- Kontur reicht 3 px unter die Standlinie.
+- Sprung und Treffer laufen einmal ab, alle anderen Animationen in Schleife. Pirouette 27 Bilder/s = 27 Ticks.
+- Sitzende Hunde blinzeln einmal pro Durchlauf.
+- Ronja ist im Lauf samt Rute und Ohren rund 108 × 73 Weltpixel gross.
+
+## Welt
+- Fliegendes Bügelbrett als normale Plattform, Holzschlitten in den Bergen, Surfbrett am Bach.
+- Ziel im Haus ist ein Sofa, sonst eine Bank. In den Bergen tragen die Menschen Mütze und Schal.
+- Wasser und Eis sehen in allen Orten gleich aus und liegen nur einmal vor.
+- Deko ist leicht aufgehellt und weicher konturiert als Geräte, damit sie nie wie eine Gefahr wirkt.
+- Geschichtsbild 1 zeigt die Geräte schon in der Tür, damit die Flucht in Bild 2 verständlich ist.
