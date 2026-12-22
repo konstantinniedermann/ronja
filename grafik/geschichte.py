@@ -7,7 +7,7 @@ import math
 import random
 
 from formen import (
-    TAU, bild, gewaehlt, grasbueschel, gruppe, herz_umriss, kiste, klumpen, kugel, misch, perspektive, platte, polster, rohr, stein,
+    TAU, bild, gewaehlt, grasbueschel, gruppe, herz_umriss, kiste, klumpen, kugel, misch, perspektive, platte, polster, rohr,
     stimmung, stoff, szene, tuch, verlauf,
 )
 from geraete import geraet_stellen, gefaltete_decke, sofa
@@ -15,7 +15,7 @@ from haus import haus
 from hund_einsatz import hund_einsetzen
 from packen import teil_schreiben, webp
 from welten import (
-    HERBST, blume, blumenkuebel, busch, efeumauer, herbstblatt, laubbaum, stehlampe, tanne, waldrand, wolke, yucca, zaun,
+    HERBST, blume, blumenkuebel, busch, efeumauer, herbstblatt, laubbaum, tanne, wolke, yucca, zaun,
 )
 
 GROESSE = (1600, 900)
@@ -44,6 +44,17 @@ def wehende_decke(ort, b=1.5, h=0.75, dreh=0.0):
                 x, y, z = fn(u, v0 + (v1 - v0) * v)
                 return (x, y - 0.022, z)
             tuch(streif, stoff("#e8f5ff", matt=True), 0.004, nu=60, nv=2, linie=0)
+
+
+def decke_tragen(ort, g, arme):
+    """Decke im Wind, an zwei langen Armen hochgehalten. arme: x der beiden Träger in der Szene; g wie bei geraet_stellen."""
+    x0, y, z0 = ort
+    links, rechts = arme
+    oben = z0 + 1.62 * g
+    wehende_decke((x0 + 0.05 * g, y - 0.27 * g, oben), 1.73 * g, 0.5 * g, -5)
+    for a in (links, rechts):
+        rohr([(a, y - 0.16 * g, z0 + 0.6 * g), (a + 0.13 * g, y - 0.36 * g, z0 + 0.95 * g), (a - 0.03 * g, y - 0.36 * g, oben - 0.16 * g)], 0.03 * g, "#4a3a3c", linie=0.012 * g)
+        kugel((a - 0.03 * g, y - 0.37 * g, oben - 0.12 * g), 0.063 * g, stoff("#ffffff"), linie=0.012 * g)
 
 
 def staub(ort, n=4, g=0.12, start=0, farbe="#fff6e4"):
@@ -127,13 +138,13 @@ def bild2():
         for i in range(12):
             busch((-9 + i * 1.6, 0, 0), 1.9, 1.3 + 0.3 * (i % 3), ("#7fb566", "#6fa35a", "#93bf6a")[i % 3], i)
     stimmung("#e2eff0", 0.12, "#4a3a34", 1.2)
-    haus((-2.7, 9.5, 0), 1.16, 14)
+    haus((-3.05, 9.5, 0), 1.16, 14)
     stimmung("#e2eff0", 0.08, "#3a2a24", 1.1)
     laubbaum((4.0, 7, 0), 4.3, "#79bd4c", 3)
-    laubbaum((-7.2, 7.5, 0), 4.0, "#8cc858", 4)
+    laubbaum((-9.0, 7.5, 0), 4.0, "#8cc858", 4)
     zaun(2.0, 7.6, 0, 0.95, 4.2, abstand=0.28, ueber=1)
     busch((3.0, 3.6, 0), 1.3, 0.7, "#6fb445", 5, "#f7a8c0")
-    busch((-5.0, 4.2, 0), 1.6, 0.8, "#7abf4c", 6, "#ffffff")
+    busch((0.7, 4.4, 0), 1.5, 0.75, "#7abf4c", 6, "#ffffff")
     stimmung()
     # Kiesweg
     platte([(-9, -1.0), (9, -1.35), (9, 0.75), (-9, 1.1)], 0.02, stoff("#e6d6b2", matt=True, muster=("punkte", "#d2bf96", 5.0, 1.0)), (0, 0, 0.0), (90, 0, 0), linie=0.012)
@@ -141,11 +152,8 @@ def bild2():
     geraet_stellen("waschmaschine", (0.85, 0.15, 0), 30, 1.5, beine=0.7, neigen=7)
     geraet_stellen("geschirrspueler", (-0.75, 0.05, 0), 28, 1.5, beine=0.3, neigen=6)
     geraet_stellen("backofen", (-2.35, 0.1, 0), 26, 1.5, beine=0.85, neigen=7)
-    # Arm der Waschmaschine hält die Decke
-    wehende_decke((1.05, -0.42, 2.5), 2.6, 0.82, -5)
-    for a in ((1.2, -0.25, 0.95), (-0.95, -0.25, 0.95)):
-        rohr([a, (a[0] + 0.2, -0.55, 1.5), (a[0] - 0.05, -0.55, 2.2)], 0.045, "#4a3a3c", linie=0.018)
-        kugel((a[0] - 0.05, -0.56, 2.27), 0.095, stoff("#ffffff"), linie=0.018)
+    # Geschirrspüler und Waschmaschine halten die Decke hoch
+    decke_tragen((0.97, 0.05, 0), 1.5, (-0.95, 1.2))
     for i, x in enumerate((-3.0, -1.35, 0.25, 1.95)):
         staub((x, -0.2, 0.0), 3, 0.14, i)
     for i, (x, z) in enumerate(((-3.5, 1.9), (-3.65, 1.45), (-3.5, 1.05))):
@@ -166,7 +174,7 @@ def bild3():
     for x, r in ((-14, 9), (2, 11), (17, 10)):
         kugel((x, 34, -4.5), (r * 1.2, 3, r), stoff("#7fb27a", matt=True), linie=0)
     stimmung("#e4f0e4", 0.25, "#5c6a50", 1.3)
-    kugel((4.2, 13, -1.6), (6.4, 4, 3.5), stoff("#8cc95a", matt=True), linie=0.03)
+    kugel((4.9, 13, -1.6), (6.4, 4, 3.5), stoff("#8cc95a", matt=True), linie=0.03)
     kugel((-6.5, 14, -2.0), (7, 4, 3.6), stoff("#7fbe50", matt=True), linie=0.03)
     for i, (x, y, z, h) in enumerate(((-6.6, 10.8, 1.1, 2.4), (-5.2, 11, 0.95, 1.9), (-4.0, 11, 0.6, 2.2), (-7.9, 10.8, 1.1, 2.0))):
         tanne((x, y, z), h, "#5f9a58", i)
@@ -176,9 +184,11 @@ def bild3():
     platte([(-9, -1.1), (9, -1.3), (9, 0.5), (-9, 0.8)], 0.02, stoff("#ecdcb6", matt=True, muster=("punkte", "#d6c398", 5.0, 1.0)), (0, 0, 0.0), (90, 0, 0), linie=0.012)
     # Die Diebe auf der Hügelkuppe
     stimmung("#e4f0e4", 0.1, "#3a2a24", 1.0)
-    for i, (n, x, z) in enumerate((("backofen", 2.35, 1.62), ("geschirrspueler", 3.3, 1.78), ("waschmaschine", 4.25, 1.83), ("tumbler", 5.2, 1.78))):
-        geraet_stellen(n, (x, 9.2, z - 0.02), 28, 0.98, beine=i * 0.27, neigen=8)
-    wehende_decke((4.45, 8.6, 3.1), 1.75, 0.55, -4)
+    for i, n in enumerate(("backofen", "geschirrspueler", "waschmaschine", "tumbler")):
+        x, y = 3.05 + 1.2 * i, 12.0
+        z = -1.6 + 3.5 * math.sqrt(1 - ((x - 4.9) / 6.4) ** 2 - ((y - 13) / 4) ** 2)
+        geraet_stellen(n, (x, y, z - 0.02), 28, 1.2, beine=i * 0.27, neigen=8)
+    decke_tragen((5.6, 12.0, 1.8), 1.2, (4.2, 5.7))
     stimmung()
     hund_einsetzen("ronja", "lauf", (-0.85, 0, 0.05), -14, 2.9)
     staub((-2.1, 0.1, 0), 5, 0.2, 3)
@@ -202,9 +212,9 @@ def bild4():
         for k in range(16):
             x = -5.4 + k * 0.72 + (0.36 if i % 2 else 0)
             kiste((x, y, 0.005), (0.7, 0.34, 0.03), stoff(misch("#d3cabb", "#bdb3a3", ((i * 7 + k * 5) % 6) / 6), matt=True), rund=0.012, linie=0.007)
-    efeumauer(-6.2, 6.2, 0, 2.35, 1.7, 8, efeu="#4c9040", stein_f="#d6c9b0", dicht=1.0)
+    efeumauer(-6.2, 6.2, 0, 2.35, 1.7, 8, efeu="#4c9040", stein_f="#d9ccb2", dicht=0.45, breite=0.68)
     r = random.Random(2)
-    klumpen([(-6 + 12 * i / 40, 1.75 + 0.1 * (i % 2), 2.95 + 0.25 * r.random(), 0.42) for i in range(41)] + [(-6 + 12 * i / 40, 1.6, 2.5 + 0.2 * r.random(), 0.3) for i in range(41)],
+    klumpen([(-6 + 12 * i / 40, 1.75 + 0.1 * (i % 2), 2.98 + 0.25 * r.random(), 0.42) for i in range(41)] + [(-6 + 12 * i / 40, 1.6, 2.5 + 0.16 * r.random(), 0.3) for i in range(41)],
             stoff("#4c9040", schatten=0.72, rausch=0.35, skala=7, licht=0.12), koernung=0.05)
     for i in range(70):
         x, z = r.uniform(-4.4, 4.4), r.uniform(2.25, 3.4)

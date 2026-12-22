@@ -507,6 +507,51 @@ def stein(ort, masse, material, start=0, dreh=(0, 0, 0), linie=None, kantig=0.35
     return _objekt(bm, material, ort, dreh, linie)
 
 
+def brocken(umriss, tiefe, material, ort=(0, 0, 0), start=0, linie=None):
+    """Felsblock mit freiem Umriss [(x, z), ...] in der Bildebene: gebrochene Ecken, vorne bauchig mit ebenen Bruchflächen."""
+    z = random.Random(start)
+    k = len(umriss)
+    ecken = []
+    for i in range(k):
+        a, p, b = (Vector(umriss[(i + d) % k]) for d in (-1, 0, 1))
+        ecken += [p.lerp(a, z.uniform(0.08, 0.26)), p.lerp(b, z.uniform(0.08, 0.26))]
+    # Ecken leicht runden, lange Seiten etwas verbeulen
+    rand = []
+    n = len(ecken)
+    for i in range(n):
+        a, b = ecken[i], ecken[(i + 1) % n]
+        rand += [a.lerp(b, t) for t in (0.12, 0.37, 0.63, 0.88)]
+    mitte = sum(rand, Vector((0, 0))) / len(rand)
+    gross = max((p - mitte).length for p in rand)
+    rand = [mitte + (p - mitte) * z.uniform(0.98, 1.012) for p in rand]
+    flaechen = []
+    for _ in range(5):
+        w, q = z.uniform(0, TAU), z.uniform(0.25, 0.6)
+        flaechen.append((Vector((q * math.cos(w), -1, q * math.sin(w))).normalized(), z.uniform(0.62, 0.8)))
+    bm = bmesh.new()
+    ringe = []
+    for f, y in ((1, 0.5), (1, -0.05), (0.96, -0.24), (0.88, -0.37), (0.74, -0.45), (0.5, -0.49), (0.25, -0.5)):
+        ring_ = []
+        for p in rand:
+            q = (p - mitte) * f
+            v = Vector((q.x / gross, y * 2, q.y / gross))
+            if y < 0:
+                for normale, abstand in flaechen:
+                    zuviel = v.dot(normale) - abstand
+                    if zuviel > 0:
+                        v.y += zuviel * 0.9
+            ring_.append(bm.verts.new((mitte.x + q.x, v.y * tiefe / 2, mitte.y + q.y)))
+        ringe.append(ring_)
+    m = len(rand)
+    for a, b in zip(ringe, ringe[1:]):
+        for i in range(m):
+            bm.faces.new((a[i], a[(i + 1) % m], b[(i + 1) % m], b[i]))
+    bm.faces.new(ringe[0][::-1])
+    bm.faces.new(ringe[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _objekt(bm, material, ort, (0, 0, 0), linie)
+
+
 def polster(ort, masse, material, dreh=(0, 0, 0), linie=None, ecken=0.55, zipfel=0.0):
     """Kissen: flach, prall in der Mitte, Ecken in der Bildebene. masse = (breite, tiefe, höhe)."""
     bm = bmesh.new()

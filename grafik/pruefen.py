@@ -1,8 +1,10 @@
 """Prüft die fertigen Weltbilder: Vertrag, nahtlose Kanten, Deckung, Grössenbudget, keine Metadaten.
+Figuren und Gegenstände: Standlinie, Mitte und sichtbare Grösse gegen SIZE aus src/sim/constants.ts.
 
 uv run --no-project --python 3.13 --with pillow python grafik/pruefen.py
 """
 import json
+import re
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageStat
@@ -51,7 +53,36 @@ def nahtlos(pfad, im):
     return kante
 
 
+def masse():
+    """SIZE aus der Simulation, in Weltpixeln."""
+    text = (WURZEL / "src" / "sim" / "constants.ts").read_text()
+    block = re.search(r"export const SIZE = \{(.*?)\}", text, re.S).group(1)
+    return {n: (int(b), int(h)) for n, b, h in re.findall(r"(\w+): \[(\d+), (\d+)\]", block)}
+
+
+def aufstellung(name, bild, kanten, groesse):
+    """kanten: links, rechts, unten, oben in Weltpixeln, gemessen ab Bildmitte und Standlinie."""
+    links, rechts, unten, oben = kanten
+    pruefe(-8 <= unten <= 1, f"{bild}: steht {unten:.0f} px neben der Standlinie")
+    art = next((n for n in groesse if name == n or name.startswith(n + "_")), None)
+    if art is None:  # Deko
+        pruefe(abs(links + rechts) / 2 <= 8, f"{bild}: {(links + rechts) / 2:.0f} px neben der Mitte")
+        return
+    b, h = groesse[art]
+    # Der Angriff reicht nach links über den Körper hinaus, seine Reichweite steht in den Regeln.
+    if not name.endswith("_aktiv"):
+        pruefe(abs(links + rechts) / 2 <= 6, f"{bild}: {(links + rechts) / 2:.0f} px neben der Mitte")
+        # Winkende Arme und Sterne über dem Kopf dürfen etwas weiter ausladen als der Körper.
+        frei = 32 if art == "checkpoint" else 16 if name.endswith("_ko") else 8
+        pruefe(b - 8 <= rechts - links <= b + frei, f"{bild}: {rechts - links:.0f} px breit, SIZE {b}")
+    pruefe(abs(rechts - b / 2) <= (16 if art == "checkpoint" else 12 if name.endswith("_ko") else 6), f"{bild}: rechte Kante bei {rechts:.0f} px, SIZE {b / 2:.0f}")
+    # Sterne beim k.o. und das Kopfteil des Liegestuhls ragen über die Trefferfläche, die Liegefläche selbst nicht.
+    hoch = 16 if name.endswith("_ko") else 18 if name == "sofa_garten" else 10
+    pruefe(h - 4 <= oben <= h + hoch, f"{bild}: {oben:.0f} px hoch, SIZE {h}")
+
+
 def main():
+    groesse = masse()
     m = json.loads((ASSETS / "teile" / "welt.json").read_text())
     dateien = {"teile/welt.json"}
 
@@ -76,6 +107,9 @@ def main():
             # Berührt ein Motiv den Bildrand, ist es abgeschnitten.
             frei = q["x"] > 0 and q["y"] > 0 and q["x"] + q["w"] < g["w"] and q["y"] + q["h"] < g["h"]
             pruefe(frei, f"{f}: am Bildrand abgeschnitten")
+            if name != "decke":  # hängt frei, hat keine Trefferfläche
+                x, y = (q["x"] - g["w"] / 2) / 2, (g["h"] - 16 - q["y"]) / 2
+                aufstellung(name, f, (x, x + q["w"] / 2, y - q["h"] / 2, y), groesse)
     for name in UI:
         pruefe(oeffne(m["ui"][name]).size == (128, 128), f"Symbol {name}: Grösse")
     pruefe(len(m["story"]) == 4, "Geschichte: vier Bilder")
