@@ -222,6 +222,8 @@ test('nach dem ersten Laden ohne Netz: alle Levels spielbar, Level 1 speichert',
     page.evaluate(() => JSON.parse(localStorage.getItem('ronja')!).profile[0].best[1]?.score as number)
   await expect.poll(gespeichert, { timeout: 60_000 }).toBeGreaterThan(0)
   const punkte = await gespeichert()
+  // Sonst bricht das Neuladen die Bilder des Resultats ab, und sie gälten als ausgefallen.
+  await expect(page.locator('.resultat')).toHaveClass(/fertig/, { timeout: 15_000 })
 
   await page.reload()
   await page.waitForFunction(() => window.__ronja)
