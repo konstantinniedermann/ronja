@@ -4,6 +4,17 @@
 /** Einblendungen im Level, Schlüssel = Hint.textKey. */
 export const HINWEISE: Record<string, string> = {
   tippen: 'Tippen, um zu springen!',
+  halten: 'Halte länger: Ronja springt höher.',
+  springen: 'Spring los!',
+  pirouette: 'Nochmals tippen: Pirouette!',
+  mensch: 'Ein Mensch! Zeit zum Schmusen.',
+  waschmaschine: 'Spring der Waschmaschine auf den Deckel!',
+  tumbler: 'Der Tumbler rollt! Spring drauf.',
+  sofa: 'Hüpf auf den Liegestuhl!',
+  klappe: 'Achtung, Klappe! Spring oben aufs Gerät.',
+  surfbrett: 'Das Surfbrett trägt dich übers Wasser.',
+  backofen: 'Der Ofen glüht? Gleich wird es heiss!',
+  eis: 'Auf Eis: Spring vor der Kante!',
 }
 
 /** Anzeige während des Spiels. */
