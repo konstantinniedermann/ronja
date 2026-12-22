@@ -3,7 +3,7 @@
 // Weitere Argumente gehen an Playwright, z. B. node tools/e2e.mjs menue.spec.ts
 // Mit eigenen Argumenten entfällt die getrennte Messung; leistung.spec.ts dann nur mit --workers 1 aufrufen.
 // RONJA_URL prüft eine veröffentlichte Seite, ohne Bau und eigenen Server. Prüfungen, die nur den lokalen Stand
-// ansehen (spiel, offline, Dateigrössen in dist/), bleiben dann weg: Sie sagten nichts über die fremde Seite.
+// ansehen, überspringen sich dann selbst (`nurLokal` in tests/e2e/fremd.ts) und erscheinen als «skipped».
 import { spawn, spawnSync } from 'node:child_process'
 import { preview } from 'vite'
 
@@ -19,12 +19,12 @@ if (!url) {
 }
 
 const eigene = process.argv.slice(2)
-const LEISTUNG = 'auf einem langsamen Handy'
+const LEISTUNG = '@leistung'
 
 function laufe(name, browser, weitere) {
   const argumente = ['playwright', 'test', '--project', browser, '--output', `test-results/${name}`]
   const p = spawn('npx', [...argumente, ...weitere], {
-    env: { ...process.env, RONJA_URL: url },
+    env: { ...process.env, RONJA_URL: url, RONJA_FREMD: fremd ? '1' : '' },
   })
   let text = ''
   p.stdout.on('data', (d) => (text += d))
@@ -38,17 +38,11 @@ function laufe(name, browser, weitere) {
   )
 }
 
-const FREMD = ['menue.spec.ts', 'komplett.spec.ts', 'groesse.spec.ts']
-const NUR_LOKAL = 'alles zusammen höchstens|kein Bild grösser'
-const parallel = eigene.length
-  ? eigene
-  : fremd
-    ? [...FREMD, '--grep-invert', NUR_LOKAL]
-    : ['--grep-invert', LEISTUNG]
+const parallel = eigene.length ? eigene : ['--grep-invert', LEISTUNG]
 console.log(`Geprüft wird ${url}`)
 const ergebnisse = await Promise.all(['chromium', 'webkit'].map((b) => laufe(b, b, parallel)))
 if (!eigene.length)
-  ergebnisse.push(await laufe('leistung', 'chromium', ['leistung.spec.ts', '--workers', '1']))
+  ergebnisse.push(await laufe('leistung', 'chromium', ['--grep', LEISTUNG, '--workers', '1']))
 const gut = ergebnisse.every(Boolean)
 await server?.close()
 process.exit(gut ? 0 : 1)

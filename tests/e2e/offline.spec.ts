@@ -11,6 +11,7 @@ import { expect, test as basis, type Page } from '@playwright/test'
 import { LEVELS } from '../../src/levels'
 import { vollesBand } from '../../src/sim/bot'
 import { schreibeServiceWorker } from '../../tools/offline-plugin.ts'
+import { nurLokal } from './fremd'
 
 const ARTEN: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -149,6 +150,8 @@ async function neueFassung(ablage: Ablage, nr: number): Promise<string> {
   schreibeServiceWorker(ordner, 'public/sw.js')
   return ordner
 }
+
+test.skip(...nurLokal)
 
 test('die Seite lässt sich auf den Startbildschirm legen', async ({ page, ablage, konsole }) => {
   void konsole

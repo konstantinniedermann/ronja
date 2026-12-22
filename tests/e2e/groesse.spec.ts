@@ -2,6 +2,7 @@
 import { readdirSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { nurLokal } from './fremd'
 
 const dateien = () =>
   readdirSync('dist', { recursive: true, withFileTypes: true })
@@ -23,12 +24,14 @@ test('bis zum fertigen Titelbild höchstens 4 MB', async ({ page }) => {
 })
 
 test('alles zusammen höchstens 15 MB', () => {
+  test.skip(...nurLokal)
   const bytes = dateien().reduce((summe, d) => summe + statSync(d).size, 0)
   console.log(`Gesamt: ${(bytes / 1e6).toFixed(2)} MB`)
   expect(bytes).toBeLessThanOrEqual(15_000_000)
 })
 
 test('kein Bild grösser als 2048 × 2048', async ({ page }) => {
+  test.skip(...nurLokal)
   const bilder = dateien()
     .filter((d) => /\.(png|webp)$/.test(d))
     .map((d) => relative('dist', d).split(sep).join('/'))

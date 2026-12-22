@@ -29,7 +29,8 @@ function dichtesteStelle(id: LevelId): number {
   return tick
 }
 
-test.describe('auf einem langsamen Handy', () => {
+// Die Marke hält tools/e2e.mjs von den gleichzeitigen Läufen fern.
+test.describe('auf einem langsamen Handy', { tag: '@leistung' }, () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Bremse nur in Chromium')
 
   for (const id of [3, 5] as const)
