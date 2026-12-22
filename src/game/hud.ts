@@ -81,7 +81,7 @@ export class Hud {
     }
     const h = pille(0, 134)
     this.herzen.forEach((b, i) => b.setPosition(h + (27 + i * 40) * k, y))
-    const n = pille(1, 112)
+    const n = pille(1, 130)
     this.knochen.setPosition(n + 30 * k, y)
     this.zahl.setPosition(n + 54 * k, y - 1).setFontSize(30 * k)
     const p = pille(2, 144)

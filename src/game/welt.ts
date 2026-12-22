@@ -2,7 +2,7 @@
 import type Phaser from 'phaser'
 import { ROWS, TILE } from '../sim/constants'
 import { fest, kachel } from '../sim/entities'
-import type { LevelDef, TileArt, WorldId } from '../shared/types'
+import type { LevelDef, RandArt, TileArt, WorldId } from '../shared/types'
 import type { Ansicht } from './ansicht'
 import { streueDeko, streuwert, type Deko } from './deko'
 import { EBENE } from './effekte'
@@ -12,6 +12,13 @@ import { F, FX } from './zeichen'
 
 /** Wie schnell die drei Ebenen mitziehen, hinten bis vorne. */
 const TIEFE = [0.12, 0.3, 0.55]
+/**
+ * Hinterste Ebene, wo sie etwas Einmaliges zeigt: Beginn (Anteil der Bildbreite) und Tempo so gewählt, dass
+ * das Haus im Garten nie zweimal im Bild steht.
+ */
+const FERNE: Partial<Record<WorldId, { ab: number; tiefe: number }>> = { garten: { ab: -0.25, tiefe: 0.055 } }
+/** Bodenlinie der Ebenen, Anteil ihrer Höhe. Darunter zeigt die vorderste das Erdreich hinter den Lücken. */
+const BODENLINIE = 0.822
 /** Reihen unter dem Level, für hohe Bildschirme */
 const REIHEN = ROWS + 6
 const WELLE_B = 192
@@ -43,8 +50,11 @@ export class Welt {
   private readonly wasserLaeufe: { von: number; bis: number; r: number }[] = []
   private readonly wetter: Flocke[]
   private readonly art: Record<TileArt, string>
-  private readonly randLinks: string | null
-  private readonly randRechts: string | null
+  private readonly rand: Record<RandArt, string | null>
+  private readonly ferne: { ab: number; tiefe: number }
+  /** Spalten ohne Boden: Dort wird es nach unten dunkel, damit keine Lücke wie ein Weg aussieht. */
+  private readonly abgruende: { von: number; bis: number }[] = []
+  private tiefen: Phaser.GameObjects.Image[] = []
 
   constructor(
     private readonly szene: Phaser.Scene,
@@ -63,11 +73,17 @@ export class Welt {
       wasser: k('wasser'),
       eis: k('eis'),
     }
-    this.randLinks = kunst.rand('rand_links')
-    this.randRechts = kunst.rand('rand_rechts')
+    this.rand = {
+      rand_links: kunst.rand('rand_links'),
+      rand_rechts: kunst.rand('rand_rechts'),
+      rand_links_tief: kunst.rand('rand_links_tief'),
+      rand_rechts_tief: kunst.rand('rand_rechts_tief'),
+    }
+    this.ferne = FERNE[level.world] ?? { ab: 0, tiefe: TIEFE[0]! }
     this.dekoFolgen = kunst.deko()
     this.deko = streueDeko(level, this.dekoFolgen.length)
     this.sucheWasser()
+    this.sucheAbgruende()
 
     const w = WETTER[level.world]
     this.wetter = Array.from({ length: wetterAn ? w.n : 0 }, (_, i) => ({
@@ -104,12 +120,28 @@ export class Welt {
     this.wasserLaeufe.sort((a, b) => a.von - b.von)
   }
 
+  private sucheAbgruende(): void {
+    const { level } = this
+    let von = -1
+    for (let c = 0; c <= level.width; c++) {
+      const offen = c < level.width && !fest(kachel(level, ROWS - 1, c))
+      if (offen && von < 0) von = c
+      if (!offen && von >= 0) {
+        this.abgruende.push({ von, bis: c })
+        von = -1
+      }
+    }
+  }
+
   /** Nach jeder Grössenänderung. */
   richteEin(a: Ansicht): void {
-    for (const e of this.ebenen) {
+    this.ebenen.forEach((e, i) => {
       const s = a.hoehe / 1024
-      e.setSize(a.breite, a.hoehe + 1).setTileScale(s, s)
-    }
+      // Die Ferne füllt die ganze Breite, sonst stünde am Rand schon ihre Wiederholung. Die Bodenlinie bleibt.
+      const z = i === 0 ? Math.max(1, a.breite / (2048 * s)) : 1
+      e.setSize(a.breite, a.hoehe + 1).setTileScale(s * z, s * z)
+      e.tilePositionY = 1024 * BODENLINIE * (1 - 1 / z)
+    })
     const n = Math.ceil(a.breite / TILE) + 2
     while (this.spalten.length < n) this.spalten.push({ c: -1, bilder: [] })
     // Der Ring passt nur zu seiner Länge, darum alle Plätze neu belegen.
@@ -123,7 +155,8 @@ export class Welt {
     const hub = kam.ruhe - kam.y
     for (let i = 0; i < 3; i++) {
       const e = this.ebenen[i]!
-      e.tilePositionX = ((kam.x * TIEFE[i]!) / e.tileScaleX) % 2048
+      const zug = i === 0 ? this.ferne.tiefe : TIEFE[i]!
+      e.tilePositionX = ((kam.x * zug) / e.tileScaleX + (i === 0 ? this.ferne.ab * 2048 : 0)) % 2048
       e.y = i === 0 ? 0 : hub * TIEFE[i]!
     }
 
@@ -133,6 +166,7 @@ export class Welt {
       const platz = this.spalten[((c % n) + n) % n]!
       if (platz.c !== c) this.belege(platz, c)
     }
+    this.zeichneAbgruende(kam, a, hub)
     this.zeichneWasser(kam.x, a.breite, zeit)
     this.zeichneDeko(kam.x, a.breite, zeit)
 
@@ -194,8 +228,8 @@ export class Welt {
         )
         for (const seite of [-1, 1]) {
           if (fest(art(r, c + seite))) continue
-          const eigen = seite < 0 ? this.randLinks : this.randRechts
-          if (oben && eigen) setze(eigen, undefined, x, y, EBENE.kachel + 0.2)
+          const eigen = this.rand[`${seite < 0 ? 'rand_links' : 'rand_rechts'}${oben ? '' : '_tief'}`]
+          if (eigen) setze(eigen, undefined, x, y, EBENE.kachel + 0.2)
           else
             setze('klippe', '0', seite < 0 ? x : x + TILE - 16, y, EBENE.kachel + 0.1)
               .setDisplaySize(16, TILE)
@@ -204,6 +238,22 @@ export class Welt {
       }
     }
     for (let i = n; i < platz.bilder.length; i++) platz.bilder[i]!.setVisible(false)
+  }
+
+  private zeichneAbgruende(kam: Kamera, a: Ansicht, hub: number): void {
+    // Die vorderste Ebene hebt sich langsamer als die Welt; das Dunkel klebt an ihrer Bodenlinie.
+    const oben = kam.y + BODENLINIE * a.hoehe + hub * TIEFE[2]!
+    let n = 0
+    for (const { von, bis } of this.abgruende) {
+      if (bis * TILE < kam.x || von * TILE > kam.x + a.breite) continue
+      let b = this.tiefen[n]
+      if (!b) this.tiefen.push((b = this.szene.add.image(0, 0, 'abgrund', '0').setOrigin(0).setDepth(2.5)))
+      b.setPosition(von * TILE, oben)
+        .setDisplaySize((bis - von) * TILE, Math.max(1, kam.y + a.hoehe - oben + 2))
+        .setVisible(true)
+      n++
+    }
+    for (let i = n; i < this.tiefen.length; i++) this.tiefen[i]!.setVisible(false)
   }
 
   private zeichneWasser(x: number, breite: number, zeit: number): void {

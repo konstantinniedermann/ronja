@@ -1,10 +1,10 @@
 import { GAST, type LevelId } from '../../shared/types'
 import { LEVEL_VORGABEN } from '../../sim/constants'
-import { ronja, sprite } from '../bilder'
+import { ortBild, ronja, sprite } from '../bilder'
 import { h, knopf, zeichnung } from '../dom'
 import type { Profil } from '../storage'
 import { symbol } from '../symbole'
-import { LANDSCHAFT, ort } from '../szenen'
+import { LANDSCHAFT } from '../szenen'
 import { MENUE } from '../texte'
 import { avatar } from './spieler'
 
@@ -67,7 +67,7 @@ export function levelauswahl(o: {
         'aria-disabled': !offen && 'true',
         'aria-label': `${MENUE.level(id, text)}, ${offen ? MENUE.sterneVon3(anzahl) : MENUE.gesperrt}`,
       },
-      h('span', { class: 'ort-bild' }, zeichnung(ort(welt)), !offen && symbol('schloss', 'ort-schloss')),
+      h('span', { class: 'ort-bild' }, ortBild(welt), !offen && symbol('schloss', 'ort-schloss')),
       sterne && sprite(`hund_${GAST[id]}`, 'ort-gast'),
       dran && ronja('sitz', 'ort-ronja'),
       h('span', { class: 'ort-schild' }, id > 0 && h('b', {}, String(id)), text),

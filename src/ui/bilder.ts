@@ -1,5 +1,5 @@
-// Gerenderte Grafik für die Menüs. Fehlt etwas, bleibt die gezeichnete Fassung stehen.
-import type { Manifest, UiArt } from '../shared/types'
+// Gerenderte Grafik für die Menüs.
+import type { Manifest, WorldId } from '../shared/types'
 
 export const wenigBewegung = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -30,7 +30,7 @@ interface Atlas {
 
 let manifest: Promise<Teilmanifest> | undefined
 const atlanten = new Map<string, Promise<Atlas>>()
-const bereit = new Map<UiArt, string>()
+const bereit = new Map<string, string>()
 
 export function ladeManifest(): Promise<Teilmanifest> {
   manifest ??= fetch(`${ORDNER}manifest.json`)
@@ -52,39 +52,63 @@ function ladeBild(pfad: string): Promise<HTMLImageElement> {
   return bild.decode().then(() => bild)
 }
 
-/** Lädt die Symbole vor, damit sie beim Bildschirmwechsel sofort stehen. Mehrfach aufrufbar. */
-export async function ladeSymbole(): Promise<void> {
-  const { ui } = await ladeManifest()
-  const fehlend = Object.entries(ui ?? {}).filter(([name]) => !bereit.has(name as UiArt))
+/** Lädt Symbole und Ortsbilder vor, damit sie beim Bildschirmwechsel sofort stehen. Mehrfach aufrufbar. */
+export async function ladeVor(): Promise<void> {
+  const { ui, orte } = await ladeManifest()
+  const fehlend = Object.entries({ ...ui, ...orte }).filter(([name]) => !bereit.has(name))
   await Promise.all(
     fehlend.map(([name, pfad]) =>
       ladeBild(pfad).then(
-        () => bereit.set(name as UiArt, ORDNER + pfad),
+        () => bereit.set(name, ORDNER + pfad),
         () => {},
       ),
     ),
   )
 }
 
-export const symbolBild = (name: string): string | undefined => bereit.get(name as UiArt)
+export const symbolBild = (name: string): string | undefined => bereit.get(name)
 
-/** Setzt ein Bild ein, sobald es geladen ist; sonst bleibt `ersatz` sichtbar. */
-export function bildMitErsatz(waehle: (m: Teilmanifest) => string | undefined, ersatz: Node): HTMLDivElement {
+/** Bild aus dem Manifest; bis es geladen ist, bleibt die Fläche leer. */
+function bild(klasse: string, waehle: (m: Teilmanifest) => string | undefined): HTMLDivElement {
   const el = document.createElement('div')
-  el.className = 'bild'
-  el.append(ersatz)
+  el.className = `bild ${klasse}`
   void ladeManifest()
     .then((m) => {
       const pfad = waehle(m)
       return pfad ? ladeBild(pfad) : undefined
     })
-    .then((bild) => {
-      if (!bild) return
-      bild.alt = ''
-      el.replaceChildren(bild)
+    .then((geladen) => {
+      if (!geladen) return
+      geladen.alt = ''
+      el.append(geladen)
     })
     .catch(() => {})
   return el
+}
+
+/** Rundbild eines Orts. Schon vorgeladen steht es ohne Verzögerung. */
+export function ortBild(welt: WorldId): HTMLDivElement {
+  const da = bereit.get(welt)
+  if (!da) return bild('ort-foto', (m) => m.orte?.[welt])
+  const el = document.createElement('div')
+  el.className = 'bild ort-foto'
+  const img = new Image()
+  img.decoding = 'sync'
+  img.src = da
+  img.alt = ''
+  el.append(img)
+  return el
+}
+
+/** Bild `nr` der Geschichte; das nächste lädt schon im Hintergrund. */
+export function geschichtsBild(nr: number): HTMLDivElement {
+  void ladeManifest()
+    .then(async (m) => {
+      const naechstes = m.story?.[nr + 1]
+      if (naechstes) await ladeBild(naechstes)
+    })
+    .catch(() => {})
+  return bild('comic-bild', (m) => m.story?.[nr])
 }
 
 function ladeAtlas(pfad: string): Promise<Atlas> {

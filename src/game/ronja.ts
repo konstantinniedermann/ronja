@@ -1,6 +1,6 @@
 // Ronja: Bildfolge, Quetschen und Strecken, Schatten, Sturz und Umarmung.
 import type Phaser from 'phaser'
-import { HUG_TICKS, HZ, MAX_FALL, ROWS, SIZE, SPIN_TICKS, TILE } from '../sim/constants'
+import { HUG_TICKS, HZ, INVULNERABLE_TICKS, MAX_FALL, ROWS, SIZE, SPIN_TICKS, TILE } from '../sim/constants'
 import { fest, kachel } from '../sim/entities'
 import type { LevelDef, PlayerAnim, SimState } from '../shared/types'
 import { EBENE } from './effekte'
@@ -13,7 +13,9 @@ const STEIFE = 420
 const DAEMPFUNG = 17
 /** Bei diesem Lauftempo spielt die Laufanimation in ihrer eigenen Geschwindigkeit. */
 const LAUFTEMPO = 300
-const ARM_HOEHE = { checkpoint: 44, ziel: 26 }
+const ARM_HOEHE = { checkpoint: 32, ziel: 26 }
+/** So lange nach einem Treffer bleibt sie voll sichtbar, damit man den Schreck sieht. */
+const SCHRECK_TICKS = 18
 const ARTEN: PlayerAnim[] = ['lauf', 'sprung', 'fall', 'pirouette', 'sitz', 'schmusen', 'treffer']
 
 export class RonjaBild {
@@ -103,12 +105,13 @@ export class RonjaBild {
       const rein = Math.min(1, seit / IN_DIE_ARME)
       const raus = ziel ? 1 : Math.min(1, (s.hugTicks - anteil) / LOSLASSEN)
       const h = ziel ? ARM_HOEHE.ziel : ARM_HOEHE.checkpoint
-      hoch = h * Math.min(rein, raus) + Math.sin(rein * Math.PI) * 26
+      hoch = h * Math.min(rein, raus) + Math.sin(rein * Math.PI) * 20
       gross = 1 - 0.25 * Math.min(rein, raus)
       alpha = Math.max(1 - Math.max(0, (seit - IN_DIE_ARME + 2) / 6), ziel ? 0 : 1 - raus)
       alpha = Math.min(1, Math.max(0, alpha))
     } else if (p.invulnerable === 0) this.blinkt = false
-    else if (this.blinkt && p.invulnerable % 12 < 6) alpha = 0.4
+    else if (this.blinkt && p.invulnerable < INVULNERABLE_TICKS - SCHRECK_TICKS && p.invulnerable % 12 < 6)
+      alpha = 0.4
 
     const inLuft = !p.onGround && p.anim !== 'pirouette' && p.anim !== 'schmusen'
     const soll = inLuft ? (Math.max(-MAX_FALL, Math.min(MAX_FALL, p.vy)) / MAX_FALL) * 0.2 : 0

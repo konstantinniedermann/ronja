@@ -53,7 +53,7 @@ export const MENUE = {
 
   /** Drei Bilder am Anfang, eines am Schluss. */
   bilder: [
-    'Ronja liegt auf dem Sofa und schaut hinaus.',
+    'Ronja sitzt auf dem Sofa und schaut hinaus.',
     'Da hauen die Geräte mit ihrer Kuscheldecke ab!',
     'Na wartet, Ronja saust hinterher!',
     'Die Decke ist zurück, und die ganze Familie feiert mit!',

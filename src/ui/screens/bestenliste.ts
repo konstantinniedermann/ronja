@@ -1,10 +1,10 @@
 import type { LevelId } from '../../shared/types'
 import { LEVEL_VORGABEN } from '../../sim/constants'
 import { rangliste } from '../bestenliste'
-import { h, knopf, zahl, zeichnung } from '../dom'
+import { ortBild } from '../bilder'
+import { h, knopf, zahl } from '../dom'
 import type { Save } from '../storage'
 import { symbol } from '../symbole'
-import { ort } from '../szenen'
 import { MENUE } from '../texte'
 import { avatar } from './spieler'
 
@@ -25,7 +25,7 @@ export function bestenliste(o: {
     const el = h(
       'button',
       { type: 'button', class: 'reiter', role: 'tab', 'aria-controls': 'rangliste' },
-      welt ? h('span', { class: 'reiter-bild' }, zeichnung(ort(welt))) : symbol('pokal', 'reiter-bild'),
+      welt ? h('span', { class: 'reiter-bild' }, ortBild(welt)) : symbol('pokal', 'reiter-bild'),
       h('span', {}, welt ? MENUE.orte[welt].name : MENUE.gesamt),
     )
     el.addEventListener('click', () => zeige(a))

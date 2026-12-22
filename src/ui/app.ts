@@ -5,7 +5,7 @@ import { stars } from '../shared/score'
 import type { LevelDef, LevelId, RunResult } from '../shared/types'
 import { LEVEL_VORGABEN } from '../sim/constants'
 import { benenne, eintragen, pruefeNick } from './bestenliste'
-import { ladeSymbole, wenigBewegung } from './bilder'
+import { ladeVor, wenigBewegung } from './bilder'
 import { h, knopf, spaeter, zahl } from './dom'
 import { hoereAufInstallation } from './homescreen'
 import { bestenliste } from './screens/bestenliste'
@@ -29,18 +29,10 @@ export interface Anschluesse {
   sofort?: boolean
 }
 
-// VERDRAHTUNG (Task 9): `import.meta.glob` baut auch, solange die Dateien fehlen, und findet sie von
-// selbst, sobald es sie gibt. Phaser bleibt so ausserhalb des Titelbild-Pakets.
-const SPIEL = import.meta.glob<{ startGame: StartGame }>('../game/main.ts')
-const LEVELS = import.meta.glob<{ LEVELS: Levels }>('../levels/index.ts')
-async function modul<T>(fund: Record<string, () => Promise<T>>): Promise<T> {
-  const lade = Object.values(fund)[0]
-  if (!lade) throw new Error('Modul fehlt')
-  return lade()
-}
+// Erst beim Spielen geladen: So bleibt Phaser ausserhalb des Pakets für das Titelbild.
 const STANDARD: Anschluesse = {
-  ladeSpiel: async () => (await modul(SPIEL)).startGame,
-  ladeLevels: async () => (await modul(LEVELS)).LEVELS,
+  ladeSpiel: async () => (await import('../game/main')).startGame,
+  ladeLevels: async () => (await import('../levels/index')).LEVELS,
 }
 
 const UEBERGANG_MS = 450
@@ -195,7 +187,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
 
   // --- Menüs --------------------------------------------------------------------------------------
   function zeigeTitel() {
-    void ladeSymbole()
+    void ladeVor()
     audio.music('haus')
     const { storySeen } = storage.get()
     zeige(
@@ -219,7 +211,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   }
 
   function zeigeLevels() {
-    void ladeSymbole()
+    void ladeVor()
     verlasseSpiel()
     zeige(
       levelauswahl({

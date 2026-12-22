@@ -1,10 +1,9 @@
 import { audio } from '../../audio/audio'
 import { punkteTeile, stars, type PunkteArt } from '../../shared/score'
 import { GAST, type LevelDef, type RunResult } from '../../shared/types'
-import { ronja, sprite, wenigBewegung } from '../bilder'
-import { h, knopf, spaeter, zahl, zeichnung } from '../dom'
+import { ortBild, ronja, sprite, wenigBewegung } from '../bilder'
+import { h, knopf, spaeter, zahl } from '../dom'
 import { symbol, type SymbolName } from '../symbole'
-import { ort } from '../szenen'
 import { MENUE } from '../texte'
 
 export interface ResultatDaten {
@@ -81,7 +80,7 @@ export function resultat(o: {
     h(
       'div',
       { class: 'resultat-figur' },
-      h('div', { class: 'medaillon' }, zeichnung(ort(level.world))),
+      h('div', { class: 'medaillon' }, ortBild(level.world)),
       sprite(`hund_${gast}`, 'gast'),
       ronja('schmusen'),
       h('p', { class: 'band' }, MENUE.gastFreut(gast[0]!.toUpperCase() + gast.slice(1))),

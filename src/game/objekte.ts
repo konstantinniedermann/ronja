@@ -336,7 +336,7 @@ export class Objekte {
       // Die Kuscheldecke fliegt auf den Schoss.
       const t = Math.min(1, this.feier / 0.8)
       this.decke
-        .setPosition(x - 112 + 110 * t, y - 2 * t - Math.sin(t * Math.PI) * 90)
+        .setPosition(x - 112 + 122 * t, y - 18 * t - Math.sin(t * Math.PI) * 90)
         .setScale(S * (1 - 0.2 * t))
         .setRotation(Math.sin(t * Math.PI) * 0.5)
         .setDepth(EBENE.effekt)

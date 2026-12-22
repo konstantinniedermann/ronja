@@ -162,6 +162,15 @@ export function zeichenAnlegen(t: Phaser.Textures.TextureManager): void {
     s.fillStyle = g
     s.fillRect(0, 0, 128, 128)
   })
+  // Lücken: nach unten immer dunkler
+  bogen(t, 'abgrund', 8, 128, 1, (s) => {
+    const g = s.createLinearGradient(0, 0, 0, 128)
+    g.addColorStop(0, 'rgba(38,26,48,.5)')
+    g.addColorStop(0.45, 'rgba(38,26,48,.86)')
+    g.addColorStop(1, 'rgba(38,26,48,.98)')
+    s.fillStyle = g
+    s.fillRect(0, 0, 8, 128)
+  })
   bogen(t, 'klippe', 32, 96, 1, (s) => {
     const g = s.createLinearGradient(0, 0, 32, 0)
     g.addColorStop(0, 'rgba(35,22,45,.55)')

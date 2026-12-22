@@ -1,0 +1,494 @@
+// Bildschirmfotos von allem, was man im Spiel sieht, zum Durchsehen von Hand.
+//   node tools/schau.mjs <Zielordner> [Filter ...]
+// Filter: Teile von Namen, z. B. menue, level3, bewegung, notch, 844. Ohne Filter kommt alles.
+// Je Gruppe entsteht ein Kontaktbogen `bogen-*.png`. RONJA_URL nimmt eine laufende Seite statt eines neuen Baus.
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { chromium } from '@playwright/test'
+import { preview, runnerImport } from 'vite'
+
+const GROESSEN = [
+  [667, 375],
+  [844, 390],
+  [915, 412],
+]
+/** Ein Bild je so viele Weltpixel, damit jeder Levelabschnitt vorkommt. */
+const STRECKE = 900
+const GLEICHZEITIG = 7
+
+const lade = async (datei) => (await runnerImport(`./${datei}`, { logLevel: 'error' })).module
+const { bandFuer } = await lade('tests/e2e/baender.ts')
+const { LEVELS } = await lade('src/levels/index.ts')
+const { spieleBand } = await lade('src/sim/bot.ts')
+
+// Kindprozess: nur ein Band rechnen, damit die sechs Levels gleichzeitig laufen.
+if (process.argv[2] === '--band') {
+  bandFuer(Number(process.argv[3]))
+  process.exit(0)
+}
+const [ordner, ...filter] = process.argv.slice(2)
+if (!ordner) {
+  console.error('Aufruf: node tools/schau.mjs <Zielordner> [Filter ...]')
+  process.exit(1)
+}
+const ziel = resolve(ordner)
+mkdirSync(ziel, { recursive: true })
+
+const start = Date.now()
+await Promise.all(
+  [0, 1, 2, 3, 4, 5].map(
+    (id) =>
+      new Promise((ok) =>
+        spawn(process.execPath, [import.meta.filename, '--band', id], { stdio: 'inherit' }).on('close', ok),
+      ),
+  ),
+)
+
+let url = process.env.RONJA_URL
+let server
+if (!url) {
+  if (spawnSync('npm', ['run', 'build', '--silent'], { stdio: 'ignore' }).status !== 0) {
+    console.error('Der Bau ist gescheitert.')
+    process.exit(1)
+  }
+  const port = Number(process.env.RONJA_PORT ?? 4173)
+  server = await preview({ base: '/ronja/', logLevel: 'error', preview: { port, strictPort: true } })
+  url = `http://localhost:${port}/ronja/`
+}
+
+// --- Was gezeigt wird ----------------------------------------------------------------------------
+
+const sterne = (n) => [true, n > 1, n > 2]
+const profil = (nick, unlocked, punkte) => ({
+  nick,
+  unlocked,
+  stars: Object.fromEntries(punkte.map((_, i) => [i, sterne(1 + ((i + nick.length) % 3))])),
+  best: Object.fromEntries(punkte.map((p, i) => [i, { score: p, at: i + 1 }]).slice(1)),
+})
+const NEU = null
+const MITTE = stand([profil('Mia', 3, [0, 2406, 2890])])
+const VIELE = stand([
+  profil('Mia', 5, [0, 2406, 2890, 3120, 4015, 5230]),
+  profil('Tom', 5, [0, 2210, 2960, 2980, 3890]),
+  profil('Grossmami', 3, [0, 1840, 2100]),
+  profil('Maximilian12', 4, [0, 1990, 2330, 2510]),
+  profil('Zoë', 2, [0, 1205]),
+  profil('Papa', 5, [0, 2300, 2700, 3000, 3700, 4900]),
+  profil('Lia', 2, [0, 900]),
+  profil('Ben', 3, [0, 1500, 1600]),
+  profil('Nina', 3, [0, 1700, 1750]),
+  profil('Onkel Fritz', 2, [0, 1100]),
+])
+const OHNE = stand([profil('', 1, [0])])
+function stand(profile) {
+  return { version: 1, aktiv: 0, sound: true, storySeen: true, profile }
+}
+
+const knopf = (page, name) => page.getByRole('button', { name, exact: true }).last()
+const ruhe = (page, ms = 700) => page.waitForTimeout(ms)
+const zuLevels = async (page) => {
+  await knopf(page, 'Spielen').click()
+  await ruhe(page, 900)
+}
+const insLevel = async (page, id) => {
+  await zuLevels(page)
+  await page.locator(`.schirm:not(.geht) [data-level="${id}"]`).click()
+  await page.waitForFunction(() => window.__ronja.zustand()?.tick > 30, null, { timeout: 30_000 })
+}
+/** Menüwege: Speicherstand und Folge von Schritten; `foto(name)` nimmt auf. */
+const MENUES = {
+  start: [
+    NEU,
+    async (page, foto) => {
+      await foto('titel-neu')
+      await knopf(page, 'Spielen').click()
+      for (const nr of [1, 2, 3]) {
+        await ruhe(page, 900)
+        await foto(`geschichte-${nr}`)
+        await knopf(page, 'Weiter').click()
+      }
+      await page.waitForTimeout(350)
+      await foto('laden')
+      await page.waitForFunction(() => window.__ronja.zustand()?.tick > 40)
+      await foto('tutorial-start')
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+      await ruhe(page)
+      await foto('pause-tutorial')
+    },
+  ],
+  auswahl: [
+    MITTE,
+    async (page, foto) => {
+      await foto('titel')
+      await zuLevels(page)
+      await foto('levelauswahl')
+      await page.locator('.schirm:not(.geht) [data-level="5"]').click({ force: true })
+      await page.waitForTimeout(400)
+      await foto('levelauswahl-gesperrt')
+      await page.getByRole('button', { name: /Spieler wechseln/ }).click()
+      await ruhe(page)
+      await foto('spielerwahl-einer')
+    },
+  ],
+  bestenliste: [
+    VIELE,
+    async (page, foto) => {
+      await knopf(page, 'Bestenliste').click()
+      await ruhe(page, 900)
+      await foto('bestenliste-gesamt')
+      await page.getByRole('tab', { name: 'Bach' }).click()
+      await foto('bestenliste-bach')
+      await knopf(page, 'Zurück').click()
+      await ruhe(page)
+      await zuLevels(page)
+      await foto('levelauswahl-alles')
+      await page.getByRole('button', { name: /Spieler wechseln/ }).click()
+      await ruhe(page)
+      await foto('spielerwahl')
+      await knopf(page, 'Neuer Name').click()
+      await ruhe(page)
+      await foto('spitzname')
+    },
+  ],
+  leer: [
+    OHNE,
+    async (page, foto) => {
+      await knopf(page, 'Bestenliste').click()
+      await ruhe(page, 900)
+      await foto('bestenliste-leer')
+      await knopf(page, 'Zurück').click()
+      await ruhe(page)
+      await insLevel(page, 1)
+      await page.evaluate(() => {
+        window.__ronja.spieleBand(1, [])
+        window.__ronja.tempo(5)
+      })
+      await page.getByRole('dialog', { name: 'Autsch!' }).waitFor({ timeout: 40_000 })
+      await ruhe(page, 1200)
+      await foto('nochmal')
+    },
+  ],
+  resultat: [OHNE, resultate([1])],
+  tutorialfertig: [stand([profil('', 0, [])]), resultate([0])],
+  schluss: [VIELE, resultate([5])],
+  hochformat: [
+    MITTE,
+    async (page, foto) => {
+      const { width, height } = page.viewportSize()
+      await page.setViewportSize({ width: height, height: width })
+      await ruhe(page)
+      await foto('drehen')
+    },
+  ],
+}
+function resultate(ids) {
+  return async (page, foto) => {
+    for (const id of ids) {
+      await insLevel(page, id)
+      await page.evaluate(
+        ([i, b]) => {
+          window.__ronja.spieleBand(i, b)
+          window.__ronja.tempo(8)
+        },
+        [id, bandFuer(id)],
+      )
+      if (id === 5) {
+        await page.locator('.geschichte').waitFor({ timeout: 60_000 })
+        await ruhe(page, 1000)
+        await foto('schlussbild')
+        await knopf(page, 'Weiter').click()
+      }
+      await page.locator('.resultat').waitFor({ timeout: 60_000 })
+      await ruhe(page, 900)
+      await foto(`resultat-${id}-anfang`)
+      await ruhe(page, 4500)
+      await foto(`resultat-${id}`)
+      if (id !== 1) return
+      await knopf(page, 'Weiter').click()
+      await ruhe(page)
+      await foto('namensfrage')
+    }
+  }
+}
+
+/** Alle Haltepunkte eines Levels: Name und Tick. */
+function haltepunkte(id, jedeStrecke) {
+  const band = bandFuer(id)
+  const punkte = []
+  const gesehen = new Set()
+  const nach = { sprung: 12, pirouette: 9, ko: 10, checkpoint: 32, sofa: 14, kissen: 12 }
+  let naechste = 300
+  spieleBand(LEVELS[id], band, undefined, (s) => {
+    for (const e of s.events)
+      if (nach[e.type] && !gesehen.has(e.type)) {
+        gesehen.add(e.type)
+        punkte.push([e.type, s.tick + nach[e.type]])
+      }
+    const abstand = jedeStrecke ? STRECKE : (LEVELS[id].width * 48) / 4
+    if (s.player.x >= naechste) {
+      punkte.push([`x${Math.round(s.player.x / 48)}`, s.tick])
+      naechste += abstand
+    }
+    if (s.status === 'ziel' && !gesehen.has('ziel')) {
+      gesehen.add('ziel')
+      punkte.push(['ziel', s.tick])
+    }
+  })
+  punkte.sort((a, b) => a[1] - b[1])
+  return { band, punkte: punkte.filter((p, i) => i === 0 || p[1] - punkte[i - 1][1] > 6 || p[0] === 'ziel') }
+}
+/** Ein Band, das zu früh aufhört, bis es kracht: Treffer oder Sturz. */
+function unfall(id, art) {
+  const band = bandFuer(id)
+  for (let n = 120; n < band.length; n += 40) {
+    const kurz = [...band.slice(0, n), ...Array(500).fill(false)]
+    let tick = 0
+    let erstes = ''
+    spieleBand(LEVELS[id], kurz, undefined, (s) => {
+      for (const e of s.events)
+        if (!erstes && (e.type === 'treffer' || e.type === 'sturz')) [erstes, tick] = [e.type, s.tick]
+    })
+    if (erstes === art) return { band: kurz, tick }
+  }
+  return null
+}
+
+const spieleBis = (page, tick) =>
+  page.evaluate(
+    (t) =>
+      new Promise((ok) => {
+        const los = performance.now()
+        const bild = () => {
+          const s = window.__ronja.zustand()
+          const fehlt = t - (s?.tick ?? 0)
+          if (s && fehlt <= 0) {
+            window.__ronja.tempo(0.05)
+            requestAnimationFrame(() => requestAnimationFrame(() => ok(s.tick)))
+            return
+          }
+          if (performance.now() - los > 60_000) return ok(-1)
+          window.__ronja.tempo(Math.min(8, Math.max(0.4, fehlt / 9)))
+          requestAnimationFrame(bild)
+        }
+        bild()
+      }),
+    tick,
+  )
+const spieleAb = (page, id, band) =>
+  page.evaluate(
+    ([i, b]) => {
+      window.__ronja.tempo(1)
+      window.__ronja.spieleBand(i, b)
+      // Erst wenn das alte Level weg ist, gelten die Ticks.
+      return new Promise((ok) => {
+        const bild = () => (window.__ronja.zustand() ? requestAnimationFrame(bild) : ok())
+        bild()
+      })
+    },
+    [id, band],
+  )
+
+const auftraege = []
+const passt = (name) => filter.every((f) => name.includes(f))
+for (const [b, h] of GROESSEN) {
+  for (const [name, [speicher, tun]] of Object.entries(MENUES)) {
+    const gruppe = `menue-${b}`
+    if (passt(`${gruppe}-${name}`))
+      auftraege.push({ gruppe, b, h, speicher, tun, zuerst: name === 'schluss' })
+  }
+  for (const id of [0, 1, 2, 3, 4, 5]) {
+    const gruppe = `level${id}-${b}`
+    if (!passt(gruppe)) continue
+    auftraege.push({
+      gruppe,
+      b,
+      h,
+      speicher: VIELE,
+      zuerst: b === 844,
+      async tun(page, foto) {
+        const { band, punkte } = haltepunkte(id, b === 844)
+        await insLevel(page, id)
+        await spieleAb(page, id, band)
+        for (const [name, tick] of punkte) {
+          if (name === 'ziel') {
+            await page.evaluate(() => window.__ronja.tempo(1))
+            await page.waitForFunction(() => window.__ronja.zustand().status === 'ziel')
+            await page.evaluate(() => window.__ronja.tempo(0.1))
+          } else await spieleBis(page, tick)
+          await foto(name)
+        }
+        for (const art of ['treffer', 'sturz']) {
+          const u = unfall(id, art)
+          if (!u) continue
+          await insLevelWieder(page, id)
+          await spieleAb(page, id, u.band)
+          await spieleBis(page, u.tick)
+          await page.evaluate(() => window.__ronja.tempo(0.3))
+          await page.waitForTimeout(250)
+          await foto(art)
+        }
+      },
+    })
+  }
+}
+/** Nach dem Ziel zeigt die App das Resultat; für den nächsten Lauf muss sie wieder im Spiel sein. */
+async function insLevelWieder(page, id) {
+  await page.goto(`${url}?test`)
+  await insLevel(page, id)
+}
+
+/** Bildfolgen: alle zwei Ticks ein Ausschnitt um Ronja. */
+const FOLGEN = [
+  ['lauf', 1, null, 40, 14, 1],
+  ['sprung', 1, 'sprung', -2, 24, 2],
+  ['pirouette', 0, 'pirouette', -2, 18, 2],
+  ['ko', 1, 'ko', -3, 16, 2],
+  ['umarmung', 1, 'checkpoint', -4, 36, 2],
+  ['umarmung-berge', 5, 'checkpoint', -4, 36, 2],
+  ['ziel', 0, 'ziel', -8, 24, 3],
+  ['ziel-berge', 5, 'ziel', -8, 24, 3],
+  ['weste', 3, 'sprung', -2, 24, 2],
+]
+for (const [name, id, ereignis, ab, n, schritt] of FOLGEN) {
+  const gruppe = `bewegung-${name}`
+  if (!passt(`${gruppe}-844`)) continue
+  auftraege.push({
+    gruppe,
+    b: 844,
+    h: 390,
+    speicher: VIELE,
+    schmal: true,
+    async tun(page, foto) {
+      const band = bandFuer(id)
+      let tick = 0
+      spieleBand(LEVELS[id], band, undefined, (s) => {
+        if (!tick && (!ereignis || s.events.some((e) => e.type === ereignis))) tick = s.tick
+      })
+      await insLevel(page, id)
+      await spieleAb(page, id, band)
+      for (let i = 0; i < n; i++) {
+        const t = tick + ab + i * schritt
+        if (ereignis === 'ziel' && t >= tick) {
+          await page.evaluate(() => window.__ronja.tempo(1))
+          await page.waitForTimeout(50)
+          await page.evaluate(() => window.__ronja.tempo(0.05))
+        } else await spieleBis(page, t)
+        await foto(String(i).padStart(2, '0'), { x: 90, y: 60, width: 330, height: 330 })
+      }
+    },
+  })
+}
+if (passt('notch-844'))
+  for (const [name, seiten] of [
+    ['links', { left: 47, right: 47, bottom: 21, top: 0 }],
+    ['pixel', { left: 36, right: 0, bottom: 16, top: 0 }],
+  ])
+    auftraege.push({
+      gruppe: 'notch-844',
+      b: 844,
+      h: 390,
+      speicher: VIELE,
+      notch: seiten,
+      async tun(page, foto) {
+        await foto(`${name}-titel`)
+        await zuLevels(page)
+        await foto(`${name}-auswahl`)
+        await page.locator('.schirm:not(.geht) [data-level="1"]').click()
+        await page.waitForFunction(() => window.__ronja.zustand()?.tick > 100)
+        await foto(`${name}-spiel`)
+        await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+        await ruhe(page)
+        await foto(`${name}-pause`)
+        await page.evaluate((b) => window.__ronja.spieleBand(1, b), bandFuer(1))
+        await knopf(page, 'Weiterspielen').click()
+        await page.evaluate(() => window.__ronja.tempo(8))
+        await page.locator('.resultat').waitFor({ timeout: 60_000 })
+        await ruhe(page, 5000)
+        await foto(`${name}-resultat`)
+        await knopf(page, 'Bestenliste').click()
+        await ruhe(page, 900)
+        await foto(`${name}-bestenliste`)
+      },
+    })
+
+// --- Aufnehmen -----------------------------------------------------------------------------------
+
+const boegen = new Map()
+const meldungen = []
+async function nimmAuf(a) {
+  const browser = await chromium.launch({ args: ['--use-angle=metal', '--ignore-gpu-blocklist'] })
+  const dichte = a.schmal ? 1 : 1.5
+  const page = await browser.newPage({
+    viewport: { width: a.b, height: a.h },
+    deviceScaleFactor: dichte,
+    hasTouch: true,
+  })
+  page.setDefaultTimeout(30_000)
+  const melde = (text) => meldungen.push(`${a.gruppe}: ${text}`)
+  page.on('pageerror', (e) => melde(e.message))
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && melde(m.text()))
+  if (a.notch) {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: a.notch })
+  }
+  if (a.speicher)
+    await page.addInitScript((s) => {
+      if (!localStorage.getItem('ronja')) localStorage.setItem('ronja', JSON.stringify(s))
+    }, a.speicher)
+  await page.goto(`${url}?test`)
+  await page.waitForFunction(() => window.__ronja)
+  await ruhe(page, 1000)
+  const foto = async (name, clip) => {
+    const datei = join(ziel, `${a.gruppe}-${name}.png`)
+    await page.screenshot({ path: datei, clip })
+    if (!boegen.has(a.gruppe)) boegen.set(a.gruppe, { schmal: a.schmal, bilder: [] })
+    boegen.get(a.gruppe).bilder.push([name, datei])
+  }
+  try {
+    await a.tun(page, foto)
+  } catch (e) {
+    melde(`abgebrochen: ${String(e).split('\n')[0]}`)
+  }
+  await browser.close()
+}
+const schlange = [...auftraege.filter((a) => a.zuerst), ...auftraege.filter((a) => !a.zuerst)]
+await Promise.all(
+  Array.from({ length: GLEICHZEITIG }, async () => {
+    while (schlange.length) await nimmAuf(schlange.shift())
+  }),
+)
+
+// --- Kontaktbögen --------------------------------------------------------------------------------
+
+const browser = await chromium.launch()
+const page = await browser.newPage()
+for (const [gruppe, { schmal, bilder }] of boegen) {
+  const spalten = schmal ? 6 : 2
+  const breite = schmal ? 300 : 800
+  const jeBogen = schmal ? 36 : 8
+  for (let i = 0; i < bilder.length; i += jeBogen) {
+    const teil = bilder.slice(i, i + jeBogen)
+    const html = teil
+      .map(([n, d]) => `<figure><img src="${pathToFileURL(d)}"><figcaption>${n}</figcaption></figure>`)
+      .join('')
+    const seite = join(ziel, 'bogen.html')
+    writeFileSync(
+      seite,
+      `<meta charset=utf-8><style>body{margin:0;background:#222;display:grid;gap:4px;grid-template-columns:repeat(${spalten},${breite}px)}
+      figure{margin:0;position:relative}img{width:100%;display:block}figcaption{position:absolute;bottom:0;left:0;background:#000c;color:#fff;font:14px sans-serif;padding:2px 6px}</style>${html}`,
+    )
+    await page.setViewportSize({ width: spalten * (breite + 4) - 4, height: 100 })
+    await page.goto(pathToFileURL(seite).href)
+    await page.screenshot({ path: join(ziel, `bogen-${gruppe}-${i / jeBogen + 1}.png`), fullPage: true })
+  }
+}
+await browser.close()
+rmSync(join(ziel, 'bogen.html'), { force: true })
+await server?.close()
+
+const anzahl = [...boegen.values()].reduce((n, b) => n + b.bilder.length, 0)
+console.log(`${anzahl} Bilder in ${Math.round((Date.now() - start) / 1000)} s: ${ziel}`)
+for (const m of new Set(meldungen)) console.log(m)
+process.exit(meldungen.length ? 1 : 0)

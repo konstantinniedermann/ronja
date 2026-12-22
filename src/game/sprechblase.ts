@@ -118,7 +118,14 @@ export class Sprechblase {
   private zeige(textKey: string): void {
     const text = HINWEISE[textKey]
     if (!text) return
-    this.text.setText(text)
+    this.text.setWordWrapWidth(TEXTBREITE).setText(text)
+    // Zeilen ähnlich lang statt eines einzelnen Worts am Schluss.
+    const hoch = this.text.height
+    for (let b = this.text.width - 12; b > 120; b -= 12)
+      if (this.text.setWordWrapWidth(b).height > hoch) {
+        this.text.setWordWrapWidth(b + 12)
+        break
+      }
     this.breite = this.text.width + INNEN * 2
     this.hoehe = this.text.height + INNEN * 1.4
     this.grund.setSize(this.breite * 2, this.hoehe * 2)

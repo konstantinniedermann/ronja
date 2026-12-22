@@ -1,10 +1,9 @@
 // Was über dem laufenden Spiel liegt: Laden, Pause, «Nochmal!», Ladefehler.
 import type { LevelId } from '../../shared/types'
 import { LEVEL_VORGABEN } from '../../sim/constants'
-import { ronja } from '../bilder'
-import { h, knopf, zeichnung } from '../dom'
+import { ortBild, ronja } from '../bilder'
+import { h, knopf } from '../dom'
 import { symbol } from '../symbole'
-import { ort } from '../szenen'
 import { MENUE } from '../texte'
 
 export interface Ladeschirm {
@@ -24,7 +23,7 @@ export function laden(id: LevelId, zurueck: () => void): Ladeschirm {
     'section',
     { class: 'schirm laden', 'data-welt': welt, 'aria-label': MENUE.orte[welt].name },
     h('div', { class: 'strahlen' }),
-    h('div', { class: 'medaillon' }, zeichnung(ort(welt)), ronja('lauf')),
+    h('div', { class: 'medaillon' }, ortBild(welt), ronja('lauf')),
     h('h2', {}, MENUE.orte[welt].name),
     pfoten,
     h('div', { class: 'ecke-links' }, knopf(MENUE.zurueck, zurueck, { symbol: 'zurueck', rund: true })),

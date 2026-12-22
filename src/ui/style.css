@@ -242,9 +242,6 @@ input {
   outline: 3px solid var(--tinte);
   box-shadow: 0 0.35rem 0 3px var(--tinte);
 }
-.medaillon .zeichnung {
-  height: 100%;
-}
 .band {
   display: inline-block;
   padding: 0.25rem 1rem 0.3rem;
@@ -510,6 +507,7 @@ input {
   gap: 0.9rem;
 }
 .comic-text {
+  text-wrap: balance;
   flex: 1;
   padding: 0.7rem 0.6rem 0.8rem;
   border: 3px solid var(--tinte);
@@ -627,10 +625,6 @@ input {
   box-shadow: 0 0.3rem 0 3px var(--tinte);
   transition: translate 0.08s;
 }
-.ort-bild .zeichnung {
-  height: 100%;
-  --strich: 1.6px;
-}
 .ort:active .ort-bild {
   translate: 0 0.25rem;
 }
@@ -662,7 +656,7 @@ input {
 .ort-sterne .symbol:nth-child(2) {
   translate: 0 0.2rem;
 }
-.ort.zu .ort-bild .zeichnung {
+.ort.zu .ort-foto {
   filter: grayscale(0.65) brightness(0.82);
 }
 .ort.zu .ort-sterne {
@@ -885,6 +879,7 @@ input {
   animation: wackeln 0.35s;
 }
 .name-hinweis {
+  text-wrap: balance;
   min-height: 1.6rem;
   font-size: 0.95rem;
 }
@@ -1165,10 +1160,6 @@ input {
   border: 2px solid var(--tinte);
   border-radius: 50%;
 }
-.reiter-bild .zeichnung {
-  height: 100%;
-  --strich: 0.7px;
-}
 .rangliste {
   display: flex;
   flex: 1;
@@ -1245,6 +1236,8 @@ input {
   outline: 0.25rem solid #fff;
 }
 .restliste {
+  align-self: flex-end;
+  max-height: 100%;
   display: flex;
   flex: 0 1 20rem;
   flex-direction: column;

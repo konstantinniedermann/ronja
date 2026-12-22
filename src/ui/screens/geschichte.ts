@@ -1,11 +1,10 @@
 import type { WorldId } from '../../shared/types'
-import { bildMitErsatz } from '../bilder'
-import { h, knopf, zeichnung } from '../dom'
+import { geschichtsBild } from '../bilder'
+import { h, knopf } from '../dom'
 import { symbol } from '../symbole'
-import { ortBreit } from '../szenen'
 import { MENUE } from '../texte'
 
-/** Farbwelt je Bild, und was steht, bis das gerenderte Bild da ist. */
+/** Farbwelt je Bild. */
 const STIMMUNG: readonly WorldId[] = ['haus', 'garten', 'wald', 'dorf']
 export const ANFANG = [0, 1, 2]
 export const SCHLUSS = [3]
@@ -46,9 +45,7 @@ export function geschichte(nummern: readonly number[], fertig: () => void): HTML
   function zeige() {
     const nr = nummern[i]!
     el.dataset.welt = STIMMUNG[nr]
-    const bild = bildMitErsatz((m) => m.story?.[nr], zeichnung(ortBreit(STIMMUNG[nr]!)))
-    bild.classList.add('comic-bild')
-    rahmen.replaceChildren(bild)
+    rahmen.replaceChildren(geschichtsBild(nr))
     text.textContent = MENUE.bilder[nr]!
     punkte.setAttribute('aria-label', MENUE.bildNr(i + 1, nummern.length))
     for (const [k, p] of [...punkte.children].entries()) p.classList.toggle('an', k <= i)

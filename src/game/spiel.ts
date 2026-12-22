@@ -397,7 +397,8 @@ export class SpielSzene extends Phaser.Scene {
     if (this.herzTakt > 0) return
     this.herzTakt = 0.13
     const p = this.neu.player
-    this.fx.streue(F.herz, 1, p.x, p.y - 74, {
+    // Über den Köpfen, damit die Gesichter frei bleiben.
+    this.fx.streue(F.herz, 1, p.x, p.y - 104, {
       weite: 1.6,
       tempo: 110,
       g: -40,
@@ -428,7 +429,7 @@ export class SpielSzene extends Phaser.Scene {
     switch (e.type) {
       case 'sprung':
         this.gehuepft = true
-        ronja.stosse(0.26)
+        ronja.stosse(0.16)
         fx.staub(e.x - 12, this.boden, 6, -2.4, 130)
         break
       case 'pirouette':
@@ -487,7 +488,7 @@ export class SpielSzene extends Phaser.Scene {
       case 'checkpoint':
       case 'ziel':
         ronja.blinke(false)
-        fx.streue(F.herz, 9, x, y - 70, { tempo: 210, dauer: 0.9, gross: 0.46, g: 60 })
+        fx.streue(F.herz, 9, x, y - 112, { weite: 3.6, tempo: 210, dauer: 0.9, gross: 0.46, g: 60 })
         if (e.type === 'ziel') {
           this.amZiel = true
           this.objekte.feiere()

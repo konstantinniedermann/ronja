@@ -1,0 +1,79 @@
+// Die ausgelieferte Grafik ist vollständig: Kein Level fällt auf Platzhalter zurück.
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { HUD_BILDER, spriteNamen, variante } from '../../src/game/bedarf'
+import { LEVELS } from '../../src/levels/index'
+import { GAST, type LevelId, type Manifest } from '../../src/shared/types'
+
+const ORDNER = join(import.meta.dirname, '../../public/assets')
+const lies = (pfad: string) => JSON.parse(readFileSync(join(ORDNER, pfad), 'utf8'))
+const m: Manifest = lies('manifest.json')
+const IDS: LevelId[] = [0, 1, 2, 3, 4, 5]
+const GERAETE = ['waschmaschine', 'tumbler', 'geschirrspueler', 'backofen']
+
+const atlanten = new Map<string, Set<string>>()
+function hatBilder(seiten: string[], bilder: string[]): boolean {
+  const alle = seiten.flatMap((pfad) => {
+    if (!atlanten.has(pfad)) {
+      const { frames, meta } = lies(pfad)
+      const da = existsSync(join(ORDNER, pfad, '..', meta.image))
+      atlanten.set(pfad, new Set(da ? Object.keys(frames) : []))
+    }
+    return [...atlanten.get(pfad)!]
+  })
+  return bilder.length > 0 && bilder.every((b) => alle.includes(b))
+}
+
+it('jede Bilddatei im Manifest existiert', () => {
+  const dateien = [
+    ...Object.values(m.worlds).flatMap((w) => [...w.layers, ...Object.values(w.tiles)]),
+    ...Object.values(m.orte),
+    ...m.story,
+    ...Object.values(m.ui),
+  ]
+  expect(dateien.filter((d) => !existsSync(join(ORDNER, d)))).toEqual([])
+  expect(m.story).toHaveLength(4)
+})
+
+it('jede Bildfolge steht in ihrem Atlas', () => {
+  const schlecht = Object.entries(m.sprites).filter(([, s]) => !hatBilder([s.atlas], s.frames))
+  expect(schlecht.map(([name]) => name)).toEqual([])
+})
+
+it.each(['ronja', 'ronjaWeste'] as const)('%s hat alle Bewegungen', (hund) => {
+  for (const art of ['lauf', 'sprung', 'fall', 'pirouette', 'sitz', 'schmusen', 'treffer'] as const)
+    expect(hatBilder(m[hund].atlas, m[hund].anims[art].frames), art).toBe(true)
+})
+
+it('die Menüs haben Fensterbild, Gäste und alle Symbole', () => {
+  expect(hatBilder(m.ronja.atlas, m.ronja.anims.fenster.frames)).toBe(true)
+  for (const name of Object.values(GAST)) expect(m.sprites, name).toHaveProperty(`hund_${name}`)
+  for (const u of [...HUD_BILDER, 'stern', 'stern_leer', 'ton_an', 'ton_aus'])
+    expect(m.ui, u).toHaveProperty(u)
+})
+
+it('jedes Gerät hat ein k.o.-Bild, die gefährlichen auch ihre Phasen', () => {
+  for (const g of GERAETE) expect(m.sprites, g).toHaveProperty(`${g}_ko`)
+  for (const name of ['geschirrspueler_aktiv', 'backofen_warnung', 'backofen_aktiv'])
+    expect(m.sprites).toHaveProperty(name)
+})
+
+describe.each(IDS)('Level %i', (id) => {
+  const level = LEVELS[id]
+  const welt = m.worlds[level.world]
+  it('hat jedes Ding und jede Umarmung', () => {
+    const fehlt = spriteNamen(level).filter((n) => !m.sprites[variante(m.sprites, n, level.world)])
+    expect(fehlt).toEqual([])
+  })
+  it('hat Ebenen, Kacheln, Klippenränder, Zierde und Vorschaubild', () => {
+    expect(welt.layers).toHaveLength(3)
+    for (const art of ['boden', 'boden_oben', 'einweg', 'wasser', 'eis'] as const)
+      expect(welt.tiles[art], art).toBeTruthy()
+    for (const art of ['rand_links', 'rand_rechts', 'rand_links_tief', 'rand_rechts_tief'] as const)
+      expect(welt.tiles[art], art).toBeTruthy()
+    expect(welt.deko.length).toBeGreaterThan(0)
+    expect(welt.deko.filter((d) => !m.sprites[d])).toEqual([])
+    expect(m.orte[level.world]).toBeTruthy()
+  })
+})

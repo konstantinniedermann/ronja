@@ -1,6 +1,6 @@
 // Lädt die Bilder eines Levels, gibt nicht mehr gebrauchte frei und liefert Bildfolgen. Was fehlt, wird Platzhalter.
 import type Phaser from 'phaser'
-import type { LevelDef, PlayerAnim, TileArt, UiArt } from '../shared/types'
+import type { LevelDef, PlayerAnim, RandArt, TileArt, UiArt } from '../shared/types'
 import { bedarf, hundAtlas, variante, type ManifestTeil } from './bedarf'
 import {
   platzhalterEbene,
@@ -188,7 +188,7 @@ export class Kunst {
   }
 
   /** Klippenrand, freiwillig. */
-  rand(seite: 'rand_links' | 'rand_rechts'): string | null {
+  rand(seite: RandArt): string | null {
     const key = this.m.worlds?.[this.level.world]?.tiles?.[seite]
     return key && this.texturen.exists(key) ? key : null
   }
