@@ -1,6 +1,6 @@
 """Sechs Welten: je drei nahtlose Ebenen, Bodenbilder, Klippenränder und Deko.
 
-grafik/blender.sh grafik/welten.py [haus garten wald bach dorf berge] [--nur=ebenen|boden|deko|ort]
+grafik/blender.sh grafik/welten.py [haus garten wald bach dorf berge] [--nur=ebenen|mitte|abgrund|boden|deko|ort]
 Szenen sind periodisch: Alles wird im Abstand der Bildbreite wiederholt, darum passen die Kanten von selbst.
 Hintergrund bleibt durch Dunst, dünne und farbige Konturen blasser als die Spielebene.
 """
@@ -228,9 +228,10 @@ def zaun(x0, x1, z, h, y, farbe="#c99a66", abstand=0.27, ueber=3, luecke=None):
         kiste((x, y - 0.03, z + h + 0.2), (0.24, 0.16, 0.06), stoff(misch(farbe, "#fff0d0", 0.3)), rund=0.02)
     for i in range(n):
         x, b, k = x0 + (i + 0.5) * abstand, 0.17, h * r.uniform(0.96, 1.03)
+        ton, schief = r.random() * 0.5, r.uniform(-1.2, 1.2)
         if luecke and luecke[0] - 0.12 < x < luecke[1] + 0.12:
             continue
-        platte([(-b / 2, 0), (b / 2, 0), (b / 2, k - 0.09), (0, k), (-b / 2, k - 0.09)], 0.04, stoff(misch(farbe, "#e2b985", r.random() * 0.5)), (x, y, z), (0, r.uniform(-1.2, 1.2), 0), rund=0.01)
+        platte([(-b / 2, 0), (b / 2, 0), (b / 2, k - 0.09), (0, k), (-b / 2, k - 0.09)], 0.04, stoff(misch(farbe, "#e2b985", ton)), (x, y, z), (0, schief, 0), rund=0.01)
 
 
 def efeumauer(x0, x1, z0, h, y, start=3, efeu="#4f8a45", stein_f="#d2c5ab", dicht=1.0, breite=0.62, linie=None):
@@ -512,9 +513,16 @@ def kiesweg(x):
         grasbueschel((x + dx, 2.7, BODEN_Z - 0.06), g, stoff("#86bb5a"), i, halme=6, breite=0.05)
 
 
-def garten_mitte():
+def garten_grund(luecke=None):
+    """Was alle mittleren Gartenbilder an der Naht gemeinsam haben: Zaun, Wiese und ein Busch."""
     stimmung("#e6f2e6", 0.26, "#6b5a4a", 0.65)
-    zaun(0, W, BODEN_Z - 0.05, 0.62, 3, abstand=W / 36, luecke=(3.72, 5.0))
+    zaun(0, W, BODEN_Z - 0.05, 0.62, 3, abstand=W / 36, luecke=luecke)
+    huegel(BODEN_Z - 0.03, [(0.015, 4, 1)], "#9ccb6c", 0.5, linie=0, tief=0.1)
+    busch((0.3, 1.2, BODEN_Z - 0.08), 0.9, 0.48, "#8fc065", 63)
+
+
+def garten_mitte():
+    garten_grund((3.72, 5.0))
     kiesweg(4.36)
     # Knorriger Baum mit Höhlen und krummen Ästen
     s = stoff("#94745a", schatten=0.68, muster=("holz", "#836349", 7, 0, 0.3))
@@ -529,7 +537,7 @@ def garten_mitte():
         kugel((-0.05, -0.2, 0.72), (0.08, 0.04, 0.12), stoff("#6b4f3b"), linie=0.012)
         laub([(-1.15, 0, 2.75, 0.42), (-0.6, 0.1, 3.0, 0.42), (0.0, 0, 3.05, 0.5), (0.62, 0.1, 2.85, 0.42), (1.2, 0, 2.55, 0.42), (0.75, -0.05, 2.5, 0.3), (-0.75, -0.05, 2.55, 0.28)],
              stoff("#86bb5a", schatten=0.76, rausch=0.25, skala=3, licht=0.12), 9, korn=0.12, dichte=34, koernung=0.045)
-    for i, (x, b, h, f, t) in enumerate(((3.2, 0.95, 0.55, "#7fb45c", "#ffffff"), (6.1, 0.9, 0.5, "#8fc065", None), (8.7, 1.5, 0.72, "#7bb05a", "#f59ab5"), (0.3, 0.9, 0.48, "#8fc065", None))):
+    for i, (x, b, h, f, t) in enumerate(((3.2, 0.95, 0.55, "#7fb45c", "#ffffff"), (6.1, 0.9, 0.5, "#8fc065", None), (8.7, 1.5, 0.72, "#7bb05a", "#f59ab5"))):
         busch((x, 1.2, BODEN_Z - 0.08), b, h, f, 60 + i, t)
     # Wäscheleine zwischen zwei Pfosten
     for x in (5.35, 7.75):
@@ -537,7 +545,6 @@ def garten_mitte():
     rohr([(5.35, 1.9, 2.58), (6.55, 1.9, 2.42), (7.75, 1.9, 2.58)], 0.012, stoff("#8a7a68"), linie=0)
     for i, (x, f) in enumerate(((5.85, "#f7e3a8"), (6.45, "#f5b9b0"), (7.1, "#b9d3ec"))):
         tuch(lambda u, v, x=x, i=i: (x - 0.2 + u * 0.42, 1.86 + 0.02 * math.sin(u * 14), 2.46 - 0.55 * (1 - v) + 0.015 * math.sin(u * 9 + i)), stoff(f), 0.02, nu=20, nv=8)
-    huegel(BODEN_Z - 0.03, [(0.015, 4, 1)], "#9ccb6c", 0.5, linie=0, tief=0.1)
 
 
 def garten_vorne():
@@ -579,12 +586,29 @@ def wald_hinten():
     huegel(1.02, [(0.05, 3, 0.6)], "#b9984e", 8, linie=0)
 
 
-def wald_mitte():
+def wald_grund(offen=False):
+    """Was alle mittleren Waldbilder an der Naht gemeinsam haben: Laubdach, Waldboden und Blätter.
+    offen: In der Mitte fehlt das Laubdach, dort steht eine Lichtung."""
     stimmung("#f7e8c6", 0.3, "#6a4c3a", 0.65)
+
+    def dach(n, versatz, y, z, r_, farbe, start):
+        # Randstück um die Naht herum als eigenes Objekt, damit es in jedem Bild gleich aussieht
+        lagen = [((i + versatz) * W / n, y + 0.2 * (i % 2), z + 0.18 * math.sin(i * 2.2), r_) for i in range(n)]
+        s = stoff(farbe, schatten=0.8, rausch=0.25, skala=2.5)
+        rand = [(x - W if x > W / 2 else x, *q) for x, *q in lagen if not 2.2 < x < W - 2.2]
+        laub(rand, s, start, korn=0.12, dichte=36, koernung=0.05)
+        if not offen:
+            laub([q for q in lagen if 1.9 < q[0] < W - 1.9], s, start + 1, korn=0.12, dichte=36, koernung=0.05)
+    dach(15, 0.5, 2.2, 4.95, 0.52, "#dc9040", 3)
+    dach(9, 0.2, 1.8, 5.1, 0.45, "#e8b250", 6)
+    huegel(BODEN_Z - 0.02, [(0.03, 4, 0.5)], "#c08c48", 0.6, linie=0, tief=0.1)
     r = random.Random(11)
-    laub([((i + 0.5) * W / 15, 2.2 + 0.2 * (i % 2), 4.95 + 0.18 * math.sin(i * 2.2), 0.52) for i in range(15)], stoff("#dc9040", schatten=0.8, rausch=0.25, skala=2.5), 3, korn=0.12, dichte=36, koernung=0.05)
-    laub([((i + 0.2) * W / 9, 1.9, 5.1 + 0.12 * math.sin(i * 3.1), 0.45) for i in range(9)], stoff("#e8b250", schatten=0.82, rausch=0.25, skala=2.5), 6, korn=0.12, dichte=36, koernung=0.05)
-    for i, (x, q) in enumerate(((0.9, 0.24), (3.5, 0.3), (6.2, 0.22), (8.6, 0.28))):
+    for i in range(70):
+        herbstblatt((r.uniform(0.1, W - 0.1), 0.4, BODEN_Z + r.uniform(-0.12, 0.02)), 0.1, r.choice(HERBST), r.uniform(-90, 90))
+
+
+def waldstaemme(plaetze):
+    for i, (x, q) in enumerate(plaetze):
         s = stoff("#8f6d54", schatten=0.7, muster=("holz", "#7d5c45", 8, 0, 0.3))
         rohr([(x, 2, BODEN_Z - 0.1), (x + 0.05, 2, 2.4), (x - 0.04, 2, 5.4)], [q * 1.25, q, q * 0.85], s)
         for sg in (-1, 1):
@@ -595,12 +619,14 @@ def wald_mitte():
         laub([(x + sg * 0.98, 1.8, 4.3, 0.3), (x + sg * 1.25, 1.75, 4.08, 0.25), (x + sg * 0.72, 1.8, 4.5, 0.26)],
              stoff(("#dc9040", "#e8b250")[i % 2], schatten=0.8, rausch=0.25, skala=2.5), 60 + i, korn=0.1, dichte=34, koernung=0.045)
         klumpen([(x + q * 0.9 * math.cos(w), 1.8, 1.05 + 0.5 * math.sin(w) ** 2 + 0.12 * k, 0.1) for k, w in enumerate((2.6, 2.9, 3.3))], stoff("#93a94c", rausch=0.3, skala=9), koernung=0.03)
+
+
+def wald_mitte():
+    wald_grund()
+    waldstaemme(((1.3, 0.24), (3.7, 0.3), (6.3, 0.22), (8.6, 0.28)))
     tanne((2.2, 1.2, BODEN_Z - 0.06), 1.5, "#6f9258", 3)
     tanne((5.0, 1.3, BODEN_Z - 0.06), 1.9, "#668a54", 4)
     tanne((7.5, 1.1, BODEN_Z - 0.06), 1.25, "#7a9c5c", 5)
-    huegel(BODEN_Z - 0.02, [(0.03, 4, 0.5)], "#c08c48", 0.6, linie=0, tief=0.1)
-    for i in range(70):
-        herbstblatt((r.uniform(0, W), 0.4, BODEN_Z + r.uniform(-0.12, 0.02)), 0.1, r.choice(HERBST), r.uniform(-90, 90))
 
 
 def wald_vorne():
@@ -645,18 +671,22 @@ def bach_hinten():
         kugel((x, 27, z), (b, 0.01, 0.012 + 0.014 * (1.6 - z)), stoff("#e8f7fc", matt=True), linie=0, fein=0.5)
 
 
-def bach_mitte():
+def uferinseln(inseln):
+    """Flache Inseln mit Wiese und Steinen, dazwischen bleibt der Fluss sichtbar. An der Naht ist überall nur Wasser."""
     stimmung("#e2f1ee", 0.27, "#5c6a58", 0.65)
-    # Ufer als flache Inseln mit Gebüsch, dazwischen bleibt der Fluss sichtbar
-    for i, (x, b) in enumerate(((1.7, 3.0), (6.9, 3.8))):
+    for i, (x, b) in enumerate(inseln):
         klumpen([(x + b * (k / 9 - 0.5) * 0.9, 2, 0.95, (0.35, 0.3, 0.15 + 0.1 * math.sin(math.pi * k / 9))) for k in range(10)], stoff("#cbbd98", schatten=0.78), koernung=0.04)
         klumpen([(x + b * (k / 9 - 0.5) * 0.8, 1.95, 1.08, (0.3, 0.3, 0.08 + 0.07 * math.sin(math.pi * k / 9))) for k in range(10)], stoff("#93c065", schatten=0.8), koernung=0.035, linie=0)
         for k in range(5):
             stein((x + b * (k / 4 - 0.5) * 0.95, 1.6, 0.8), (0.4, 0.3, 0.22), stoff("#b8b3a8"), i * 9 + k)
-    laubbaum((1.2, 1.8, 1.08), 2.6, "#7db25a", 31, breit=1.15)
+
+
+def bach_mitte():
+    uferinseln(((1.9, 3.0), (6.9, 3.8)))
+    laubbaum((1.55, 1.8, 1.08), 2.6, "#7db25a", 31, breit=1.15)
     laubbaum((6.1, 1.8, 1.1), 2.1, "#8cbd60", 32)
     laubbaum((7.9, 1.9, 1.1), 2.9, "#74aa56", 33, breit=1.1)
-    for i, (x, b, h, f) in enumerate(((2.3, 1.1, 0.6, "#8abb5e"), (0.5, 0.8, 0.45, "#79ae58"), (7.0, 1.2, 0.6, "#93c266"), (8.6, 0.8, 0.5, "#7fb35a"), (5.4, 0.7, 0.42, "#86b85c"))):
+    for i, (x, b, h, f) in enumerate(((2.3, 1.1, 0.6, "#8abb5e"), (0.85, 0.8, 0.45, "#79ae58"), (7.0, 1.2, 0.6, "#93c266"), (8.6, 0.8, 0.5, "#7fb35a"), (5.4, 0.7, 0.42, "#86b85c"))):
         busch((x, 1.5, 1.02), b, h, f, 90 + i)
     for i, x in enumerate((3.05, 5.0, 8.95)):
         schilf((x, 1.3, 0.88), 0.85, i)
@@ -706,21 +736,27 @@ def dorf_hinten():
     huegel(1.05, [(0.03, 2, 0)], "#c9bd9a", 12, linie=0)
 
 
-def dorf_mitte():
+def dorf_grund():
+    """Was alle mittleren Dorfbilder an der Naht gemeinsam haben: Pflaster und ein Baum. Gibt die Standhöhe zurück."""
     stimmung("#f6eddf", 0.3, "#6d5448", 0.62)
     z = BODEN_Z - 0.06
-    dorfhaus((0.95, 3, z), 1.75, 1.85, "#f3cf9a", "#b5583c", start=0)
-    dorfhaus((2.95, 3.2, z), 1.7, 1.45, "#d5e0d0", "#a84f38", "#5a7f62", giebel=False, start=1)
-    dorfhaus((6.35, 3, z), 1.65, 2.05, "#f0b9a0", "#b0523a", "#5d7894", start=2)
-    dorfhaus((8.35, 3.2, z), 2.0, 1.5, "#f6e6bd", "#b86044", "#6a8a5a", giebel=False, start=3)
-    laubbaum((4.65, 2.6, z), 2.3, "#a5b866", 44)
     laubbaum((9.75, 2.4, z), 1.9, "#b5ba62", 45)
+    band(kiste((W / 2, 1.0, z - 0.9), (W * 5, 0.1, 1.9), stoff("#cfc2ad", matt=True), rund=0, linie=0))
+    return z
+
+
+def dorf_mitte():
+    z = dorf_grund()
+    dorfhaus((1.3, 3, z), 1.75, 1.85, "#f3cf9a", "#b5583c", start=0)
+    dorfhaus((3.05, 3.2, z), 1.7, 1.45, "#d5e0d0", "#a84f38", "#5a7f62", giebel=False, start=1)
+    dorfhaus((6.35, 3, z), 1.65, 2.05, "#f0b9a0", "#b0523a", "#5d7894", start=2)
+    dorfhaus((8.2, 3.2, z), 1.9, 1.5, "#f6e6bd", "#b86044", "#6a8a5a", giebel=False, start=3)
+    laubbaum((4.65, 2.6, z), 2.3, "#a5b866", 44)
     brunnen((4.6, 1.2, z), 1.75)
     # Strassenlaterne
     rohr([(7.3, 1.4, z), (7.3, 1.4, z + 1.7)], 0.035, stoff("#5a5f66"))
     kiste((7.3, 1.4, z + 1.7), (0.2, 0.2, 0.28), stoff("#fff0b8"), rund=0.03, unten=True)
     platte([(-0.17, 0), (0.17, 0), (0, 0.16)], 0.24, stoff("#5a5f66"), (7.3, 1.4, z + 1.99))
-    band(kiste((W / 2, 1.0, z - 0.9), (W * 5, 0.1, 1.9), stoff("#cfc2ad", matt=True), rund=0, linie=0))
 
 
 def brunnen(ort, g=1.0):
@@ -832,12 +868,17 @@ def felskuppe(ort):
             stein((0.06 + 0.015 * (-1) ** i, -0.05, 1.5 + (0, 0.145, 0.275, 0.385)[i]), (bb, 0.2, hh), stoff(misch("#66728e", "#b4bed2", i % 2)), 90 + i, unten=False)
 
 
-def berge_mitte():
+def berge_grund():
+    """Schneefläche aller mittleren Bergbilder. Gibt ihre Höhe als Funktion von x zurück. An der Naht steht nichts."""
     stimmung("#eaf2fb", 0.26, "#5f6b85", 0.62)
-    h = huegel(BODEN_Z + 0.03, [(0.08, 2, 0.5), (0.03, 5, 1)], "#f1f6fc", 1.6, tief=0.2)
-    for i, (x, g) in enumerate(((0.8, 2.9), (4.0, 2.5), (7.6, 3.1))):
+    return huegel(BODEN_Z + 0.03, [(0.08, 2, 0.5), (0.03, 5, 1)], "#f1f6fc", 1.6, tief=0.2)
+
+
+def berge_mitte():
+    h = berge_grund()
+    for i, (x, g) in enumerate(((1.45, 2.9), (4.0, 2.5), (7.6, 3.1))):
         reifbaum((x, 2.6, h(x) - 0.1), g, i + 2)
-    for i, (x, g) in enumerate(((1.95, 1.7), (2.65, 1.2), (9.0, 1.8), (9.7, 1.2))):
+    for i, (x, g) in enumerate(((2.5, 1.7), (3.1, 1.2), (9.0, 1.8), (9.65, 1.2))):
         tanne((x, 2.2 - 0.1 * (i % 2), h(x) - 0.08), g, "#5f8f8a", i, schnee=1)
     felskuppe((5.75, 1.7, BODEN_Z - 0.1))
     for i, (x, b, q) in enumerate(((3.3, 1.1, 0.7), (8.35, 0.9, 0.5))):
@@ -1471,6 +1512,33 @@ def _alt(welt):
     return json.loads(p.read_text()).get("worlds", {}).get(welt, {}) if p.exists() else {}
 
 
+def mitte(welt):
+    """Weitere Abschnitte der mittleren Ebene. Jeder passt an jeder Naht an jeden."""
+    from abschnitte import ABSCHNITTE
+
+    pfade = []
+    for i, bau in enumerate(ABSCHNITTE[welt]):
+        szene(16)
+        bau()
+        wiederholen(W)
+        p = bild(f"welten/{welt}_mitte_{i}", (2048, 1024), neigung=0, standlinie=0, mitte_x=W / 2)
+        pfade.append(webp(oeffnen(p), f"welten/{welt}_mitte_{i}", 90))
+    teil_schreiben("welt", {"worlds": {welt: {**_alt(welt), "mitte": pfade}}})
+
+
+def abgrund(welt):
+    """Füllung der Bodenlücken, 512 × 512, Oberkante auf der Bodenlinie."""
+    from abgrund import ABGRUND, B as breite
+
+    if welt not in ABGRUND:
+        return
+    szene(48)
+    ABGRUND[welt]()
+    wiederholen(breite)
+    p = bild(f"boden/{welt}_abgrund", (512, 512), neigung=0, standlinie=512, mitte_x=breite / 2)
+    teil_schreiben("welt", {"worlds": {welt: {**_alt(welt), "abgrund": webp(oeffnen(p), f"boden/{welt}_abgrund", 90)}}})
+
+
 def boden(welt):
     fuell, einweg = BOEDEN[welt]
     art = {}
@@ -1521,6 +1589,6 @@ def deko(welt):
 if __name__ == "__main__":
     nur = next((a.split("=")[1] for a in sys.argv if a.startswith("--nur=")), None)
     for welt in gewaehlt(EBENEN):
-        for name, fn in (("ebenen", ebenen), ("boden", boden), ("deko", deko), ("ort", ort)):
+        for name, fn in (("ebenen", ebenen), ("mitte", mitte), ("abgrund", abgrund), ("boden", boden), ("deko", deko), ("ort", ort)):
             if nur in (None, name):
                 fn(welt)

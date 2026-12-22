@@ -1,6 +1,7 @@
-"""Die vier Bilder der Geschichte, 1600 × 900.
+"""Die vier Bilder der Geschichte, 1600 × 900, und der Hintergrund des Titelbilds, 2048 × 1152.
+Auf breiten Handys zeigt das Spiel nur die mittleren 60 Prozent der Höhe, dort liegt alles Wichtige.
 
-grafik/blender.sh grafik/geschichte.py [1 2 3 4]
+grafik/blender.sh grafik/geschichte.py [1 2 3 4 titel]
 Alle Hunde kommen über `hund_einsetzen`; nach dem Tausch des Modells genügt ein neuer Lauf.
 """
 import math
@@ -19,6 +20,7 @@ from welten import (
 )
 
 GROESSE = (1600, 900)
+TITEL = (2048, 1152)
 
 
 def boden(farbe, muster=None, z=0.0):
@@ -29,15 +31,15 @@ def himmel(stufen):
     kiste((0, 60, 10), (160, 0.1, 60), verlauf(stufen), rund=0, linie=0)
 
 
-def wehende_decke(ort, b=1.5, h=0.75, dreh=0.0):
-    """Hellblaues Frottiertuch im Fahrtwind, hängt an der rechten oberen Ecke."""
+def wehende_decke(ort, b=1.5, h=0.75):
+    """Hellblaues Frottiertuch im Fahrtwind. Gibt die Oberkante zurück: x in der Szene -> Ort auf dem Saum."""
     m = stoff("#9cc8ee", schatten=0.74)
 
     def fn(u, v):
         s = (1 - u) ** 1.2
-        return ((u - 1) * b, 0.13 * s * math.sin(u * 9 + v * 2), h * (v - 1) * (0.8 + 0.2 * u) + 0.16 * s * math.sin(u * 7.5) + 0.1 * s)
+        return ((u - 1) * b, 0.13 * s * math.sin(u * 9 + v * 2), h * (v - 1) * (0.8 + 0.2 * u) + 0.12 * h * s * math.sin(u * 7.5) + 0.05 * h * math.sin(u * 13 + 1) * (1 - v))
 
-    with gruppe(ort, (0, dreh, 0)):
+    with gruppe(ort):
         tuch(fn, m, 0.035, nu=60, nv=24)
         for v0, v1 in ((0.1, 0.17), (0.22, 0.25), (0.83, 0.9)):
             def streif(u, v, v0=v0, v1=v1):
@@ -45,16 +47,31 @@ def wehende_decke(ort, b=1.5, h=0.75, dreh=0.0):
                 return (x, y - 0.022, z)
             tuch(streif, stoff("#e8f5ff", matt=True), 0.004, nu=60, nv=2, linie=0)
 
+    def saum(x):
+        p = fn(1 + (x - ort[0]) / b, 1.0)
+        return tuple(q + o for q, o in zip(p, ort))
+    return saum
+
 
 def decke_tragen(ort, g, arme):
-    """Decke im Wind, an zwei langen Armen hochgehalten. arme: x der beiden Träger in der Szene; g wie bei geraet_stellen."""
-    x0, y, z0 = ort
+    """Decke über den Köpfen, an zwei langen Armen hochgehalten.
+
+    ort: Mitte zwischen den Trägern am Boden. arme: x der äusseren Gehäuseseite des linken und des rechten Trägers.
+    Die Arme setzen seitlich am Gehäuse an und laufen hinter dem Tuch hoch, die Finger greifen über den Saum nach vorn.
+    """
+    _, y, z0 = ort
     links, rechts = arme
-    oben = z0 + 1.62 * g
-    wehende_decke((x0 + 0.05 * g, y - 0.27 * g, oben), 1.73 * g, 0.5 * g, -5)
-    for a in (links, rechts):
-        rohr([(a, y - 0.16 * g, z0 + 0.6 * g), (a + 0.13 * g, y - 0.36 * g, z0 + 0.95 * g), (a - 0.03 * g, y - 0.36 * g, oben - 0.16 * g)], 0.03 * g, "#4a3a3c", linie=0.012 * g)
-        kugel((a - 0.03 * g, y - 0.37 * g, oben - 0.12 * g), 0.063 * g, stoff("#ffffff"), linie=0.012 * g)
+    vorne = y - 0.3 * g
+    saum = wehende_decke((rechts + 0.2 * g, vorne, z0 + 1.45 * g), rechts - links + 0.75 * g, 0.44 * g)
+    handschuh, dick = stoff("#ffffff", schatten=0.86), 0.012 * g
+    for a, s in ((links, -1), (rechts, 1)):
+        hx, hy, hz = saum(a + s * 0.05 * g)
+        rohr([(a - s * 0.06 * g, y, z0 + 0.5 * g), (a + s * 0.09 * g, y, z0 + 0.62 * g), (a + s * 0.11 * g, hy + 0.24 * g, z0 + 0.98 * g), (hx, hy + 0.06 * g, hz)],
+             0.032 * g, "#4a3a3c", linie=dick)
+        kugel((hx, hy + 0.045 * g, hz + 0.02 * g), (0.08 * g, 0.05 * g, 0.065 * g), handschuh, linie=dick)
+        for k in range(3):
+            fx = hx + (k - 1) * 0.05 * g
+            rohr([(fx, hy + 0.02 * g, hz + 0.055 * g), (fx, hy - 0.05 * g, hz + 0.035 * g), (fx, hy - 0.055 * g, hz - 0.06 * g)], 0.027 * g, handschuh, linie=0.009 * g)
 
 
 def staub(ort, n=4, g=0.12, start=0, farbe="#fff6e4"):
@@ -66,25 +83,19 @@ def staub(ort, n=4, g=0.12, start=0, farbe="#fff6e4"):
     klumpen(ballen, stoff(farbe, schatten=0.88), koernung=g * 0.14, linie=0.013)
 
 
-def vordergras(start):
+def vordergras(start, y):
     """Dichte Grasbüschel am unteren Bildrand, ihr Fuss liegt ausserhalb des Bildes."""
     r = random.Random(start)
     for i in range(17):
-        grasbueschel((-2.7 + i * 0.34 + r.uniform(-0.1, 0.1), -3.0 + 0.1 * (i % 3), -0.02), r.uniform(0.2, 0.36), stoff(r.choice(("#5fa838", "#6fb845", "#549a32"))), i + start, 7, 0.05)
+        grasbueschel((-2.7 + i * 0.34 + r.uniform(-0.1, 0.1), y + 0.1 * (i % 3), -0.02), r.uniform(0.28, 0.42), stoff(r.choice(("#5fa838", "#6fb845", "#549a32"))), i + start, 7, 0.05)
 
 
 def strich(x0, x1, y, z):
     rohr([(x0, y, z), (x1, y, z)], [0.004, 0.016], stoff("#ffffff", matt=True), linie=0, je=1)
 
 
-def bild1():
-    """Ronja sitzt auf dem Sofa und schaut aus dem Fenster, rechts lauern schon die Geräte."""
-    perspektive((0.2, -8.6, 2.15), (0.2, 0, 1.52), 46)
-    kiste((0, 2.2, 2), (14, 0.1, 8), stoff("#a9bd97", matt=True, muster=("streifen", "#a1b58f", 4.5, 0, 0.5)), rund=0, linie=0)
-    boden("#cf9258", ("streifen", "#c4864c", 3.1, 1, 0.5))
-    kiste((0, 2.1, 0.16), (14, 0.12, 0.32), stoff("#fbf4e6"), rund=0.02)
-    # Fenster mit Garten
-    x, z, b, h = -0.75, 2.45, 3.0, 1.85
+def fenster_garten(x, z, b, h):
+    """Breites Fenster mit Blick in den Garten, Vorhänge und Fensterbank."""
     kiste((x, 2.1, z), (b + 0.3, 0.16, h + 0.3), stoff("#fffaf0"), rund=0.03)
     kiste((x, 2.0, z), (b, 0.04, h), verlauf([(1.5, "#dff1f4"), (3.4, "#7fc4ec")]), rund=0, linie=0)
     klumpen([(x - 1.0 + i * 0.22, 1.97, z + 0.5 + 0.07 * math.sin(i * 2), 0.14) for i in range(5)], stoff("#ffffff", matt=True), linie=0)
@@ -103,6 +114,62 @@ def bild1():
             return (x + s * (b / 2 + 0.45 - (1 - u) * 0.72 * raff), 1.6 + 0.05 * math.sin(u * 26), z - h / 2 - 0.1 + v * (h + 0.42))
         tuch(vorhang, stoff("#f7e3bb", schatten=0.82), 0.03, nu=50, nv=20)
     rohr([(x - b / 2 - 0.6, 1.6, z + h / 2 + 0.34), (x + b / 2 + 0.6, 1.6, z + h / 2 + 0.34)], 0.04, stoff("#b9763f"))
+
+
+def teppich(x, y, b, t):
+    """Schaffell als flaches Oval, b und t sind die halbe Breite und Tiefe."""
+    r = random.Random(4)
+    klumpen([(x + b * math.cos(w) * q, y + t * math.sin(w) * q, 0.02, (0.2, 0.16, 0.05 * r.uniform(0.8, 1.2))) for w in [TAU * i / 26 for i in range(26)] for q in (0.1, 0.35, 0.6, 0.82, 1.0)],
+            stoff("#fbf1dd", schatten=0.86, rausch=0.25, skala=9), koernung=0.035)
+
+
+def titel():
+    """Hintergrund des Titelbilds: Fensterplatz rechts, links ruhige Wand für Schriftzug und Knöpfe. Ohne Ronja.
+
+    Oben dürfen rund 20 Prozent wegfallen, darum liegt alles Wichtige tief im Bild.
+    """
+    perspektive((0.0, -8.6, 2.15), (0.0, 0, 1.52), 46)
+    kiste((0, 2.2, 2), (16, 0.1, 8), stoff("#a9bd97", matt=True, muster=("streifen", "#a1b58f", 4.5, 0, 0.5)), rund=0, linie=0)
+    boden("#cf9258", ("streifen", "#c4864c", 3.1, 1, 0.5))
+    kiste((0, 2.1, 0.16), (16, 0.12, 0.32), stoff("#fbf4e6"), rund=0.02)
+    x = SITZ[0] + 0.2
+    fenster_garten(x + 0.05, 2.2, 2.7, 1.7)
+    with gruppe((x, 0.35, 0), groesse=2.6):
+        sofa(decke=False)
+    with gruppe((x + 0.86, -0.12, 0.93), (0, 0, -8), 1.2):
+        gefaltete_decke()
+    with gruppe((x - 1.13, -0.1, 1.2), (-12, -10, 0)):
+        polster((0, 0, 0), (0.56, 0.24, 0.5), stoff("#2f4a8a"), zipfel=0.1)
+    teppich(x - 0.05, -0.85, 1.55, 0.36)
+    kugel((-0.55, -1.2, 0.13), 0.13, stoff("#d9ec3f", licht=0.4))
+
+
+# Sitzstelle von Ronja im Titelbild (Mitte der Pfoten auf dem Polster) und ihre Grösse wie in hund_einsetzen
+SITZ = (1.55, 0.1, 0.96)
+SITZ_GROESSE = 1.65
+
+
+def sitz_melden():
+    """Sitzstelle als Anteile der Bildbreite und -höhe, von oben links."""
+    import bpy
+    from bpy_extras.object_utils import world_to_camera_view as sicht
+    from mathutils import Vector
+
+    sc = bpy.context.scene
+    sc.render.resolution_x, sc.render.resolution_y = TITEL
+    bpy.context.view_layer.update()
+    x, y, z = SITZ
+    unten, oben = (sicht(sc, sc.camera, Vector((x, y, z + dz))) for dz in (0, SITZ_GROESSE))
+    print(f"SITZ x={unten.x:.4f} y={1 - unten.y:.4f} eine Spieleinheit (100 px) = {(oben.y - unten.y) / 1.0:.4f} der Bildhöhe")
+
+
+def bild1():
+    """Ronja sitzt auf dem Sofa und schaut aus dem Fenster, rechts lauern schon die Geräte."""
+    perspektive((0.2, -8.6, 2.15), (0.2, 0, 1.52), 46)
+    kiste((0, 2.2, 2), (14, 0.1, 8), stoff("#a9bd97", matt=True, muster=("streifen", "#a1b58f", 4.5, 0, 0.5)), rund=0, linie=0)
+    boden("#cf9258", ("streifen", "#c4864c", 3.1, 1, 0.5))
+    kiste((0, 2.1, 0.16), (14, 0.12, 0.32), stoff("#fbf4e6"), rund=0.02)
+    fenster_garten(-0.75, 2.45, 3.0, 1.85)
     # Sofa, Ronja von hinten auf dem Polster, daneben ihre Kuscheldecke
     with gruppe((-0.75, 0.35, 0), groesse=2.75):
         sofa(decke=False)
@@ -112,10 +179,7 @@ def bild1():
     with gruppe((-1.95, -0.2, 1.28), (-12, -10, 0)):
         polster((0, 0, 0), (0.62, 0.26, 0.56), stoff("#2f4a8a"), zipfel=0.1)
     yucca((-3.15, 0.6, 0), 2.1, 3)
-    # Teppich aus Schaffell
-    r = random.Random(4)
-    klumpen([(-0.6 + 1.5 * math.cos(w) * q, -1.45 + 0.42 * math.sin(w) * q, 0.02, (0.2, 0.16, 0.05 * r.uniform(0.8, 1.2))) for w in [TAU * i / 26 for i in range(26)] for q in (0.1, 0.4, 0.7, 1.0)],
-            stoff("#fbf1dd", schatten=0.86, rausch=0.25, skala=9), koernung=0.035)
+    teppich(-0.6, -1.45, 1.5, 0.42)
     # Türrahmen rechts, die Geräte spähen herein
     kiste((2.95, 1.9, 1.5), (1.75, 0.3, 3.0), stoff("#fffaf0"), rund=0.03)
     kiste((2.95, 1.72, 1.42), (1.45, 0.06, 2.84), stoff("#6b5a66", matt=True), rund=0, linie=0)
@@ -129,7 +193,7 @@ def bild1():
 def bild2():
     """Die vier Geräte rennen mit der Decke durch den Garten davon."""
     himmel([(-2, "#e9f6ee"), (6, "#bfe5f7"), (22, "#5fb2e8")])
-    perspektive((0.0, -9.5, 1.75), (0.0, 0, 1.45), 46)
+    perspektive((0.0, -9.5, 1.75), (0.0, 0, 1.12), 46)
     for i, (x, z, g) in enumerate(((-9, 11.5, 3.2), (3, 13.5, 2.4), (13, 10.5, 3.4))):
         wolke(x, z, g, y=45, start=i)
     boden("#86c653")
@@ -148,25 +212,24 @@ def bild2():
     stimmung()
     # Kiesweg
     platte([(-9, -1.0), (9, -1.35), (9, 0.75), (-9, 1.1)], 0.02, stoff("#e6d6b2", matt=True, muster=("punkte", "#d2bf96", 5.0, 1.0)), (0, 0, 0.0), (90, 0, 0), linie=0.012)
-    geraet_stellen("tumbler", (2.45, 0, 0), 32, 1.5, beine=0.2, neigen=6)
-    geraet_stellen("waschmaschine", (0.85, 0.15, 0), 30, 1.5, beine=0.7, neigen=7)
-    geraet_stellen("geschirrspueler", (-0.75, 0.05, 0), 28, 1.5, beine=0.3, neigen=6)
-    geraet_stellen("backofen", (-2.35, 0.1, 0), 26, 1.5, beine=0.85, neigen=7)
+    g = 1.5
+    for i, (name, x) in enumerate((("tumbler", 2.4), ("waschmaschine", 0.85), ("geschirrspueler", -0.75), ("backofen", -2.35))):
+        geraet_stellen(name, (x, 0.05 * (i % 2), 0), 32 - 2 * i, g, beine=(0.2, 0.7, 0.3, 0.85)[i], neigen=6 + i % 2)
     # Geschirrspüler und Waschmaschine halten die Decke hoch
-    decke_tragen((0.97, 0.05, 0), 1.5, (-0.95, 1.2))
-    for i, x in enumerate((-3.0, -1.35, 0.25, 1.95)):
-        staub((x, -0.2, 0.0), 3, 0.14, i)
-    for i, (x, z) in enumerate(((-3.5, 1.9), (-3.65, 1.45), (-3.5, 1.05))):
+    decke_tragen((0.05, 0.05, 0), g, (-0.75 - 0.25 * g, 0.85 + 0.31 * g))
+    for i, x in enumerate((-3.0, -1.4, 0.2, 1.85)):
+        staub((x, -0.2, 0.0), 3, 0.13, i)
+    for i, (x, z) in enumerate(((-3.3, 1.25), (-3.4, 0.95), (-3.3, 0.65))):
         strich(x - 0.75, x, -0.4, z)
-    vordergras(1)
-    for i, (x, f) in enumerate(((-2.3, "#ffffff"), (-2.0, "#ffe27a"), (1.7, "#f7a8c0"), (2.05, "#ffffff"))):
-        blume((x, -3.0, 0.0), 0.42, f, start=i)
+    vordergras(1, -4.0)
+    for i, (x, f) in enumerate(((-1.95, "#ffffff"), (-1.7, "#ffe27a"), (1.55, "#f7a8c0"), (1.85, "#ffffff"))):
+        blume((x, -4.05, 0.0), 0.48, f, start=i)
 
 
 def bild3():
     """Ronja hinterher, die Geräte verschwinden über den Hügel."""
     himmel([(-2, "#fff1cf"), (6, "#cfe9f5"), (22, "#6db8ea")])
-    perspektive((0.0, -8.2, 1.35), (0.0, 0, 1.3), 46)
+    perspektive((0.0, -8.2, 1.35), (0.0, 0, 1.02), 46)
     for i, (x, z, g) in enumerate(((-10, 12.5, 3.0), (6, 14, 2.6))):
         wolke(x, z, g, y=45, start=i + 5)
     boden("#8dca56")
@@ -174,7 +237,7 @@ def bild3():
     for x, r in ((-14, 9), (2, 11), (17, 10)):
         kugel((x, 34, -4.5), (r * 1.2, 3, r), stoff("#7fb27a", matt=True), linie=0)
     stimmung("#e4f0e4", 0.25, "#5c6a50", 1.3)
-    kugel((4.9, 13, -1.6), (6.4, 4, 3.5), stoff("#8cc95a", matt=True), linie=0.03)
+    kugel((4.9, 13, -2.2), (6.4, 4, 3.5), stoff("#8cc95a", matt=True), linie=0.03)
     kugel((-6.5, 14, -2.0), (7, 4, 3.6), stoff("#7fbe50", matt=True), linie=0.03)
     for i, (x, y, z, h) in enumerate(((-6.6, 10.8, 1.1, 2.4), (-5.2, 11, 0.95, 1.9), (-4.0, 11, 0.6, 2.2), (-7.9, 10.8, 1.1, 2.0))):
         tanne((x, y, z), h, "#5f9a58", i)
@@ -186,9 +249,9 @@ def bild3():
     stimmung("#e4f0e4", 0.1, "#3a2a24", 1.0)
     for i, n in enumerate(("backofen", "geschirrspueler", "waschmaschine", "tumbler")):
         x, y = 3.05 + 1.2 * i, 12.0
-        z = -1.6 + 3.5 * math.sqrt(1 - ((x - 4.9) / 6.4) ** 2 - ((y - 13) / 4) ** 2)
+        z = -2.2 + 3.5 * math.sqrt(1 - ((x - 4.9) / 6.4) ** 2 - ((y - 13) / 4) ** 2)
         geraet_stellen(n, (x, y, z - 0.02), 28, 1.2, beine=i * 0.27, neigen=8)
-    decke_tragen((5.6, 12.0, 1.8), 1.2, (4.2, 5.7))
+    decke_tragen((4.85, 12.0, 1.2), 1.2, (4.25 - 0.27 * 1.2, 5.45 + 0.33 * 1.2))
     stimmung()
     hund_einsetzen("ronja", "lauf", (-0.85, 0, 0.05), -14, 2.9)
     staub((-2.1, 0.1, 0), 5, 0.2, 3)
@@ -197,9 +260,9 @@ def bild3():
     r = random.Random(4)
     for i in range(9):
         herbstblatt((r.uniform(-3.3, 3.4), -0.6, r.uniform(0.4, 2.6)), 0.16, HERBST[i % 5], r.uniform(-90, 90))
-    vordergras(2)
-    for i, (x, f) in enumerate(((-2.0, "#ffffff"), (1.3, "#f7a8c0"), (1.7, "#ffffff"), (2.1, "#ffe27a"))):
-        blume((x, -2.6, 0), 0.4, f, start=i + 2)
+    vordergras(2, -3.6)
+    for i, (x, f) in enumerate(((-1.6, "#ffffff"), (1.0, "#f7a8c0"), (1.32, "#ffffff"), (1.62, "#ffe27a"))):
+        blume((x, -3.65, 0), 0.44, f, start=i + 2)
 
 
 def bild4():
@@ -250,7 +313,7 @@ def bild4():
         platte(herz_umriss(0.17 - 0.03 * (i % 2)), 0.03, stoff(f), (x, -0.3, 1.6 + 0.17 * (i == 2) + 0.05 * i), (0, 12 * (i - 1), 0), linie=0.02, spitz=True)
 
 
-BILDER = {"1": bild1, "2": bild2, "3": bild3, "4": bild4}
+BILDER = {"1": bild1, "2": bild2, "3": bild3, "4": bild4, "titel": titel}
 
 if __name__ == "__main__":
     from PIL import Image
@@ -258,5 +321,10 @@ if __name__ == "__main__":
     for n in gewaehlt(BILDER):
         szene(32)
         BILDER[n]()
-        webp(Image.open(bild(f"geschichte/{n}", GROESSE)).convert("RGB"), f"geschichte/{n}", 82)
-    teil_schreiben("welt", {"story": [f"geschichte/{n}.webp" for n in BILDER]})
+        if n == "titel":
+            sitz_melden()
+            pfad = webp(Image.open(bild("geschichte/titel", TITEL)).convert("RGB"), "geschichte/titel", 86)
+            teil_schreiben("welt", {"titel": pfad})
+        else:
+            webp(Image.open(bild(f"geschichte/{n}", GROESSE)).convert("RGB"), f"geschichte/{n}", 82)
+    teil_schreiben("welt", {"story": [f"geschichte/{n}.webp" for n in BILDER if n != "titel"]})

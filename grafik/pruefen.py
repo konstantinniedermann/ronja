@@ -21,7 +21,8 @@ SPRITES = (
 UI = "herz herz_leer knochen kissen kissen_leer stern stern_leer pause ton_an ton_aus".split()
 KACHELN = "boden boden_oben einweg wasser eis rand_links rand_rechts rand_links_tief rand_rechts_tief".split()
 BUDGET_WELT = 8 * 1024 * 1024
-BUDGET_TITEL = 1 * 1024 * 1024  # erstes Geschichtsbild, Garten-Ebenen und Symbole
+BUDGET_TITEL = 1 * 1024 * 1024  # Titelhintergrund, erstes Geschichtsbild, Garten-Ebenen und Symbole
+LUECKEN = ("haus", "garten", "wald", "dorf", "berge")  # Welten mit Bodenlücken ohne Wasser
 
 fehler = []
 
@@ -44,13 +45,52 @@ def unterschied(a, b):
     return sum(ImageStat.Stat(ImageChops.difference(flach(a), flach(b))).mean) / 3
 
 
-def nahtlos(pfad, im):
-    """Der Sprung über die Bildkante darf nicht grösser sein als zwischen Nachbarspalten im Bild."""
+def nahtlos(pfad, im, danach=None):
+    """Der Sprung über die Bildkante darf nicht grösser sein als zwischen Nachbarspalten im Bild.
+
+    danach: Bild, das rechts anschliesst, ohne Angabe das Bild selbst.
+    """
     im = im.convert("RGBA")
-    kante = unterschied(spalte(im, 0), spalte(im, im.width - 1))
+    kante = unterschied(spalte((danach or im).convert("RGBA"), 0), spalte(im, im.width - 1))
     innen = max(unterschied(spalte(im, x), spalte(im, x + 1)) for x in range(8, im.width - 8, max(1, im.width // 256)))
     pruefe(kante <= max(2.0, innen), f"{pfad}: Kante {kante:.1f}, im Bild höchstens {innen:.1f}")
     return kante
+
+
+def abschnitte(welt, w, oeffne):
+    """Mittlere Ebene: Jeder Abschnitt muss an jeden passen, auch an sich selbst."""
+    pfade = [w["layers"][1], *w.get("mitte", [])]
+    pruefe(len(pfade) == 3, f"{welt}: zwei weitere Abschnitte der mittleren Ebene")
+    bilder = [oeffne(p) for p in pfade]
+    schlimmste = 0
+    for p, im in zip(pfade, bilder):
+        pruefe(im.size == (2048, 1024), f"{p}: Grösse")
+        pruefe(im.convert("RGBA").getchannel("A").getextrema()[0] < 255, f"{p}: Ebene verdeckt alles")
+    for p, links in zip(pfade, bilder):
+        for q, rechts in zip(pfade, bilder):
+            if links.size == rechts.size:
+                kante = nahtlos(f"{p} vor {q}", links, rechts)
+                # Alle Kanten sind gleich gezeichnet, darum gilt hier eine feste, enge Grenze.
+                pruefe(kante <= 2.0, f"{p} vor {q}: Naht {kante:.1f}")
+                schlimmste = max(schlimmste, kante)
+    print(f"{welt + ', mittlere Ebene':24} Naht höchstens {schlimmste:4.1f}")
+
+
+def abgrund(welt, pfad, im):
+    pruefe(im.size == (512, 512), f"{pfad}: Grösse")
+    im = im.convert("RGBA")
+    nahtlos(pfad, im)
+    a = im.getchannel("A")
+    oben = a.crop((0, 0, im.width, 2)).getextrema()
+    pruefe(oben[0] < 128, f"{pfad}: Oberkante ist eine gerade Linie")
+    pruefe(a.crop((0, 48, im.width, im.height)).getextrema()[0] == 255, f"{pfad}: unterhalb der Kante durchsichtig")
+    letzte = im.convert("RGB").crop((0, im.height - 1, im.width, im.height))
+    pruefe(max(b - t for t, b in letzte.getextrema()) <= 6, f"{pfad}: unterste Zeile nicht einfarbig")
+
+    def hell(y0, y1):
+        return ImageStat.Stat(im.convert("L").crop((0, y0, im.width, y1))).mean[0]
+    pruefe(hell(48, 144) > hell(192, 288) > hell(416, 512), f"{pfad}: wird nach unten nicht dunkler")
+    pruefe(hell(48, 512) < 90, f"{pfad}: zu hell, Gefahr nicht erkennbar")
 
 
 def masse():
@@ -73,9 +113,10 @@ def aufstellung(name, bild, kanten, groesse):
     if not name.endswith("_aktiv"):
         pruefe(abs(links + rechts) / 2 <= 6, f"{bild}: {(links + rechts) / 2:.0f} px neben der Mitte")
         # Winkende Arme und Sterne über dem Kopf dürfen etwas weiter ausladen als der Körper.
-        frei = 32 if art == "checkpoint" else 16 if name.endswith("_ko") else 8
+        # Die Flügel der Plattformen schlagen seitlich neben der Standfläche.
+        frei = 44 if art == "plattform" else 32 if art == "checkpoint" else 16 if name.endswith("_ko") else 8
         pruefe(b - 8 <= rechts - links <= b + frei, f"{bild}: {rechts - links:.0f} px breit, SIZE {b}")
-    pruefe(abs(rechts - b / 2) <= (16 if art == "checkpoint" else 12 if name.endswith("_ko") else 6), f"{bild}: rechte Kante bei {rechts:.0f} px, SIZE {b / 2:.0f}")
+    pruefe(abs(rechts - b / 2) <= (22 if art == "plattform" else 16 if art == "checkpoint" else 12 if name.endswith("_ko") else 6), f"{bild}: rechte Kante bei {rechts:.0f} px, SIZE {b / 2:.0f}")
     # Sterne beim k.o. und das Kopfteil des Liegestuhls ragen über die Trefferfläche, die Liegefläche selbst nicht.
     hoch = 16 if name.endswith("_ko") else 18 if name == "sofa_garten" else 10
     pruefe(h - 4 <= oben <= h + hoch, f"{bild}: {oben:.0f} px hoch, SIZE {h}")
@@ -113,6 +154,7 @@ def main():
     for name in UI:
         pruefe(oeffne(m["ui"][name]).size == (128, 128), f"Symbol {name}: Grösse")
     pruefe(len(m["story"]) == 4, "Geschichte: vier Bilder")
+    pruefe(oeffne(m["titel"]).size == (2048, 1152), "Titelbild: Grösse")
     for p in m["story"]:
         pruefe(oeffne(p).size == (1600, 900), f"{p}: Grösse")
     for welt in WELTEN:
@@ -127,6 +169,10 @@ def main():
             pruefe(deckend or i > 0, f"{p}: hinterste Ebene ist nicht deckend")
             pruefe(i == 0 or not deckend, f"{p}: Ebene verdeckt alles")
             print(f"{p:24} Kante {kante:4.1f}")
+        abschnitte(welt, w, oeffne)
+        pruefe(("abgrund" in w) == (welt in LUECKEN), f"{welt}: Abgrund fehlt oder ist überflüssig")
+        if "abgrund" in w:
+            abgrund(welt, w["abgrund"], oeffne(w["abgrund"]))
         for art in KACHELN:
             im = oeffne(w["tiles"][art])
             if art.startswith("rand"):
@@ -139,7 +185,7 @@ def main():
             pruefe(d in m["sprites"], f"{welt}: {d} ohne Sprite")
 
     summe = sum((ASSETS / p).stat().st_size for p in dateien if (ASSETS / p).exists())
-    titel = sum((ASSETS / p).stat().st_size for p in (m["story"][0], *m["worlds"]["garten"]["layers"], *m["ui"].values()))
+    titel = sum((ASSETS / p).stat().st_size for p in (m["titel"], m["story"][0], *m["worlds"]["garten"]["layers"], *m["ui"].values()))
     pruefe(summe <= BUDGET_WELT, f"Weltbilder {summe / 1e6:.1f} MB, erlaubt sind 8 MB")
     pruefe(titel <= BUDGET_TITEL, f"Titelbild-Bestandteile {titel / 1e6:.1f} MB")
 
