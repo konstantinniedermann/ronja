@@ -1,7 +1,7 @@
 // Was über dem laufenden Spiel liegt: Laden, Pause, «Nochmal!», Ladefehler.
 import type { LevelId } from '../../shared/types'
 import { LEVEL_VORGABEN } from '../../sim/constants'
-import { ortBild, ronja } from '../bilder'
+import { ortBild, ronja, ronjaSchuettelt } from '../bilder'
 import { h, knopf } from '../dom'
 import { symbol } from '../symbole'
 import { MENUE } from '../texte'
@@ -74,8 +74,18 @@ export function nochmal(o: { weiter(): void; levels(): void }): HTMLElement {
   return dialog(
     'leer',
     MENUE.leer,
-    h('div', { class: 'herzen' }, ...[0, 1, 2].map(() => symbol('herz'))),
-    h('p', {}, MENUE.leerText),
+    h(
+      'div',
+      { class: 'leer-mitte' },
+      ronjaSchuettelt(),
+      h(
+        'div',
+        {},
+        h('div', { class: 'herzen' }, ...[0, 1, 2].map(() => symbol('herz'))),
+        h('p', {}, MENUE.leerText),
+        h('p', { class: 'leer-bonus' }, MENUE.leerBonus),
+      ),
+    ),
     h(
       'div',
       { class: 'reihe' },

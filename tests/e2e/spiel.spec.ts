@@ -407,6 +407,35 @@ for (const [name, gemeldet, tu] of MITTEN_IM_LADEN)
     await wartetBis(page, 5)
   })
 
+test('blur zwischen Spielaufbau und play() gilt danach, ausser man ist vorher zurück', async ({
+  page,
+  seite,
+}) => {
+  const spieleNach = (...ereignisse: string[]) =>
+    page.evaluate(
+      ([liste, l]) => {
+        window.__p.level = l
+        for (const e of liste) window.dispatchEvent(new Event(e))
+        window.__p.spiel.play(l.id)
+      },
+      [ereignisse, FREI] as const,
+    )
+  await spieleNach('blur')
+  await page.waitForFunction(() => window.__ronja!.zustand())
+  await page.waitForTimeout(300)
+  expect((await zustand(page))!.tick).toBe(0)
+  expect(await page.evaluate(() => window.__p.pausen)).toEqual(['app'])
+  await page.evaluate(() => window.__p.spiel.resume())
+  await wartetBis(page, 5)
+
+  await page.goto(`${seite}?test`)
+  await page.waitForFunction(() => window.__p && window.__ronja)
+  await page.evaluate(() => window.__p.spiel.pause())
+  await spieleNach('blur', 'focus')
+  await wartetBis(page, 5)
+  expect(await page.evaluate(() => window.__p.pausen)).toEqual([])
+})
+
 test('resume() während des Ladens hebt die gewünschte Pause auf', async ({ page, server, konsole }) => {
   void konsole
   const gibFrei = await haltImLaden(page, server)

@@ -5,7 +5,7 @@ import { stars } from '../shared/score'
 import { LETZTES_LEVEL, type LevelDef, type LevelId, type RunResult } from '../shared/types'
 import { LEVEL_VORGABEN } from '../sim/constants'
 import { benenne, eintragen, pruefeNick } from './bestenliste'
-import { ladeVor, wenigBewegung } from './bilder'
+import { ladeSchluss, ladeVor, wenigBewegung } from './bilder'
 import { h, knopf, spaeter, zahl } from './dom'
 import { hoereAufInstallation } from './homescreen'
 import { bestenliste } from './screens/bestenliste'
@@ -37,6 +37,9 @@ const STANDARD: Anschluesse = {
 
 const UEBERGANG_MS = 450
 const LADEN_MIN_MS = 700
+/** «Überspringen» im Tutorial: erst wenn die Blende offen ist, dann nur kurz. Später geht es über die Pause. */
+const UEBERSPRINGEN_AB_MS = 500
+const UEBERSPRINGEN_BIS_MS = 5500
 /** Ein Doppeltipp darf nicht auf dem Knopf landen, der gerade erst darunter erscheint. */
 const TIPPSPERRE_MS = 400
 /** Nach dem Spiel etwas länger: Da wird noch gesprungen. */
@@ -310,7 +313,12 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
           onZiel: amZiel,
           onFinish: beendet,
           onEmpty: () => imLauf && zeigeNochmal(),
-          onEvent: (e) => imLauf && audio.play(e.type),
+          onEvent: (e) => {
+            if (!imLauf) return
+            // Über der Blende soll nichts stehen.
+            if (e.type === 'sturz') spielknoepfe.replaceChildren()
+            audio.play(e.type)
+          },
         },
         { onLaden: ladefortschritt },
       )
@@ -417,13 +425,28 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     ;(document.activeElement as HTMLElement | null)?.blur()
     root.classList.add('spielt')
     spielknoepfe.replaceChildren()
-    if (aktuell === 0)
-      spielknoepfe.append(
-        knopf(MENUE.ueberspringen, ueberspringeTutorial, { symbol: 'weiter', klasse: 'klein' }),
-      )
+    if (aktuell === 0) bieteUeberspringenAn()
     imLauf = true
     audio.music(LEVEL_VORGABEN[aktuell]!.world)
     sichereZurueck()
+  }
+
+  function bieteUeberspringenAn() {
+    const k = knopf(MENUE.ueberspringen, ueberspringeTutorial, { symbol: 'weiter', klasse: 'klein' })
+    k.inert = true
+    spielknoepfe.append(k)
+    spaeter(k, UEBERSPRINGEN_AB_MS, () => {
+      k.classList.add('da')
+      k.inert = false
+    })
+    spaeter(k, UEBERSPRINGEN_BIS_MS, blendeKnoepfeAus)
+  }
+  function blendeKnoepfeAus() {
+    for (const k of spielknoepfe.children as Iterable<HTMLElement>) {
+      k.classList.remove('da')
+      k.inert = true
+      spaeter(k, UEBERGANG_MS, () => k.remove())
+    }
   }
 
   function verlasseSpiel() {
@@ -484,6 +507,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     const level = levels[lauf.level]
     const { profil, score, neuerBestwert } = eintragen(aktiv(), lauf, level, Date.now())
     aendere(profil)
+    if (lauf.level === LETZTES_LEVEL) ladeSchluss().catch(() => {})
     return (gespeichert = { lauf, level, score, neuerBestwert, bestwert: profil.best[lauf.level]?.score })
   }
 

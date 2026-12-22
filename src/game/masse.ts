@@ -15,6 +15,8 @@ export interface HudMasse {
   pillen: [number, number, number]
   knopf: { x: number; y: number; r: number }
   leiste: { links: number; rechts: number; oben: number; hoehe: number }
+  /** Fläche der drei Pillen */
+  anzeige: { links: number; rechts: number; unten: number }
 }
 
 /** Breite der Pillen für Herzen, Knochen und Kissen */
@@ -45,5 +47,30 @@ export function hudMasse(a: Ansicht, notch: Notch): HudMasse {
       oben: oben + 8,
       hoehe: 72,
     },
+    anzeige: { links, rechts: pillen[2] + p * k, unten: y + 24 * k },
   }
+}
+
+/** Halbe Breite und Höhe über den Füssen, in Weltpixeln */
+const RONJA = { halb: 45, hoch: 100 }
+const KISSEN = { halb: 26, hoch: 50 }
+/** Weiter weg sammelt sie ein Kissen gerade nicht ein. */
+const NAH = 260
+interface Ort {
+  x: number
+  y: number
+}
+
+/** Steht Ronja oder ein Kissen in ihrer Nähe vor der Anzeige? Alle Orte in Weltpixeln ab Bildecke. */
+export function vorAnzeige(
+  { anzeige }: HudMasse,
+  ronja: Ort,
+  kissen: readonly Ort[],
+  vergroessert = 1,
+): boolean {
+  const davor = ({ x, y }: Ort, m: typeof RONJA) =>
+    x + m.halb * vergroessert > anzeige.links &&
+    x - m.halb * vergroessert < anzeige.rechts &&
+    y - m.hoch * vergroessert < anzeige.unten
+  return davor(ronja, RONJA) || kissen.some((k) => Math.abs(k.x - ronja.x) < NAH && davor(k, KISSEN))
 }

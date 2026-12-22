@@ -81,6 +81,8 @@ export const MENUE = {
   tutorialUeberspringen: 'Tutorial überspringen',
   leer: 'Autsch!',
   leerText: 'Ronja schüttelt sich und hat wieder drei Herzen.',
+  leerBonus:
+    'Alles Gesammelte bleibt! Nur die Extrapunkte für Herzen und «Fehlerfrei» gibt es diesmal nicht.',
   nochmal: 'Nochmal!',
 
   geschafft: 'Geschafft!',
@@ -113,6 +115,7 @@ export const MENUE = {
   leereListeKnopf: 'Los gehts',
   namenEintragen: 'Namen eintragen',
   rang: (n: number) => `Rang ${n}`,
+  nochFrei: 'noch frei',
 
   werSpielt: 'Wer spielt?',
   ohneNamen: 'Ohne Namen',

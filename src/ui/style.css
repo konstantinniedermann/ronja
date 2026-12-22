@@ -96,6 +96,28 @@ input {
   font: inherit;
   color: inherit;
 }
+/* Kontur aus Schatten rundherum: `text-stroke` zieht spitze Ecken wie am W zu schwarzen Dornen aus. */
+.kopf h2,
+.laden h2,
+.schleife {
+  text-shadow:
+    calc(1 * var(--rand)) calc(0 * var(--rand)) var(--tinte),
+    calc(0.92 * var(--rand)) calc(0.38 * var(--rand)) var(--tinte),
+    calc(0.71 * var(--rand)) calc(0.71 * var(--rand)) var(--tinte),
+    calc(0.38 * var(--rand)) calc(0.92 * var(--rand)) var(--tinte),
+    calc(0 * var(--rand)) calc(1 * var(--rand)) var(--tinte),
+    calc(-0.38 * var(--rand)) calc(0.92 * var(--rand)) var(--tinte),
+    calc(-0.71 * var(--rand)) calc(0.71 * var(--rand)) var(--tinte),
+    calc(-0.92 * var(--rand)) calc(0.38 * var(--rand)) var(--tinte),
+    calc(-1 * var(--rand)) calc(0 * var(--rand)) var(--tinte),
+    calc(-0.92 * var(--rand)) calc(-0.38 * var(--rand)) var(--tinte),
+    calc(-0.71 * var(--rand)) calc(-0.71 * var(--rand)) var(--tinte),
+    calc(-0.38 * var(--rand)) calc(-0.92 * var(--rand)) var(--tinte),
+    calc(-0 * var(--rand)) calc(-1 * var(--rand)) var(--tinte),
+    calc(0.38 * var(--rand)) calc(-0.92 * var(--rand)) var(--tinte),
+    calc(0.71 * var(--rand)) calc(-0.71 * var(--rand)) var(--tinte),
+    calc(0.92 * var(--rand)) calc(-0.38 * var(--rand)) var(--tinte);
+}
 [hidden] {
   display: none !important;
 }
@@ -522,6 +544,95 @@ input {
     opacity: 0;
   }
 }
+/* Das Schlussbild ist ganz zu sehen, der Text steht daneben. */
+.schluss {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+.schluss .comic {
+  --neben: 10.5rem;
+  /* Höhe ausgerechnet statt `aspect-ratio`: Safari zählt dort den Rahmen mit. */
+  --bild: min(
+    100vw - var(--links) - var(--rechts) - var(--neben) - 2.2rem,
+    (100vh - var(--oben) - var(--unten) - 1.2rem) * 16 / 9
+  );
+  position: relative;
+  box-sizing: content-box;
+  flex: none;
+  width: var(--bild);
+  height: calc(var(--bild) * 9 / 16);
+}
+.schluss .comic-bild {
+  position: relative;
+}
+.schluss-hunde {
+  position: absolute;
+  inset: 0;
+}
+.schluss .comic-fuss {
+  flex-direction: column;
+  width: 10.5rem;
+}
+.schluss .comic-text {
+  flex: none;
+  width: 100%;
+}
+.feier {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.feier > * {
+  position: absolute;
+}
+.steigt {
+  opacity: 0.85;
+  animation: steigen 6s linear infinite;
+}
+@keyframes steigen {
+  from {
+    top: 104%;
+    translate: 0 0;
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  50% {
+    translate: 0.9rem 0;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  to {
+    top: -12%;
+    translate: 0 0;
+    opacity: 0;
+  }
+}
+.schnipsel {
+  top: -6%;
+  width: 0.42rem;
+  height: 0.62rem;
+  border-radius: 0.1rem;
+  animation: rieseln 6s linear infinite;
+}
+@keyframes rieseln {
+  from {
+    top: -6%;
+    rotate: 0deg;
+  }
+  50% {
+    translate: 1.2rem 0;
+  }
+  to {
+    top: 106%;
+    rotate: 540deg;
+  }
+}
 .comic-fuss {
   display: flex;
   align-items: center;
@@ -560,10 +671,6 @@ input {
   flex-direction: column;
   padding: var(--oben) var(--rechts) var(--unten) var(--links);
 }
-.hintergrund {
-  position: absolute;
-  inset: 0;
-}
 .kopf {
   position: relative;
   z-index: 1;
@@ -574,8 +681,7 @@ input {
 .kopf h2 {
   flex: 1;
   color: #fff;
-  -webkit-text-stroke: 0.4rem var(--tinte);
-  paint-order: stroke fill;
+  --rand: 0.2rem;
 }
 .spieler-knopf {
   padding-left: 0.4rem;
@@ -601,10 +707,22 @@ input {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* So gross wie das Kartenbild, nicht wie der Schirm: Orte und gemalter Weg passen in jedem Format zusammen.
+   Auf breiten Schirmen fällt oben und unten gleich viel weg; auf schmalen dehnt es sich, damit alle Orte sichtbar sind. */
 .karte {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: max(100%, 56.25vw);
+  translate: 0 -50%;
+}
+.landschaft,
+.landschaft > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 .spur {
   position: absolute;
@@ -620,7 +738,8 @@ input {
 }
 .orte li {
   position: absolute;
-  translate: -50% -50%;
+  /* Mitte des Rundbilds, nicht des ganzen Knopfs */
+  translate: -50% -2.8rem;
 }
 .ort {
   position: relative;
@@ -761,8 +880,7 @@ input {
 .laden h2 {
   font-size: 2.2rem;
   color: #fff;
-  -webkit-text-stroke: 0.45rem var(--tinte);
-  paint-order: stroke fill;
+  --rand: 0.23rem;
 }
 .laden-pfoten {
   display: flex;
@@ -811,6 +929,14 @@ input {
   top: calc(var(--oben) + max(64px, 4.6rem));
   right: var(--rechts);
 }
+/* Im Tutorial kurz zu sehen, siehe app.ts */
+.spielknoepfe .knopf {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.spielknoepfe .da {
+  opacity: 1;
+}
 .dialoge:not(:empty) {
   position: absolute;
   inset: 0;
@@ -846,6 +972,30 @@ input {
 .leer,
 .ladefehler {
   padding-inline: 2rem;
+}
+.leer-mitte {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.leer-mitte > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 21rem;
+}
+.leer .ronja {
+  flex: none;
+  width: 12rem;
+  margin: -2rem -0.6rem -0.4rem -1.4rem;
+}
+.leer p {
+  text-wrap: balance;
+}
+.leer-bonus {
+  font-size: 0.85rem;
 }
 .leer .herzen {
   display: flex;
@@ -1015,8 +1165,7 @@ input {
   border-radius: 0.5rem 1.1rem 0.5rem 1.1rem;
   background: linear-gradient(var(--rosa) 74%, var(--rosa-tief) 74%);
   color: #fff;
-  -webkit-text-stroke: 0.3rem var(--tinte);
-  paint-order: stroke fill;
+  --rand: 0.15rem;
   white-space: nowrap;
   rotate: -1.5deg;
 }
@@ -1291,6 +1440,15 @@ input {
 }
 .treppchen:nth-child(3) .rang {
   height: 3.2rem;
+}
+.treppchen.frei .rang {
+  opacity: 0.55;
+}
+.podest-ronja {
+  flex: none;
+  align-self: flex-end;
+  width: 11rem;
+  margin-bottom: -0.4rem;
 }
 .treppchen.ich .avatar {
   outline: 0.25rem solid #fff;

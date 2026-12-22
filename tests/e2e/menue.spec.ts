@@ -171,6 +171,75 @@ test('Ronja erscheint auf dem Titelbild erst mit dem Hintergrund, sonst mit dem 
   fehler.length = 0 // das absichtlich fehlende Bild
 })
 
+test('hängt das Titelbild, kommt nach acht Sekunden der Ersatz', async ({ page }) => {
+  await page.clock.install()
+  await page.route('**/assets/{geschichte/titel,titel_ronja_0}.webp', () => {})
+  await page.goto('./')
+  await expect(knopf(page, 'Spielen')).toBeVisible()
+  await page.clock.runFor(7000)
+  await expect(page.locator('.am-fenster')).toBeHidden()
+  await page.clock.runFor(1500)
+  await expect(page.locator('.buehne .zeichnung')).toBeVisible()
+  await expect(page.locator('.am-fenster')).toBeVisible()
+  expect(await page.locator('.am-fenster').evaluate((c: HTMLCanvasElement) => c.width)).toBe(256)
+})
+
+test('«Überspringen» steht nur kurz im Tutorial und weicht einem Sturz; danach geht es über die Pause', async ({
+  page,
+}) => {
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
+  await imLevel(page, 0)
+  await expect(knopf(page, 'Überspringen')).toBeVisible()
+  await expect(knopf(page, 'Überspringen')).toHaveCount(0, { timeout: 8000 })
+
+  await page.evaluate(() => window.__attrappe!.cb.onPause('app'))
+  await knopf(page, 'Neustart').click()
+  await expect(knopf(page, 'Überspringen')).toBeVisible()
+  await page.evaluate(() => window.__attrappe!.cb.onEvent({ type: 'sturz', x: 0, y: 0 }))
+  await expect(knopf(page, 'Überspringen')).toHaveCount(0, { timeout: 500 })
+
+  await page.evaluate(() => window.__attrappe!.cb.onPause('app'))
+  await knopf(page, 'Tutorial überspringen').click()
+  await expect(page.getByRole('heading', { name: 'Wohin gehts?' })).toBeVisible()
+})
+
+test('die Orte liegen in jeder Grösse an derselben Stelle des Kartenbilds', async ({ page }) => {
+  // Level 5 ist schon geschafft, sonst hüpft sein Rundbild.
+  await mitStand(page, [{ nick: 'Mia', unlocked: 5, best: { 5: 100 } }])
+  await zuLevels(page)
+  const lagen = []
+  for (const [width, height] of [
+    [667, 375],
+    [844, 390],
+    [915, 412],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    lagen.push(
+      await page.evaluate(() => {
+        const karte = document.querySelector('.landschaft')!.getBoundingClientRect()
+        return [...document.querySelectorAll('.schirm:not(.geht) .ort-bild')].map((el) => {
+          const r = el.getBoundingClientRect()
+          // Auf ein halbes Prozent: Das Rundbild wächst mit der Schrift, sein Rahmen ist fest.
+          const anteil = (n: number) => Math.round(n * 200) / 2
+          return [
+            anteil((r.x + r.width / 2 - karte.x) / karte.width),
+            anteil((r.y + r.height / 2 - karte.y) / karte.height),
+          ]
+        })
+      }),
+    )
+    expect(
+      await page.locator('.landschaft').evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return r.width / r.height
+      }),
+    ).toBeCloseTo(16 / 9, 1)
+  }
+  expect(lagen[0]).toHaveLength(6)
+  expect(lagen[1]).toEqual(lagen[0])
+  expect(lagen[2]).toEqual(lagen[0])
+})
+
 test('gesperrtes Level startet nicht und sagt, was zuerst kommt', async ({ page }) => {
   await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
   await zuLevels(page)
@@ -300,6 +369,55 @@ test('nach Level 5 kommt das Schlussbild, dann das Resultat', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Wohin gehts?' })).toBeVisible()
 })
 
+for (const da of [true, false])
+  test(`Schlussbild: ${da ? 'Grund und Hunde liegen deckungsgleich' : 'ohne Bildfolge das Standbild'}, ganz zu sehen`, async ({
+    page,
+  }) => {
+    await page.route('**/assets/manifest.json', async (r) => {
+      const m = await (await r.fetch()).json()
+      delete m.schluss
+      delete m.schlussGrund
+      if (da) {
+        m.schlussGrund = m.story[0]
+        m.schluss = { atlas: 'probe.json', frames: ['a'], fps: 8 }
+      }
+      await r.fulfill({ json: m })
+    })
+    await page.route('**/assets/probe.json', (r) =>
+      r.fulfill({
+        json: {
+          frames: {
+            a: {
+              frame: { x: 0, y: 0, w: 50, h: 50 },
+              spriteSourceSize: { x: 400, y: 300, w: 50, h: 50 },
+              sourceSize: { w: 1600, h: 900 },
+            },
+          },
+          meta: { image: 'ronja_0.webp' },
+        },
+      }),
+    )
+    await mitStand(page, [{ nick: 'Mia', unlocked: 5 }])
+    await imLevel(page, 5)
+    await beende(page, { level: 5 })
+    const bild = page.locator('.schluss .comic-bild > img')
+    await expect(bild).toBeVisible()
+    await expect(bild).toHaveAttribute('src', da ? /geschichte\/1/ : /geschichte\/4/)
+    await expect(page.locator('.schluss-hunde')).toHaveCount(da ? 1 : 0)
+    for (const [width, height] of [
+      [667, 375],
+      [844, 390],
+      [915, 412],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await page.waitForTimeout(600)
+      const b = (await bild.boundingBox())!
+      expect(Math.abs(b.width / b.height - 16 / 9)).toBeLessThan(0.02)
+      expect(b.width).toBeGreaterThan(420)
+      if (da) expect(await page.locator('.schluss-hunde').boundingBox()).toEqual(b)
+    }
+  })
+
 test('Pause, Ton und «Nochmal!» steuern das Spiel', async ({ page }) => {
   await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
   await imLevel(page, 1)
@@ -311,6 +429,9 @@ test('Pause, Ton und «Nochmal!» steuern das Spiel', async ({ page }) => {
   expect((await aufrufe(page)).at(-1)).toBe('resume')
 
   await page.evaluate(() => window.__attrappe!.cb.onEmpty())
+  const autsch = page.getByRole('dialog', { name: 'Autsch!' })
+  await expect(autsch).toContainText('Alles Gesammelte bleibt!')
+  await expect(autsch.locator('.ronja')).toBeVisible()
   await knopf(page, 'Nochmal!').click()
   expect((await aufrufe(page)).at(-1)).toBe('continueRun')
 
@@ -345,6 +466,10 @@ test('Bestenliste je Level mit der Tastatur', async ({ page }) => {
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('tab', { name: 'Wald' })).toBeFocused()
   await expect(page.getByRole('listitem', { name: 'Rang 1: Tom, 900' })).toBeVisible()
+  // Freie Plätze stehen als leere Podeste da.
+  await expect(page.getByRole('listitem', { name: 'Rang 3: noch frei' })).toBeVisible()
+  await expect(page.getByRole('listitem')).toHaveCount(3)
+  await expect(page.locator('.podest-ronja')).toBeVisible()
 })
 
 test('Hochformat zeigt den Dreh-Hinweis', async ({ page }) => {

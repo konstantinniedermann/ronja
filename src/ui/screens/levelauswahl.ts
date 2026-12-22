@@ -1,6 +1,6 @@
 import { GAST, type LevelId } from '../../shared/types'
 import { LEVEL_VORGABEN } from '../../sim/constants'
-import { ortBild, ronja, sprite } from '../bilder'
+import { kartenBild, ortBild, ronja, sprite } from '../bilder'
 import { h, knopf, zeichnung } from '../dom'
 import type { Profil } from '../storage'
 import { symbol } from '../symbole'
@@ -8,14 +8,14 @@ import { LANDSCHAFT } from '../szenen'
 import { MENUE } from '../texte'
 import { avatar } from './spieler'
 
-/** Mitte der Rundbilder in Prozent der Karte. */
+/** Mitte der Rundbilder in Prozent des Kartenbilds (16:9). Der gemalte Weg führt durch genau diese Punkte. */
 const ORTE: readonly [number, number][] = [
-  [8.5, 66],
-  [25, 32],
-  [41.5, 66],
-  [58, 32],
-  [75, 66],
-  [91.5, 32],
+  [13, 64],
+  [27.8, 36.5],
+  [42.6, 64],
+  [57.4, 36.5],
+  [72.2, 64],
+  [87, 36.5],
 ]
 /** Pfoten zwischen zwei Orten, als Anteil des Weges vom unteren Ort aus (oben ist das Schild im Weg). */
 const SCHRITTE = [0.4, 0.53]
@@ -33,13 +33,16 @@ export function levelauswahl(o: {
 }): HTMLElement {
   const { profil } = o
   const name = profil.nick || MENUE.ohneNamen
-  const karte = h('div', { class: 'karte' })
+  const karte = h(
+    'div',
+    { class: 'karte' },
+    kartenBild(() => zeichnung(LANDSCHAFT)),
+  )
 
   for (let id = 1; id < ORTE.length; id++) {
     const [x1, y1] = ORTE[id - 1]!
     const [x2, y2] = ORTE[id]!
-    // Die Karte ist rund 2.1-mal so breit wie hoch.
-    const winkel = (Math.atan2(y2 - y1, (x2 - x1) * 2.1) * 180) / Math.PI + 90
+    const winkel = (Math.atan2((y2 - y1) * 9, (x2 - x1) * 16) * 180) / Math.PI + 90
     for (const [k, anteil] of SCHRITTE.entries()) {
       const t = y1 > y2 ? anteil : 1 - anteil
       const pfote = symbol('pfote', `spur ${id <= profil.unlocked ? 'an' : ''}`)
@@ -99,7 +102,6 @@ export function levelauswahl(o: {
   return h(
     'section',
     { class: 'schirm levels', 'aria-labelledby': 'levels-titel' },
-    zeichnung(LANDSCHAFT, 'hintergrund'),
     h(
       'header',
       { class: 'kopf' },

@@ -3,11 +3,14 @@ import type Phaser from 'phaser'
 import { SCHRIFT } from './schrift'
 import { F, FX } from './zeichen'
 import { bildNummer, zeigeBild, type Bildfolge } from './kunst'
+import { haltUnter } from './punktetexte'
 
 export const EBENE = {
   deko: 3,
   kachel: 4,
   schatten: 5,
+  /** Die Anzeige oben, solange Ronja oder ein Kissen davor steht */
+  hudHinten: 5.5,
   mensch: 6,
   objekt: 7,
   ronja: 10,
@@ -214,8 +217,8 @@ export class Effekte {
       .setVisible(true)
   }
 
-  /** `ronja`: Mitte und Oberkante ihres Bildes. */
-  bewege(dt: number, ronja: { x: number; oben: number }): void {
+  /** `ronja`: Mitte und Oberkante ihres Bildes. `grenze`: Unterkante der Anzeige, höher steigt kein Text. */
+  bewege(dt: number, ronja: { x: number; oben: number }, grenze: number): void {
     for (const t of this.teile) {
       if (!t.bild.visible) continue
       t.alter += dt
@@ -250,6 +253,8 @@ export class Effekte {
       p.text.alpha = a < 0.7 ? 1 : (1 - a) / 0.3
       if (a >= 1) p.text.setVisible(false)
     }
+    const texte = this.punkte.filter((p) => p.alter < PUNKTE_DAUER).map((p) => p.text)
+    haltUnter(texte, grenze).forEach((y, i) => (texte[i]!.y = y))
     for (const f of this.flieger) {
       if (f.alter >= FLUG) continue
       f.alter += dt

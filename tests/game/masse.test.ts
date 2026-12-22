@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { berechneAnsicht } from '../../src/game/ansicht'
 import { Kamera } from '../../src/game/kamera'
-import { hudMasse, PILLEN } from '../../src/game/masse'
+import { hudMasse, PILLEN, vorAnzeige } from '../../src/game/masse'
 import { LEVELS } from '../../src/levels/index'
 import { SIZE, TILE } from '../../src/sim/constants'
 import { fest, kachel } from '../../src/sim/entities'
@@ -54,6 +54,18 @@ describe.each([
     expect(rechts).toBeLessThan(a.breite - notch.rechts / a.css)
     expect(oben).toBeGreaterThan(0)
     expect(rechts - links).toBeGreaterThan(360)
+  })
+  test('die Anzeige weicht nur, wenn Ronja oder ein Kissen neben ihr davor steht', () => {
+    const { links, rechts, unten } = m.anzeige
+    const mitte = (links + rechts) / 2
+    const am = { x: mitte, y: 400 }
+    expect(vorAnzeige(m, am, [])).toBe(false)
+    expect(vorAnzeige(m, { x: mitte, y: unten + 90 }, [])).toBe(true)
+    expect(vorAnzeige(m, { x: mitte, y: unten + 110 }, [])).toBe(false)
+    expect(vorAnzeige(m, { x: rechts + 60, y: 20 }, [])).toBe(false)
+    expect(vorAnzeige(m, am, [{ x: mitte + 40, y: unten + 20 }])).toBe(true)
+    expect(vorAnzeige(m, am, [{ x: mitte + 40, y: unten + 70 }])).toBe(false)
+    expect(vorAnzeige(m, { x: rechts + 300, y: 400 }, [{ x: rechts, y: unten }])).toBe(false)
   })
   test.each([0, 1, 2, 3, 4, 5] as const)(
     'Ronja ist in Level %i immer links davon, egal wie hoch sie springt',

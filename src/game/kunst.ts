@@ -109,7 +109,9 @@ export class Kunst {
       ...EBENEN.filter((i) => !this.da(welt?.layers?.[i])).map((i) => `ebene_${i}`),
       ...KACHELN.filter((k) => !this.da(welt?.tiles?.[k])),
       // Freiwillig, aber was das Manifest nennt, muss da sein.
-      ...[...(welt?.mitte ?? []), ...(welt?.abgrund ? [welt.abgrund] : [])].filter((key) => !this.da(key)),
+      ...[...(welt?.mitte ?? []), welt?.abgrund, welt?.senke].flatMap((key) =>
+        key && !this.da(key) ? [key] : [],
+      ),
       ...HUD_BILDER.filter((u) => !this.da(this.m.ui?.[u])).map((u) => `ui_${u}`),
     ]
   }
@@ -185,9 +187,9 @@ export class Kunst {
     return [this.ebene(1), ...mehr.filter((key) => this.texturen.exists(key))]
   }
 
-  /** Füllung der Bodenlücken, freiwillig. Bild 'unten' ist die einfarbige unterste Zeile. */
-  abgrund(): string | null {
-    const key = this.m.worlds?.[this.level.world]?.abgrund
+  /** Was unter der Bodenlinie steht, wo kein Boden ist; freiwillig. Bild 'unten' ist die einfarbige unterste Zeile. */
+  fuellung(art: 'abgrund' | 'senke'): string | null {
+    const key = this.m.worlds?.[this.level.world]?.[art]
     if (!key || !this.texturen.exists(key)) return null
     const t = this.texturen.get(key)
     const { width, height } = t.getSourceImage()

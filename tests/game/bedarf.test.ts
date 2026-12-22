@@ -45,12 +45,18 @@ test('lädt nur Welt, Gast und Objekte dieses Levels', () => {
   )
 })
 
-test('Mittelbilder und Abgrund kommen nur für die Welt dieses Levels dazu', () => {
+test('Mittelbilder, Abgrund und Senke kommen nur für die Welt dieses Levels dazu', () => {
   const mit = structuredClone(manifest)
   for (const w of ['garten', 'bach'] as const)
-    Object.assign(mit.worlds![w]!, { mitte: [`${w}/m0.webp`, `${w}/m1.webp`], abgrund: `${w}/ab.webp` })
+    Object.assign(mit.worlds![w]!, {
+      mitte: [`${w}/m0.webp`, `${w}/m1.webp`],
+      abgrund: `${w}/ab.webp`,
+      senke: `${w}/se.webp`,
+    })
   const { bilder } = bedarf(mit, minilevel)
-  expect(bilder).toEqual(expect.arrayContaining(['garten/m0.webp', 'garten/m1.webp', 'garten/ab.webp']))
+  expect(bilder).toEqual(
+    expect.arrayContaining(['garten/m0.webp', 'garten/m1.webp', 'garten/ab.webp', 'garten/se.webp']),
+  )
   expect(bilder.filter((b) => b.startsWith('bach'))).toEqual([])
 })
 

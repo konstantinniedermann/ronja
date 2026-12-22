@@ -70,6 +70,7 @@ export function bedarf(m: ManifestTeil, level: LevelDef): { atlanten: string[]; 
     ...(welt?.mitte ?? []),
     ...Object.values(welt?.tiles ?? {}),
     ...(welt?.abgrund ? [welt.abgrund] : []),
+    ...(welt?.senke ? [welt.senke] : []),
   ])
   for (const u of HUD_BILDER) {
     const datei = m.ui?.[u]

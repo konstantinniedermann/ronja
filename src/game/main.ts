@@ -84,7 +84,8 @@ export function startGame(parent: HTMLElement, cb: GameCallbacks, optionen: Opti
   let bereit = false
   let zerstoert = false
   let wartend: Auftrag | null = null
-  /** Pause, die während des Ladens gewünscht wurde */
+  let verlangt = false
+  /** Pause, die vor dem Levelstart gewünscht wurde. Er löst sie ein, sobald das Level steht. */
   let wunsch: { grund: Grund } | null = null
   spiel.events.once(Phaser.Core.Events.READY, () => {
     bereit = true
@@ -103,7 +104,7 @@ export function startGame(parent: HTMLElement, cb: GameCallbacks, optionen: Opti
 
   function starte(auftrag: Auftrag): void {
     if (zerstoert) return
-    wunsch = null
+    verlangt = true
     if (bereit) los(auftrag)
     else wartend = auftrag
   }
@@ -136,6 +137,12 @@ export function startGame(parent: HTMLElement, cb: GameCallbacks, optionen: Opti
   document.addEventListener('visibilitychange', () => document.hidden && pausiere('app'), opt)
   window.addEventListener('blur', () => pausiere('app'), opt)
   window.addEventListener('pagehide', () => pausiere('app'), opt)
+  // Wer zurückkommt, bevor er ein Level gewählt hat, will nicht mit einer Pause beginnen.
+  const zurueck = () => {
+    if (!verlangt) wunsch = null
+  }
+  window.addEventListener('focus', zurueck, opt)
+  document.addEventListener('visibilitychange', () => !document.hidden && zurueck(), opt)
   const groesse = () => {
     if (hochkant()) pausiere('hochformat')
     szene.groesseGeaendert()
@@ -164,7 +171,8 @@ export function startGame(parent: HTMLElement, cb: GameCallbacks, optionen: Opti
 
   return {
     play: (id) => starte({ lade: () => ladeLevel(id), band: null }),
-    pause: () => pausiere(null),
+    // Die Menüs pausieren vorsorglich. Vor dem ersten Level gilt das nicht, sonst begänne es stumm im Stillstand.
+    pause: () => verlangt && pausiere(null),
     resume() {
       wunsch = null
       if (zerstoert || !szene.pausiert) return

@@ -9,6 +9,7 @@ import { EBENE } from './effekte'
 import { EBENE_BREITE, ferneLinks, ferneZoom } from './ferne'
 import type { Kamera } from './kamera'
 import { bildNummer, zeigeBild, type Bildfolge, type Kunst } from './kunst'
+import { luecken, type Luecke } from './luecken'
 import { stuecke } from './mitte'
 import { F, FX } from './zeichen'
 
@@ -21,6 +22,8 @@ const BODEN_Y = (ROWS - 2) * TILE
 /** Reihen unter dem Level, für hohe Bildschirme */
 const REIHEN = ROWS + 6
 const WELLE_B = 192
+/** Vor der Landschaft, hinter Zierde, Kacheln und Wasser */
+const HINTER_BODEN = 2.5
 
 interface Flocke {
   bild: Phaser.GameObjects.Image
@@ -35,6 +38,49 @@ const WETTER: Record<WorldId, { frame: string; n: number; vx: number; vy: number
   bach: { frame: F.funke, n: 12, vx: -10, vy: -10, farben: [0xd8f6ff] },
   dorf: { frame: F.blatt, n: 8, vx: -40, vy: 48, farben: [0x7fae58, 0xd98d3a] },
   berge: { frame: F.schnee, n: 34, vx: -52, vy: 82, farben: [0xffffff] },
+}
+
+/** Gezeichnete Füllung von Lücken ab der Bodenoberkante, darunter ihre letzte Zeile bis zum Bildrand. */
+class Fuellung {
+  private readonly bilder: { oben: Phaser.GameObjects.TileSprite; unten: Phaser.GameObjects.Image }[] = []
+  private readonly hoch: number
+
+  constructor(
+    private readonly szene: Phaser.Scene,
+    private readonly key: string,
+    private readonly luecken: readonly Luecke[],
+  ) {
+    this.hoch = szene.textures.get(key).getSourceImage().height / 2
+  }
+
+  zeichne(kam: Kamera, a: Ansicht): void {
+    const { szene, key, hoch } = this
+    const rest = kam.y + a.hoehe + 2 - BODEN_Y - hoch
+    let n = 0
+    for (const { von, bis } of this.luecken) {
+      const x = von * TILE
+      if (bis * TILE < kam.x || x > kam.x + a.breite) continue
+      const b = (this.bilder[n++] ??= {
+        oben: szene.add
+          .tileSprite(0, 0, 16, 16, key, '__BASE')
+          .setOrigin(0)
+          .setTileScale(0.5)
+          .setDepth(HINTER_BODEN),
+        unten: szene.add.image(0, 0, key, 'unten').setOrigin(0).setDepth(HINTER_BODEN),
+      })
+      const breite = (bis - von) * TILE
+      b.oben.setPosition(x, BODEN_Y).setSize(breite, hoch).setVisible(true)
+      b.oben.tilePositionX = x * 2
+      b.unten
+        .setPosition(x, BODEN_Y + hoch)
+        .setDisplaySize(breite, Math.max(1, rest))
+        .setVisible(rest > 0)
+    }
+    for (const b of this.bilder.slice(n)) {
+      b.oben.setVisible(false)
+      b.unten.setVisible(false)
+    }
+  }
 }
 
 export class Welt {
@@ -54,10 +100,10 @@ export class Welt {
   private readonly art: Record<TileArt, string>
   private readonly rand: Record<RandArt, string | null>
   /** Spalten ohne Boden: Dort wird es nach unten dunkel, damit keine Lücke wie ein Weg aussieht. */
-  private readonly abgruende: { von: number; bis: number }[] = []
+  private readonly abgruende: Luecke[]
   private tiefen: Phaser.GameObjects.Image[] = []
-  private fuellungen: Phaser.GameObjects.TileSprite[] = []
-  private readonly abgrund: string | null
+  private readonly fuellungen: Fuellung[] = []
+  private readonly abgrundGezeichnet: boolean
 
   constructor(
     private readonly szene: Phaser.Scene,
@@ -70,7 +116,13 @@ export class Welt {
     this.ferne = ebene(0)
     this.vorne = ebene(2)
     this.mitteBilder = kunst.mitte()
-    this.abgrund = kunst.abgrund()
+    const { abgruende, senken } = luecken(level)
+    this.abgruende = abgruende
+    const abgrund = kunst.fuellung('abgrund')
+    const senke = kunst.fuellung('senke')
+    this.abgrundGezeichnet = abgrund !== null
+    if (abgrund) this.fuellungen.push(new Fuellung(szene, abgrund, abgruende))
+    if (senke) this.fuellungen.push(new Fuellung(szene, senke, senken))
     const k = (a: TileArt) => kunst.kachel(a)
     this.art = {
       boden: k('boden'),
@@ -88,7 +140,6 @@ export class Welt {
     this.dekoFolgen = kunst.deko()
     this.deko = streueDeko(level, this.dekoFolgen.length)
     this.sucheWasser()
-    this.sucheAbgruende()
 
     const w = WETTER[level.world]
     this.wetter = Array.from({ length: wetterAn ? w.n : 0 }, (_, i) => ({
@@ -125,20 +176,6 @@ export class Welt {
     this.wasserLaeufe.sort((a, b) => a.von - b.von)
   }
 
-  private sucheAbgruende(): void {
-    const { level } = this
-    let von = -1
-    for (let c = 0; c <= level.width; c++) {
-      const unten = c < level.width ? kachel(level, ROWS - 1, c) : 'boden'
-      const offen = !fest(unten) && unten !== 'wasser'
-      if (offen && von < 0) von = c
-      if (!offen && von >= 0) {
-        this.abgruende.push({ von, bis: c })
-        von = -1
-      }
-    }
-  }
-
   /** Nach jeder Grössenänderung. */
   richteEin(a: Ansicht): void {
     const s = a.hoehe / 1024
@@ -170,7 +207,8 @@ export class Welt {
       const platz = this.spalten[((c % n) + n) % n]!
       if (platz.c !== c) this.belege(platz, c)
     }
-    this.zeichneAbgruende(kam, a, hub)
+    for (const f of this.fuellungen) f.zeichne(kam, a)
+    if (!this.abgrundGezeichnet) this.zeichneAbgruende(kam, a, hub)
     this.zeichneWasser(kam.x, a.breite, zeit)
     this.zeichneDeko(kam.x, a.breite, zeit)
 
@@ -264,7 +302,6 @@ export class Welt {
   }
 
   private zeichneAbgruende(kam: Kamera, a: Ansicht, hub: number): void {
-    if (this.abgrund) return this.fuelleAbgruende(kam, a, this.abgrund)
     // Die vorderste Ebene hebt sich langsamer als die Welt; das Dunkel klebt an ihrer Bodenlinie, ragt aber nie
     // über den Boden hinaus.
     const oben = Math.max(kam.y + BODENLINIE * a.hoehe + hub * TIEFE.vorne, BODEN_Y)
@@ -272,43 +309,14 @@ export class Welt {
     for (const { von, bis } of this.abgruende) {
       if (bis * TILE < kam.x || von * TILE > kam.x + a.breite) continue
       let b = this.tiefen[n]
-      if (!b) this.tiefen.push((b = this.szene.add.image(0, 0, 'abgrund', '0').setOrigin(0).setDepth(2.5)))
+      if (!b)
+        this.tiefen.push((b = this.szene.add.image(0, 0, 'abgrund', '0').setOrigin(0).setDepth(HINTER_BODEN)))
       b.setPosition(von * TILE, oben)
         .setDisplaySize((bis - von) * TILE, Math.max(1, kam.y + a.hoehe - oben + 2))
         .setVisible(true)
       n++
     }
     for (let i = n; i < this.tiefen.length; i++) this.tiefen[i]!.setVisible(false)
-  }
-
-  /** Gezeichnete Füllung ab der Bodenoberkante, darunter ihre letzte Zeile bis zum Bildrand. */
-  private fuelleAbgruende(kam: Kamera, a: Ansicht, key: string): void {
-    const hoch = this.szene.textures.get(key).getSourceImage().height / 2
-    const unten = kam.y + a.hoehe + 2
-    let n = 0
-    for (const { von, bis } of this.abgruende) {
-      if (bis * TILE < kam.x || von * TILE > kam.x + a.breite) continue
-      this.fuellungen[n] ??= this.szene.add
-        .tileSprite(0, 0, 16, 16, key, '__BASE')
-        .setOrigin(0)
-        .setTileScale(0.5)
-        .setDepth(2.5)
-      this.tiefen[n] ??= this.szene.add.image(0, 0, key, 'unten').setOrigin(0).setDepth(2.5)
-      const breite = (bis - von) * TILE
-      const f = this.fuellungen[n]!.setPosition(von * TILE, BODEN_Y)
-        .setSize(breite, hoch)
-        .setVisible(true)
-      f.tilePositionX = von * TILE * 2
-      const rest = unten - BODEN_Y - hoch
-      this.tiefen[n]!.setPosition(von * TILE, BODEN_Y + hoch)
-        .setDisplaySize(breite, Math.max(1, rest))
-        .setVisible(rest > 0)
-      n++
-    }
-    for (let i = n; i < this.fuellungen.length; i++) {
-      this.fuellungen[i]!.setVisible(false)
-      this.tiefen[i]!.setVisible(false)
-    }
   }
 
   private zeichneWasser(x: number, breite: number, zeit: number): void {

@@ -10,8 +10,13 @@ import { PILLEN, type HudMasse } from './masse'
 import { SCHRIFT } from './schrift'
 
 const KISSEN = 3
+/** So viel bleibt von der Anzeige, wenn Ronja davor steht. */
+const DURCHSICHTIG = 0.25
 
 type Bild = Phaser.GameObjects.Image
+type Teil = Phaser.GameObjects.GameObject &
+  Phaser.GameObjects.Components.AlphaSingle &
+  Phaser.GameObjects.Components.Depth
 
 export class Hud {
   private readonly pillen: Phaser.GameObjects.NineSlice[]
@@ -28,6 +33,9 @@ export class Hud {
   private gezeigt = { herzen: -1, knochen: -1, kissen: -1, kette: 0 }
   private readonly stoss = { herz: 0, knochen: 0, kissen: 0, serie: 0 }
   private serieAlpha = 0
+  /** Die drei Pillen samt Inhalt; `ueber` hebt die Zahl vor heranfliegende Knochen. */
+  private readonly gruppe = new Map<Phaser.GameObjects.GameObject, { teil: Teil; ueber: number }>()
+  private deckt = 1
   /** Unterwegs zur Anzeige, zählen erst bei der Ankunft */
   readonly unterwegs = { herzen: 0, knochen: 0, kissen: 0 }
 
@@ -59,6 +67,24 @@ export class Hud {
     )
     this.scheibe = fest(szene.add.image(0, 0, 'pausescheibe', '0'))
     this.pause = fest(szene.add.image(0, 0, kunst.ui('pause')))
+    for (const teil of [...this.pillen, ...this.herzen, ...this.kissen, this.knochen, this.zahl])
+      this.gruppe.set(teil, { teil, ueber: teil.depth - EBENE.hud })
+  }
+
+  /** Gehört zu den Pillen, auch wenn sie gerade hinter Ronja liegen. */
+  gehoert(o: Phaser.GameObjects.GameObject): boolean {
+    return this.gruppe.has(o)
+  }
+
+  /** Steht Ronja oder ein Kissen davor, wird die Anzeige durchscheinend und rückt dahinter. */
+  weiche(davor: boolean, dt: number): void {
+    const ziel = davor ? DURCHSICHTIG : 1
+    if (this.deckt === ziel) return
+    const neu = ziel + (this.deckt - ziel) * Math.exp(-dt * 12)
+    this.deckt = Math.abs(neu - ziel) < 0.01 ? ziel : neu
+    const tiefe = this.deckt < 1 ? EBENE.hudHinten : EBENE.hud
+    for (const { teil, ueber } of this.gruppe.values())
+      teil.setAlpha(this.deckt).setDepth(tiefe + ueber * (this.deckt < 1 ? 0.1 : 1))
   }
 
   richteEin(a: Ansicht, m: HudMasse): void {

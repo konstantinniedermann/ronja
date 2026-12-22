@@ -13,7 +13,7 @@ import { Hinweisleiste } from './hinweisleiste'
 import { Hud } from './hud'
 import { Kamera } from './kamera'
 import { Kunst } from './kunst'
-import { hudMasse, type Notch } from './masse'
+import { hudMasse, vorAnzeige, type HudMasse, type Notch } from './masse'
 import type { Messung } from './messung'
 import { FERN, naehe, type Naehe } from './naehe'
 import { Objekte } from './objekte'
@@ -107,6 +107,7 @@ export class SpielSzene extends Phaser.Scene {
   private ronja!: RonjaBild
   private fx!: Effekte
   private hud!: Hud
+  private masse!: HudMasse
   private countdown!: Phaser.GameObjects.BitmapText
   private stau!: Stau
   private hinweise!: Hinweisleiste
@@ -312,7 +313,7 @@ export class SpielSzene extends Phaser.Scene {
     this.cameras.main.setViewport(0, 0, b, h).setOrigin(0, 0).setZoom(a.zoom).setScroll(0, 0)
     if (!this.welt || this.lader || this.phase === 'laden') return
     this.welt.richteEin(a)
-    const masse = hudMasse(a, this.u.notch())
+    const masse = (this.masse = hudMasse(a, this.u.notch()))
     this.hud.richteEin(a, masse)
     this.hinweise.richteEin(a, masse.leiste)
     this.schreck.setDisplaySize(a.breite, a.hoehe)
@@ -649,8 +650,11 @@ export class SpielSzene extends Phaser.Scene {
     this.welt.zeichne(a, kam, this.nah.k, this.zeit, dt)
     this.objekte.zeichne(alt, neu, t, kam.x, a, this.zeit, dt)
     this.ronja.zeichne(neu, x, y, t, this.zeit, dt)
-    this.fx.bewege(dt, { x, oben: y - RONJA_HOCH })
+    const { nah } = this
+    const oben = kam.y + nah.y + this.masse.anzeige.unten / nah.k
+    this.fx.bewege(dt, { x, oben: y - RONJA_HOCH }, oben)
     this.hud.zeichne(this.danach ?? neu, this.zeit, dt)
+    this.hud.weiche(this.stehtVorAnzeige(x, y), dt)
     this.hinweise.zeichne(neu, a, this.zeit, dt)
     this.blende.zeichne(a, x - kam.x, Math.min(y - 24 - kam.y, a.hoehe - 40), dtBlende)
     this.zeichneCountdown()
@@ -658,6 +662,16 @@ export class SpielSzene extends Phaser.Scene {
     const rot = this.schreck
     rot.setVisible(rot.alpha > 0.02)
     if (rot.visible) rot.alpha *= Math.exp(-dt * 4)
+  }
+
+  private stehtVorAnzeige(x: number, y: number): boolean {
+    const { kam, nah } = this
+    const imBild = (o: { x: number; y: number }) => ({
+      x: (o.x - kam.x - nah.x) * nah.k,
+      y: (o.y - kam.y - nah.y) * nah.k,
+    })
+    const kissen = this.neu.entities.filter((e) => e.kind === 'kissen' && e.alive)
+    return vorAnzeige(this.masse, imBild({ x, y }), kissen.map(imBild), nah.k)
   }
 
   /** Im Finale rückt die Welt näher; die Anzeige bleibt, wo sie ist. */
@@ -688,7 +702,7 @@ export class SpielSzene extends Phaser.Scene {
     const vorne = this.vorneKam
     if (!vorne) return
     for (const o of this.children.list as (Phaser.GameObjects.GameObject & { depth: number })[])
-      o.cameraFilter = o.depth >= EBENE.rand ? this.cameras.main.id : vorne.id
+      o.cameraFilter = o.depth >= EBENE.rand || this.hud.gehoert(o) ? this.cameras.main.id : vorne.id
   }
 
   private zeichneCountdown(): void {

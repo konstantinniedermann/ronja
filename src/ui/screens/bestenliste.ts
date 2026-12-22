@@ -1,7 +1,7 @@
 import type { LevelId } from '../../shared/types'
 import { LEVEL_VORGABEN } from '../../sim/constants'
 import { rangliste } from '../bestenliste'
-import { ortBild } from '../bilder'
+import { ortBild, ronja } from '../bilder'
 import { h, knopf, zahl } from '../dom'
 import type { Save } from '../storage'
 import { symbol } from '../symbole'
@@ -64,6 +64,13 @@ export function bestenliste(o: {
       ),
   )
 
+  const freierPlatz = (rang: number) =>
+    h(
+      'li',
+      { class: 'treppchen frei', 'aria-label': `${MENUE.rang(rang)}: ${MENUE.nochFrei}` },
+      h('span', { class: 'rang' }, String(rang)),
+    )
+
   function zeige(ansicht: Ansicht) {
     for (const [i, a] of ANSICHTEN.entries()) {
       reiter[i]!.setAttribute('aria-selected', String(a === ansicht))
@@ -96,7 +103,13 @@ export function bestenliste(o: {
         h('b', {}, zahl(r.score)),
       )
     inhalt.replaceChildren(
-      h('ol', { class: 'podest' }, ...raenge.slice(0, 3).map((r) => platz(r, 'treppchen'))),
+      h(
+        'ol',
+        { class: 'podest' },
+        ...raenge.slice(0, 3).map((r) => platz(r, 'treppchen')),
+        ...[1, 2, 3].slice(raenge.length).map(freierPlatz),
+      ),
+      ...(raenge.length < 3 ? [ronja('sitz', 'podest-ronja')] : []),
       ...(raenge.length > 3
         ? [h('ol', { class: 'decke restliste', start: 4 }, ...raenge.slice(3).map((r) => platz(r, 'zeile')))]
         : []),

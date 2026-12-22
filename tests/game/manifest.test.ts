@@ -32,8 +32,9 @@ it('jede Bilddatei im Manifest existiert', () => {
       ...Object.values(w.tiles),
       ...(w.mitte ?? []),
       ...(w.abgrund ? [w.abgrund] : []),
+      ...(w.senke ? [w.senke] : []),
     ]),
-    ...(m.titel ? [m.titel] : []),
+    ...[m.titel, m.schlussGrund, m.karte].filter((d) => d !== undefined),
     ...Object.values(m.orte),
     ...m.story,
     ...Object.values(m.ui),
@@ -61,6 +62,14 @@ it('die Menüs haben Fensterbild, Gäste und alle Symbole', () => {
 
 it('das scharfe Titelbild von Ronja steht in seinem Atlas, falls es eines gibt', () => {
   if (m.titelRonja) expect(hatBilder([m.titelRonja.atlas], m.titelRonja.frames)).toBe(true)
+})
+
+it('das bewegte Schlussbild hat Grund und Hunde in den Massen des Rahmens, falls es eines gibt', () => {
+  if (!m.schluss) return
+  expect(m.schlussGrund).toBeTruthy()
+  expect(hatBilder([m.schluss.atlas], m.schluss.frames)).toBe(true)
+  const { frames } = lies(m.schluss.atlas)
+  for (const f of m.schluss.frames) expect(frames[f].sourceSize).toEqual({ w: 1600, h: 900 })
 })
 
 it('jedes Gerät hat ein k.o.-Bild, die gefährlichen auch ihre Phasen', () => {
