@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 import type { LevelDef } from '../../src/shared/types'
 import { minilevel } from '../fixtures/minilevel'
 import { alsLevel, band, expect, test } from './spielseite'
@@ -22,6 +22,21 @@ const spiele = (page: Page, level: LevelDef) =>
     window.__p.spiel.play(l.id)
   }, level)
 const zustand = (page: Page) => page.evaluate(() => window.__ronja!.zustand())
+/** Grösste Höhe über dem Boden bis zur Landung. */
+const sprunghoehe = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((fertig) => {
+        let oben = Infinity
+        const bild = () => {
+          const p = window.__ronja!.zustand()!.player
+          oben = Math.min(oben, p.y)
+          if (oben < 430 && p.onGround) fertig(p.y - oben)
+          else requestAnimationFrame(bild)
+        }
+        bild()
+      }),
+  )
 const wartetBis = (page: Page, tick: number) =>
   page.waitForFunction((t) => (window.__ronja!.zustand()?.tick ?? 0) >= t, tick)
 const app = (page: Page, versteckt: boolean) =>
@@ -29,6 +44,46 @@ const app = (page: Page, versteckt: boolean) =>
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => v })
     document.dispatchEvent(new Event('visibilitychange'))
   }, versteckt)
+
+/** Winzige Bilder statt der echten Grafik. Gibt die Liste der geholten Dateien zurück. */
+async function bilderAttrappe(page: Page, langsam?: RegExp): Promise<string[]> {
+  // Beim Abbruch ist die Anfrage schon weg, bevor die Antwort kommt.
+  const antworte = (r: Route, a: Parameters<Route['fulfill']>[0]) => r.fulfill(a).catch(() => {})
+  const PNG =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+  const s = (atlas: string) => ({ atlas, frames: ['a'], fps: 1 })
+  const hund = (atlas: string) => ({
+    atlas: [atlas],
+    frameSize: 256,
+    anims: { lauf: { frames: ['a'], fps: 1, loop: true } },
+  })
+  const welt = (w: string) => ({ layers: [`${w}_1.webp`, `${w}_2.webp`, `${w}_3.webp`], tiles: {}, deko: [] })
+  const geholt: string[] = []
+  await page.route('**/assets/*.{json,webp}', async (r) => {
+    const datei = new URL(r.request().url()).pathname.split('/').pop()!
+    if (datei === 'manifest.json')
+      return antworte(r, {
+        json: {
+          ronja: hund('ronja.json'),
+          ronjaWeste: hund('weste.json'),
+          sprites: { hund_hera: s('hera.json'), hund_yuki: s('yuki.json') },
+          worlds: { garten: welt('garten'), bach: welt('bach') },
+        },
+      })
+    geholt.push(datei)
+    if (langsam?.test(datei)) await new Promise((ok) => setTimeout(ok, 400))
+    if (datei.endsWith('.webp'))
+      return antworte(r, { body: Buffer.from(PNG, 'base64'), contentType: 'image/png' })
+    const a = { frame: { x: 0, y: 0, w: 1, h: 1 }, spriteSourceSize: { x: 0, y: 0, w: 1, h: 1 } }
+    return antworte(r, {
+      json: {
+        frames: { a: { ...a, rotated: false, trimmed: true, sourceSize: { w: 256, h: 256 } } },
+        meta: {},
+      },
+    })
+  })
+  return geholt
+}
 
 test('ohne ?test gibt es keinen Testzugang', async ({ page, server, konsole }) => {
   void konsole
@@ -67,11 +122,27 @@ test('App-Wechsel mitten im Sprung: tick steht still, danach kein Zeitsprung', a
   await page.waitForTimeout(300)
   expect((await zustand(page))!.tick).toBe(vorher.tick)
   expect(await page.evaluate(() => window.__p.pausen)).toEqual(['app'])
-  const direkt = await page.evaluate(() => {
-    window.__p.spiel.resume()
-    return window.__ronja!.zustand()!.tick
+  // Auch über die nächsten Bilder: nie mehr Ticks als Zeit vergangen ist, Ronja nie rückwärts.
+  const verlauf = await page.evaluate(
+    () =>
+      new Promise<{ ms: number; tick: number; x: number }[]>((fertig) => {
+        const start = performance.now()
+        const v: { ms: number; tick: number; x: number }[] = []
+        window.__p.spiel.resume()
+        const bild = () => {
+          const s = window.__ronja!.zustand()!
+          v.push({ ms: performance.now() - start, tick: s.tick, x: s.player.x })
+          if (v.length < 12) requestAnimationFrame(bild)
+          else fertig(v)
+        }
+        bild()
+      }),
+  )
+  expect(verlauf[0]!.tick).toBe(vorher.tick)
+  verlauf.forEach((b, i) => {
+    expect(b.tick - vorher.tick).toBeLessThanOrEqual(b.ms / (1000 / 60) + 2)
+    expect(b.x).toBeGreaterThanOrEqual(verlauf[i - 1]?.x ?? vorher.player.x)
   })
-  expect(direkt).toBe(vorher.tick)
   await wartetBis(page, vorher.tick + 10)
 })
 
@@ -124,38 +195,7 @@ test('ein Tipp wirkt noch im selben Bild', async ({ page, seite }) => {
 
 test('Weltwechsel: nur die nötigen Bilder laden, alte freigeben', async ({ page, server, konsole }) => {
   void konsole
-  const PNG =
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
-  const s = (atlas: string) => ({ atlas, frames: ['a'], fps: 1 })
-  const hund = (atlas: string) => ({
-    atlas: [atlas],
-    frameSize: 256,
-    anims: { lauf: { frames: ['a'], fps: 1, loop: true } },
-  })
-  const welt = (w: string) => ({ layers: [`${w}_1.webp`, `${w}_2.webp`, `${w}_3.webp`], tiles: {}, deko: [] })
-  const geholt: string[] = []
-  await page.route('**/assets/*.{json,webp}', (r) => {
-    const datei = new URL(r.request().url()).pathname.split('/').pop()!
-    if (datei === 'manifest.json')
-      return r.fulfill({
-        json: {
-          ronja: hund('ronja.json'),
-          ronjaWeste: hund('weste.json'),
-          sprites: { hund_hera: s('hera.json'), hund_yuki: s('yuki.json') },
-          worlds: { garten: welt('garten'), bach: welt('bach') },
-        },
-      })
-    geholt.push(datei)
-    if (datei.endsWith('.webp'))
-      return r.fulfill({ body: Buffer.from(PNG, 'base64'), contentType: 'image/png' })
-    const a = { frame: { x: 0, y: 0, w: 1, h: 1 }, spriteSourceSize: { x: 0, y: 0, w: 1, h: 1 } }
-    return r.fulfill({
-      json: {
-        frames: { a: { ...a, rotated: false, trimmed: true, sourceSize: { w: 256, h: 256 } } },
-        meta: {},
-      },
-    })
-  })
+  const geholt = await bilderAttrappe(page)
   await page.goto(`${server}?test`)
   await page.waitForFunction(() => window.__ronja)
   const lade = async (level: LevelDef) => {
@@ -191,6 +231,158 @@ test('Weltwechsel: nur die nötigen Bilder laden, alte freigeben', async ({ page
     ].sort(),
   )
   expect(await lade(FREI)).toEqual(garten)
+})
+
+test('Garten, während des Ladens Bach, zurück: nichts bleibt liegen', async ({ page, server, konsole }) => {
+  void konsole
+  const geholt = await bilderAttrappe(page, /_[23]\.webp|yuki|weste/)
+  await page.goto(`${server}?test`)
+  await page.waitForFunction(() => window.__ronja)
+  const bach = alsLevel(FREI, { id: 3, world: 'bach' })
+  await starte(page, FREI)
+  await expect.poll(() => geholt.includes('garten_2.webp')).toBe(true)
+  await starte(page, bach)
+  await expect.poll(() => geholt.includes('bach_2.webp')).toBe(true)
+  await starte(page, FREI)
+  await wartetBis(page, 3)
+  // Späte Antworten abwarten
+  await page.waitForTimeout(700)
+  const da = await page.evaluate(() => window.__p.texturen())
+  expect(da.filter((k) => /\.(json|webp)$/.test(k)).sort()).toEqual([
+    'garten_1.webp',
+    'garten_2.webp',
+    'garten_3.webp',
+    'hera.json',
+    'ronja.json',
+  ])
+  expect(da.filter((k) => k.startsWith('platzhalter:') && k.endsWith(':bach'))).toEqual([])
+})
+
+const MITTEN_IM_LADEN: [string, string[], (page: Page) => Promise<void>][] = [
+  ['blur', ['app'], (page) => page.evaluate(() => void window.dispatchEvent(new Event('blur')))],
+  [
+    'App-Wechsel und zurück',
+    ['app'],
+    async (page) => {
+      await app(page, true)
+      await app(page, false)
+    },
+  ],
+  ['pause() der Menüs', [], (page) => page.evaluate(() => window.__p.spiel.pause())],
+]
+for (const [name, gemeldet, tu] of MITTEN_IM_LADEN)
+  test(`Pause während des Ladens gilt danach: ${name}`, async ({ page, server, konsole }) => {
+    void konsole
+    const geholt = await bilderAttrappe(page, /garten/)
+    await page.goto(`${server}?test`)
+    await page.waitForFunction(() => window.__ronja)
+    await starte(page, FREI)
+    await expect.poll(() => geholt.includes('garten_1.webp')).toBe(true)
+    await tu(page)
+    expect(await zustand(page)).toBeNull()
+    await page.waitForFunction(() => window.__ronja!.zustand())
+    await page.waitForTimeout(300)
+    expect((await zustand(page))!.tick).toBe(0)
+    expect(await page.evaluate(() => window.__p.pausen)).toEqual(gemeldet)
+    await page.evaluate(() => window.__p.spiel.resume())
+    await wartetBis(page, 5)
+  })
+
+test('resume() während des Ladens hebt die gewünschte Pause auf', async ({ page, server, konsole }) => {
+  void konsole
+  const geholt = await bilderAttrappe(page, /garten/)
+  await page.goto(`${server}?test`)
+  await page.waitForFunction(() => window.__ronja)
+  await starte(page, FREI)
+  await expect.poll(() => geholt.includes('garten_1.webp')).toBe(true)
+  await page.evaluate(() => {
+    window.__p.spiel.pause()
+    window.__p.spiel.resume()
+  })
+  await wartetBis(page, 5)
+})
+
+test('blur pausiert und löst gehaltene Finger', async ({ page, seite }) => {
+  void seite
+  await spiele(page, FREI)
+  await wartetBis(page, 5)
+  // Alles in der Seite, damit der blur sicher früh im Sprung kommt.
+  await page.evaluate(
+    () =>
+      new Promise<void>((fertig) => {
+        window.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 3, clientX: 200, clientY: 200 }))
+        requestAnimationFrame(() => {
+          window.dispatchEvent(new Event('blur'))
+          fertig()
+        })
+      }),
+  )
+  expect(await page.evaluate(() => window.__p.ereignisse)).toContain('sprung')
+  expect(await page.evaluate(() => window.__p.pausen)).toEqual(['app'])
+  await page.evaluate(() => window.__p.spiel.resume())
+  expect(await sprunghoehe(page)).toBeLessThan(100)
+})
+
+test('pointercancel zählt als Loslassen', async ({ page, seite }) => {
+  void seite
+  const springe = async (abbrechen: boolean) => {
+    await spiele(page, FREI)
+    await wartetBis(page, 5)
+    await page.evaluate((ab) => {
+      const e = { pointerId: 3, clientX: 200, clientY: 200 }
+      window.dispatchEvent(new PointerEvent('pointerdown', e))
+      if (ab) window.dispatchEvent(new PointerEvent('pointercancel', e))
+    }, abbrechen)
+    return sprunghoehe(page)
+  }
+  expect(await springe(true)).toBeLessThan(100)
+  expect(await springe(false)).toBeGreaterThan(130)
+})
+
+test('nach dem Resultat startet das nächste Level, nach destroy() passiert nichts mehr', async ({
+  page,
+  seite,
+}) => {
+  void seite
+  await starte(page, minilevel, DURCH, 6)
+  await page.waitForFunction(() => window.__p.resultate.length > 0)
+  // Die Zeichenschleife schläft jetzt.
+  await page.waitForTimeout(200)
+  await starte(page, FREI)
+  await wartetBis(page, 5)
+  await page.evaluate(async () => {
+    const { spiel } = window.__p
+    spiel.destroy()
+    for (const f of ['play', 'pause', 'resume', 'continueRun', 'destroy'] as const) spiel[f](1)
+    await new Promise((ok) => setTimeout(ok, 200))
+    spiel.play(1)
+  })
+})
+
+test('Grafik weg und wieder da: Pause, danach dasselbe Bild', async ({ page, seite }) => {
+  void seite
+  await starte(page, minilevel, [])
+  await wartetBis(page, 60)
+  await page.evaluate(() => window.__p.spiel.pause())
+  await page.waitForTimeout(150)
+  const vorher = await page.screenshot()
+  const verloren = await page.evaluate(async () => {
+    const gl =
+      document.querySelector('canvas')!.getContext('webgl2') ??
+      document.querySelector('canvas')!.getContext('webgl')
+    const verlust = gl!.getExtension('WEBGL_lose_context')!
+    verlust.loseContext()
+    await new Promise((ok) => setTimeout(ok, 200))
+    const weg = gl!.isContextLost()
+    verlust.restoreContext()
+    await new Promise((ok) => setTimeout(ok, 500))
+    return weg && !gl!.isContextLost()
+  })
+  expect(verloren).toBe(true)
+  const danach = await page.screenshot()
+  expect(danach.equals(vorher)).toBe(true)
+  await page.evaluate(() => window.__p.spiel.resume())
+  await wartetBis(page, 70)
 })
 
 test('Hochformat hält an, zurück im Querformat geht es weiter', async ({ page, seite }) => {
@@ -259,7 +451,6 @@ test('Rechenzeit pro Bild bleibt klein', async ({ page, seite }, info) => {
   const p = (q: number) => z[Math.floor((z.length - 1) * q)]!
   const text = `${z.length} Bilder: Median ${p(0.5).toFixed(2)} ms, 95 % ${p(0.95).toFixed(2)} ms`
   info.annotations.push({ type: 'Rechenzeit', description: text })
-  console.log(info.project.name, text)
   expect(z.length).toBeGreaterThan(100)
   expect(p(0.95)).toBeLessThan(8)
 })

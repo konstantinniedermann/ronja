@@ -2,6 +2,7 @@
 import Phaser from 'phaser'
 import { TILE } from '../sim/constants'
 import { continueRun, createSim, step, toResult } from '../sim/sim'
+import { PUNKTE } from '../shared/score'
 import type { Input, LevelDef, SimEvent, SimState } from '../shared/types'
 import { berechneAnsicht, type Ansicht } from './ansicht'
 import { Blende, Ladeanzeige } from './blende'
@@ -32,13 +33,12 @@ export interface Umgebung {
   tap: TapInput
   feld: HTMLElement
   schriftart: string
-  bestand: Set<string>
   messung: Messung
   tempo: number
   notch(): Notch
   ruhig(): boolean
   onLaden(anteil: number): void
-  /** Level ist geladen: pausieren, falls die App gerade verdeckt ist oder das Handy hochkant steht */
+  /** Level ist geladen: Hier werden Pausen eingelöst, die während des Ladens kamen. */
   bereit(): void
 }
 
@@ -79,7 +79,7 @@ export class SpielSzene extends Phaser.Scene {
   private amZiel = false
 
   private a: Ansicht = berechneAnsicht(844, 390, 1)
-  private readonly kam = new Kamera()
+  private readonly kam: Kamera
   private kunst!: Kunst
   private welt!: Welt
   private objekte!: Objekte
@@ -94,11 +94,13 @@ export class SpielSzene extends Phaser.Scene {
 
   constructor(private readonly u: Umgebung) {
     super('spiel')
+    this.kam = new Kamera(() => u.ruhig())
   }
 
   // --- Aufbau ------------------------------------------------------------------------------------
 
   init(auftrag: Auftrag): void {
+    this.wecke()
     this.auftrag = auftrag
     this.phase = 'laden'
     this.pausiert = false
@@ -114,11 +116,14 @@ export class SpielSzene extends Phaser.Scene {
   }
 
   create(): void {
-    void this.baue(this.auftrag!)
+    const ab = new AbortController()
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => ab.abort())
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => ab.abort())
+    void this.baue(this.auftrag!, ab.signal)
   }
 
-  private async baue(auftrag: Auftrag): Promise<void> {
-    const nochAktuell = () => this.auftrag === auftrag && this.sys.isActive()
+  private async baue(auftrag: Auftrag, abbruch: AbortSignal): Promise<void> {
+    const nochAktuell = () => !abbruch.aborted
     try {
       zeichenAnlegen(this.textures)
       await schriftAnlegen(this, this.u.schriftart)
@@ -127,7 +132,7 @@ export class SpielSzene extends Phaser.Scene {
       const level = await auftrag.lade()
       if (!nochAktuell()) return
       this.level = level
-      this.kunst = new Kunst(this, level, this.u.bestand)
+      this.kunst = new Kunst(this, level, abbruch)
       await this.kunst.lade((anteil) => {
         if (!nochAktuell()) return
         this.lader?.setze(anteil)
@@ -195,6 +200,9 @@ export class SpielSzene extends Phaser.Scene {
   get haltbar(): boolean {
     return !this.pausiert && this.phase !== 'fertig' && this.phase !== 'laden' && this.phase !== 'fehler'
   }
+  get laedt(): boolean {
+    return this.phase === 'laden'
+  }
   /** Ist nichts mehr zu zeichnen, darf die Schleife schlafen. */
   get schlaeft(): boolean {
     return this.bilderBisSchlaf <= 0
@@ -203,7 +211,14 @@ export class SpielSzene extends Phaser.Scene {
   halteAn(): void {
     this.pausiert = true
     this.u.tap.cancelAll()
-    this.takt.leeren()
+  }
+  /** Ein neues Level kommt; ab jetzt gilt alles für dieses. */
+  erwarte(): void {
+    this.phase = 'laden'
+  }
+  /** Vor dem nächsten Bild: nicht gleich wieder einschlafen. */
+  wecke(): void {
+    this.bilderBisSchlaf = 2
   }
   setzeFort(): void {
     if (this.phase === 'fehler') {
@@ -211,9 +226,9 @@ export class SpielSzene extends Phaser.Scene {
       return
     }
     this.pausiert = false
+    // Die Zeit der Pause zählt nicht; der angefangene Tick bleibt, sonst spränge das Bild zurück.
     this.frisch = true
     this.u.tap.cancelAll()
-    this.takt.leeren()
   }
   nochmal(): void {
     if (this.phase !== 'fertig' || this.neu.status !== 'leer') return
@@ -271,7 +286,8 @@ export class SpielSzene extends Phaser.Scene {
 
     if (this.phase === 'laden' || this.phase === 'fehler') {
       this.zeit += ms / 1000
-      this.bilderBisSchlaf = 2
+      if (this.phase === 'fehler') this.bilderBisSchlaf--
+      else this.bilderBisSchlaf = 2
       this.lader?.zeichne(this.a, this.zeit, ms / 1000)
       return
     }
@@ -441,7 +457,7 @@ export class SpielSzene extends Phaser.Scene {
       case 'kissen':
         fx.streue(F.herz, 7, x, y - 18, { tempo: 220, dauer: 0.7, gross: 0.4, g: 120 })
         fx.streue(F.stern, 7, x, y - 18, { tempo: 260, dauer: 0.6, gross: 0.34, g: 120 })
-        fx.zeigePunkte('+250', x, y - 60, 0xff9fbb, 1.25)
+        fx.zeigePunkte(`+${PUNKTE.kissen}`, x, y - 60, 0xff9fbb, 1.25)
         this.sammle('kissen', x, y - 18, hud.zielKissen(this.neu.pillows - 1), 0.42)
         break
       case 'ko':
@@ -449,10 +465,10 @@ export class SpielSzene extends Phaser.Scene {
         fx.streue(F.stern, 8, x, y - 40, { tempo: 280, dauer: 0.6, gross: 0.42, g: 300 })
         fx.staub(x, y - 24, 4)
         if (kette >= 2)
-          fx.zeigePunkte(`${hud.serienText(kette)} +${(kette - 1) * 50}`, x, y - 118, GOLD, 1.15)
-        fx.zeigePunkte('+50', x, y - 74)
+          fx.zeigePunkte(`${hud.serienText(kette)} +${(kette - 1) * PUNKTE.serie}`, x, y - 118, GOLD, 1.15)
+        fx.zeigePunkte(`+${PUNKTE.ko}`, x, y - 74)
         ronja.stosse(0.24)
-        this.ruettle(5)
+        this.kam.wackle(5)
         this.halt = HALT_KO
         break
       case 'treffer':
@@ -465,7 +481,7 @@ export class SpielSzene extends Phaser.Scene {
           farben: [0xffffff, 0xff9a8a],
         })
         this.schreck.setAlpha(0.85)
-        this.ruettle(9)
+        this.kam.wackle(9)
         this.halt = HALT_TREFFER
         break
       case 'checkpoint':
@@ -503,7 +519,7 @@ export class SpielSzene extends Phaser.Scene {
           })
         else fx.staub(e.x, oben, 9, -Math.PI / 2, 240)
         this.schreck.setAlpha(0.7)
-        this.ruettle(7)
+        this.kam.wackle(7)
         if (this.neu.status !== 'leer') {
           this.phase = 'sturz'
           this.blende.schliesse(ZU)
@@ -538,10 +554,6 @@ export class SpielSzene extends Phaser.Scene {
     }
     return null
   }
-  private ruettle(px: number): void {
-    if (!this.u.ruhig()) this.kam.wackle(px)
-  }
-
   /** dt: Zeit für alles Bewegte, dtKamera läuft auch beim kurzen Innehalten weiter. */
   private zeichne(dt: number, dtKamera: number): void {
     const { a, alt, neu, kam } = this

@@ -18,6 +18,9 @@ export class Kamera {
   private staerke = 0
   private phase = 0
 
+  /** `ruhig`: Das Gerät wünscht wenig Bewegung, dann wackelt nichts. */
+  constructor(private readonly ruhig: () => boolean = () => false) {}
+
   springe(a: Ansicht, breiteWelt: number, x: number, boden: number): void {
     this.x = this.zielX(a, breiteWelt, x)
     this.y = this.zielY(a, boden, boden)
@@ -37,7 +40,7 @@ export class Kamera {
   }
 
   wackle(px: number): void {
-    this.staerke = Math.max(this.staerke, px)
+    if (!this.ruhig()) this.staerke = Math.max(this.staerke, px)
   }
 
   private zielX(a: Ansicht, breiteWelt: number, x: number): number {

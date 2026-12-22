@@ -7,15 +7,14 @@ import { ladeLevel as ladeLevelStandard, type LadeLevel } from './levelquelle'
 import { Messung } from './messung'
 import { familie } from './schrift'
 import { SpielSzene, type Auftrag, type Umgebung } from './spiel'
-import type { GameCallbacks, GameHandle } from './vertrag'
+import type { GameCallbacks, GameHandle, StartOptionen } from './vertrag'
 
-export type { GameCallbacks, GameHandle } from './vertrag'
+export type { GameCallbacks, GameHandle, StartGame } from './vertrag'
 
-export interface Optionen {
+export interface Optionen extends StartOptionen {
   ladeLevel?: LadeLevel
-  /** Ladefortschritt 0..1 je Level. Das Spiel zeigt auch selbst einen Balken. */
-  onLaden?(anteil: number): void
 }
+type Grund = Parameters<GameCallbacks['onPause']>[0] | null
 
 const hochkant = () => window.innerHeight > window.innerWidth
 
@@ -45,7 +44,6 @@ export function startGame(parent: HTMLElement, cb: GameCallbacks, optionen: Opti
     tap,
     feld,
     schriftart: familie(parent),
-    bestand: new Set(),
     messung,
     tempo: 1,
     notch(): Notch {
@@ -59,7 +57,11 @@ export function startGame(parent: HTMLElement, cb: GameCallbacks, optionen: Opti
     ruhig: () => wenigBewegung.matches,
     onLaden: (anteil) => optionen.onLaden?.(anteil),
     bereit() {
-      if (document.hidden) pausiere('app')
+      const w = wunsch
+      wunsch = null
+      // Wer das Handy inzwischen wieder gedreht hat, will spielen.
+      if (w && !(w.grund === 'hochformat' && !hochkant())) pausiere(w.grund)
+      else if (document.hidden) pausiere('app')
       else if (hochkant()) pausiere('hochformat')
     },
   }
@@ -77,37 +79,48 @@ export function startGame(parent: HTMLElement, cb: GameCallbacks, optionen: Opti
     scale: { mode: Phaser.Scale.NONE },
     render: { antialiasGL: false, powerPreference: 'high-performance' },
     fps: { smoothStep: false },
-    loader: { maxRetries: 1, timeout: 25_000 },
   })
 
   let bereit = false
   let zerstoert = false
   let wartend: Auftrag | null = null
+  /** Pause, die während des Ladens gewünscht wurde */
+  let wunsch: { grund: Grund } | null = null
   spiel.events.once(Phaser.Core.Events.READY, () => {
     bereit = true
     spiel.scene.add('spiel', szene, false)
-    if (wartend) starte(wartend)
+    if (wartend) los(wartend)
   })
   // Pause und Resultat zeigen ein stehendes Bild: Dann ruht auch das Handy.
   spiel.events.on(Phaser.Core.Events.POST_RENDER, () => {
     if (szene.schlaeft && !zerstoert) spiel.loop.sleep()
   })
   const wecke = () => {
-    if (bereit && !zerstoert) spiel.loop.wake()
+    if (!bereit || zerstoert) return
+    szene.wecke()
+    spiel.loop.wake()
   }
 
   function starte(auftrag: Auftrag): void {
-    if (!bereit) {
-      wartend = auftrag
-      return
-    }
+    if (zerstoert) return
+    wunsch = null
+    if (bereit) los(auftrag)
+    else wartend = auftrag
+  }
+
+  function los(auftrag: Auftrag): void {
     wartend = null
     tap.cancelAll()
+    szene.erwarte()
     spiel.scene.start('spiel', auftrag)
     wecke()
   }
 
-  function pausiere(grund: Parameters<GameCallbacks['onPause']>[0] | null): void {
+  function pausiere(grund: Grund): void {
+    if (szene.laedt) {
+      if (!wunsch || wunsch.grund === 'hochformat') wunsch = { grund }
+      return
+    }
     if (!szene.haltbar) return
     szene.halteAn()
     if (grund) cb.onPause(grund)
@@ -129,6 +142,11 @@ export function startGame(parent: HTMLElement, cb: GameCallbacks, optionen: Opti
     wecke()
   }
   window.addEventListener('resize', groesse, opt)
+  // Das Handy darf dem Spiel die Grafik wegnehmen. Bis sie zurück ist, sieht man nichts, also Pause.
+  spiel.events.once(Phaser.Core.Events.READY, () => {
+    spiel.canvas.addEventListener('webglcontextlost', () => pausiere('app'), opt)
+    spiel.canvas.addEventListener('webglcontextrestored', wecke, opt)
+  })
   const beobachter = new ResizeObserver(groesse)
   beobachter.observe(feld)
 
@@ -148,17 +166,20 @@ export function startGame(parent: HTMLElement, cb: GameCallbacks, optionen: Opti
     play: (id) => starte({ lade: () => ladeLevel(id), band: null }),
     pause: () => pausiere(null),
     resume() {
-      if (!szene.pausiert) return
+      wunsch = null
+      if (zerstoert || !szene.pausiert) return
       if (hochkant()) return cb.onPause('hochformat')
       szene.setzeFort()
       wecke()
     },
     continueRun() {
+      if (zerstoert) return
       szene.nochmal()
       wecke()
       if (hochkant()) pausiere('hochformat')
     },
     destroy() {
+      if (zerstoert) return
       zerstoert = true
       loese()
       ab.abort()

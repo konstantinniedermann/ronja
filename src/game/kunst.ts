@@ -43,17 +43,47 @@ function ladeManifest(): Promise<ManifestTeil> {
   return manifest
 }
 
+const FRIST_MS = 25_000
+const istDatei = (key: string) => /\.(json|webp|png)$/.test(key)
+
+async function hole<T>(url: string, abbruch: AbortSignal, lies: (r: Response) => Promise<T>): Promise<T> {
+  const ab = new AbortController()
+  const stopp = () => ab.abort()
+  const frist = setTimeout(stopp, FRIST_MS)
+  abbruch.addEventListener('abort', stopp)
+  try {
+    const r = await fetch(url, { signal: ab.signal })
+    if (!r.ok) throw new Error(`${url}: ${r.status}`)
+    return await lies(r)
+  } finally {
+    clearTimeout(frist)
+    abbruch.removeEventListener('abort', stopp)
+  }
+}
+
+async function holeBild(url: string, abbruch: AbortSignal): Promise<HTMLImageElement> {
+  const adresse = URL.createObjectURL(await hole(url, abbruch, (r) => r.blob()))
+  try {
+    const bild = new Image()
+    bild.src = adresse
+    await bild.decode()
+    return bild
+  } finally {
+    URL.revokeObjectURL(adresse)
+  }
+}
+
 export class Kunst {
   private m: ManifestTeil = {}
   private readonly folgen = new Map<string, Bildfolge>()
   /** Namen, für die ein Platzhalter gezeigt wird */
   readonly fehlend = new Set<string>()
 
-  /** `bestand`: Schlüssel aller Texturen, die frühere Levels geladen haben. */
+  /** `abbruch` gilt, sobald ein anderes Level geladen wird; danach kommt keine Textur mehr dazu. */
   constructor(
     private readonly szene: Phaser.Scene,
     private readonly level: LevelDef,
-    private readonly bestand: Set<string>,
+    private readonly abbruch: AbortSignal,
   ) {}
 
   private get texturen() {
@@ -62,36 +92,43 @@ export class Kunst {
 
   async lade(fortschritt: (anteil: number) => void): Promise<void> {
     this.m = await ladeManifest()
+    if (this.abbruch.aborted) return
     const { atlanten, bilder } = bedarf(this.m, this.level)
     const noetig = new Set([...atlanten, ...bilder])
-    for (const key of this.bestand) {
-      if (noetig.has(key)) continue
-      if (this.texturen.exists(key)) this.texturen.remove(key)
-      this.bestand.delete(key)
-    }
-    // Platzhalter hängen an der Welt; neu zeichnen ist billiger als alle zu behalten.
+    // Auch Reste eines abgebrochenen Ladens. Platzhalter hängen an der Welt; neu zeichnen ist billiger als behalten.
     for (const key of this.texturen.getTextureKeys())
-      if (key.startsWith('platzhalter:')) this.texturen.remove(key)
+      if (key.startsWith('platzhalter:') || (istDatei(key) && !noetig.has(key))) this.texturen.remove(key)
 
-    const lader = this.szene.load
-    let offen = 0
-    for (const key of noetig) {
-      if (this.texturen.exists(key)) continue
-      offen++
-      const pfad = ORDNER + key
-      if (key.endsWith('.json')) lader.atlas(key, pfad.replace(/\.json$/, '.webp'), pfad)
-      else lader.image(key, pfad)
-      this.bestand.add(key)
-    }
-    if (offen > 0) {
-      lader.on('progress', fortschritt)
-      await new Promise<void>((fertig) => {
-        lader.once('complete', () => fertig())
-        lader.start()
-      })
-      lader.off('progress', fortschritt)
-    }
+    const offen = [...noetig].filter((key) => !this.texturen.exists(key))
+    let fertig = 0
+    await Promise.all(
+      offen.map(async (key) => {
+        await this.ladeDatei(key)
+        if (!this.abbruch.aborted) fortschritt(++fertig / offen.length)
+      }),
+    )
+    if (this.abbruch.aborted) return
     fortschritt(1)
+  }
+
+  /** Bild oder Atlas. Scheitert es auch beim zweiten Mal, bleibt die Textur weg und der Platzhalter kommt. */
+  private async ladeDatei(key: string): Promise<void> {
+    const atlas = key.endsWith('.json')
+    for (let versuch = 0; versuch < 2 && !this.abbruch.aborted; versuch++) {
+      try {
+        const [bild, daten] = await Promise.all([
+          holeBild(ORDNER + key.replace(/\.json$/, '.webp'), this.abbruch),
+          atlas ? hole(ORDNER + key, this.abbruch, (r) => r.json() as Promise<object>) : null,
+        ])
+        // Ab hier ohne Unterbruch: Nach einem Abbruch entsteht nichts mehr.
+        if (this.abbruch.aborted) return
+        if (daten) this.texturen.addAtlas(key, bild, daten)
+        else this.texturen.addImage(key, bild)
+        return
+      } catch {
+        // nächster Versuch oder Platzhalter
+      }
+    }
   }
 
   /** Figur oder Gegenstand, Variante der Welt zuerst. */

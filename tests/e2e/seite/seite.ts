@@ -1,4 +1,5 @@
 // Startet das Spiel ohne Menüs und schreibt mit, was es meldet.
+import Phaser from 'phaser'
 import { startGame } from '../../../src/game/main'
 import type { GameHandle } from '../../../src/game/vertrag'
 import { HINWEISE } from '../../../src/ui/texte'
@@ -14,11 +15,22 @@ export interface Protokoll {
   hinweise: Record<string, string>
   /** Was `play` lädt */
   level: LevelDef | null
+  /** Schlüssel aller Texturen im Speicher */
+  texturen(): string[]
 }
 declare global {
   interface Window {
     __p: Protokoll
   }
+}
+
+// Das Spiel gibt seine Texturen nicht heraus, darum hier beim Entstehen gemerkt.
+let texturen = (): string[] => []
+const verwaltung = Phaser.Textures.TextureManager.prototype as unknown as { boot(): void }
+const boot = verwaltung.boot
+verwaltung.boot = function (this: Phaser.Textures.TextureManager) {
+  texturen = () => this.getTextureKeys()
+  boot.call(this)
 }
 
 const p: Omit<Protokoll, 'spiel'> = {
@@ -29,6 +41,7 @@ const p: Omit<Protokoll, 'spiel'> = {
   laden: [],
   hinweise: HINWEISE,
   level: null,
+  texturen: () => texturen(),
 }
 const spiel = startGame(
   document.getElementById('app')!,

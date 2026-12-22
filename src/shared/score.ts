@@ -2,7 +2,7 @@ import { TILE } from '../sim/constants'
 import type { LevelDef, RunResult } from './types'
 
 const RESERVE = 1.25
-const PUNKTE = { knochen: 10, kissen: 250, ko: 50, serie: 50, herz: 100, fehlerfrei: 500, sekunde: 20 }
+export const PUNKTE = { knochen: 10, kissen: 250, ko: 50, serie: 50, herz: 100, fehlerfrei: 500, sekunde: 20 }
 
 /** Richtzeit in Millisekunden: Laufzeit ohne Halt plus ein Viertel. */
 export function parTimeMs(level: LevelDef): number {

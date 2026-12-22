@@ -1,17 +1,28 @@
-// Vertrag zwischen Spiel und Menüs.
+// Vertrag zwischen Menüs (src/ui/app.ts) und Spieldarstellung (src/game/main.ts). Ohne Phaser.
 import type { LevelId, RunResult, SimEvent } from '../shared/types'
 
 export interface GameCallbacks {
   onPause(grund: 'knopf' | 'app' | 'hochformat'): void
   onFinish(r: RunResult): void
   onEmpty(): void
+  /** Die Menüs spielen dazu den Ton ab. */
   onEvent(e: SimEvent): void
 }
 
 export interface GameHandle {
+  /** Startet das Level von vorn und läuft sofort, auch aus der Pause heraus. */
   play(id: LevelId): void
+  /** Hält an, ohne `onPause` zu melden. Mehrfach aufrufbar. Während des Ladens gilt es, sobald geladen ist. */
   pause(): void
   resume(): void
+  /** Nach `onEmpty`: weiter am letzten Checkpoint mit vollen Herzen. */
   continueRun(): void
   destroy(): void
 }
+
+export interface StartOptionen {
+  /** Ladefortschritt 0..1 je Level. Das Spiel zeigt auch selbst einen Balken. */
+  onLaden?(anteil: number): void
+}
+
+export type StartGame = (parent: HTMLElement, cb: GameCallbacks, optionen?: StartOptionen) => GameHandle
