@@ -57,8 +57,10 @@ export function bindeEingabe(feld: HTMLElement, tap: TapInput, ziel: EingabeZiel
     opt,
   )
   const los = (e: PointerEvent) => tap.up(e.pointerId)
-  window.addEventListener('pointerup', los, opt)
-  window.addEventListener('pointercancel', los, opt)
+  // Vor allen Menüs: Die behalten Ereignisse auf ihren Knöpfen für sich, der Finger ist trotzdem weg.
+  const zuerst = { ...opt, capture: true }
+  window.addEventListener('pointerup', los, zuerst)
+  window.addEventListener('pointercancel', los, zuerst)
 
   window.addEventListener(
     'keydown',

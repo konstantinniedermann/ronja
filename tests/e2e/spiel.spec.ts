@@ -352,6 +352,21 @@ test('pointercancel zählt als Loslassen', async ({ page, seite }) => {
   expect(await springe(false)).toBeGreaterThan(130)
 })
 
+test('Loslassen über einem Menüknopf zählt auch', async ({ page, seite }) => {
+  void seite
+  await spiele(page, FREI)
+  await wartetBis(page, 5)
+  await page.evaluate(() => {
+    // Wie die Ebenen der Menüs: Was dort geschieht, steigt nicht bis zum Fenster auf.
+    const knopf = document.body.appendChild(document.createElement('button'))
+    knopf.addEventListener('pointerup', (e) => e.stopPropagation())
+    const e = { pointerId: 3, clientX: 200, clientY: 200, bubbles: true }
+    window.dispatchEvent(new PointerEvent('pointerdown', e))
+    knopf.dispatchEvent(new PointerEvent('pointerup', e))
+  })
+  expect(await sprunghoehe(page)).toBeLessThan(100)
+})
+
 test('nach dem Resultat startet das nächste Level, nach destroy() passiert nichts mehr', async ({
   page,
   seite,
