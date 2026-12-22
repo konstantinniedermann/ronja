@@ -506,6 +506,8 @@ def skelett(D, P):
         pf = auf_zehen(pf, Rp, rv)
         gelenk = pf + Rp @ v(-0.012, 0, 0.05)
         ell = _knick(s, gelenk, 0.135 * B, 0.13 * B, Rr @ v(-1, 0, -0.1) if P["brust_w"] < 70 else v(0.0, 0, -1))
+        boden = eben(v(ell[0], ell[1], 0.0))[2] + 0.044 * dv
+        ell[2] = max(ell[2], boden)  # Ellbogen nie im Boden (liegen)
         g = "v" + seite
         teile += [
             Kegel(g + "_ober", g, s, ell, 0.062 * dick, 0.041 * dv, 0.03),
@@ -533,18 +535,22 @@ def skelett(D, P):
         ]
     # Rute
     w0, roll, seit = P["rute"]
-    n, lang = 7, m["rute"]
+    n, lang = m.get("rutenglieder", 7), m["rute"]
     p = b + Rb @ v(-0.095, 0, 0.05)
-    roll = roll * m["ringel"]
+    kr, ke = 1.1, 0.03
+    if "ringel_grad" in m:
+        # Ringelrute: erst ein Stück gerade, dann eine feste Schlaufe
+        roll, kr, ke = -m["ringel_grad"], 1.6, 0.008
+        w0 = min(w0, 160)
     for i in range(n):
         u = (i + 0.5) / n
-        w = math.radians(w0 + P["becken_w"] * (0.6 if P["becken_w"] < 30 else 0.0) + roll * u**1.1)
+        w = math.radians(w0 + P["becken_w"] * (0.6 if P["becken_w"] < 30 else 0.0) + roll * u**kr)
         se = math.radians(seit * (0.35 + 0.65 * u))
         ri = v(math.cos(w) * math.cos(se), math.sin(se), math.sin(w))
         q = p + norm(ri) * lang / n
         q[2] = max(q[2], 0.045)
         br = lambda u: m["rutendick"] * (0.55 + 0.75 * math.sin(math.pi * min(1, u * 0.95 + 0.05)) ** 0.8)  # noqa: E731
-        teile.append(Kegel(f"rute{i}", "rute", p, q, br(i / n), br((i + 1) / n), 0.03, (-math.sin(w), 0, math.cos(w))))
+        teile.append(Kegel(f"rute{i}", "rute", p, q, br(i / n), br((i + 1) / n), ke, (-math.sin(w), 0, math.cos(w))))
         p = q
     return Koerper(teile), F
 
@@ -584,7 +590,7 @@ def faerben(D, koerper, p):
         elif n in ("schnauze", "kiefer"):
             c = np.broadcast_to(f["schnauze"], (len(p), 3))
         elif n.startswith("rute"):
-            u = (int(n[4:]) + np.clip(q[:, 2] / t.l, 0, 1)) / 7
+            u = (int(n[4:]) + np.clip(q[:, 2] / t.l, 0, 1)) / D["masse"].get("rutenglieder", 7)
             c = mix(mix(f["fell"], f["ruecken"], stufe(0.4, 0.1, u)), f["rutenspitze"], stufe(0.45, 0.8, u))
         elif n.endswith("pfote"):
             c = np.broadcast_to(f["pfoten"], (len(p), 3))
@@ -675,16 +681,17 @@ def buescheliste(name):
             st = np.stack([0.1 + 0.85 * z.permutation(n) / n, np.arange(n) * 2.39996, np.zeros(n)], 1)
             hinten = stufe(0.2, -0.8, np.cos(st[:, 1]))
             dazu(g + teil, st, np.stack([np.cos(st[:, 1]) * 0.55, np.sin(st[:, 1]) * 0.55, 1 + 0 * st[:, 0]], 1), Lb * (0.7 + 0.7 * hinten) * (0.45 if teil == "_mitte" else 1 - 0.55 * st[:, 0] * (teil == "_unter")), fl["breite"] * 0.72)
-    for i in range(7):
+    glieder = D["masse"].get("rutenglieder", 7)
+    for i in range(glieder):
         n = int((11 + 2 * i) * dichte)
         st = np.stack([z.permutation(n) / n, np.arange(n) * 2.39996, np.zeros(n)], 1)
-        auf = 0.75 if i < 6 else 0.4
+        auf = 0.75 if i < glieder - 1 else 0.4
         dazu(f"rute{i}", st, np.stack([np.cos(st[:, 1]) * auf, np.sin(st[:, 1]) * auf, 1 + 0 * st[:, 0]], 1), Lr * (0.7 + 0.08 * i), fl["breite"])
     return aus
 
 
-def fell(netz, name, D, koerper, P, bedeckt):
-    pos, ri, lg, br, ton = [], [], [], [], []
+def fell(netz, name, D, koerper, P, bedeckt, frei):
+    pos, ri, lg, br, ton, am_rumpf = [], [], [], [], [], []
     for t in koerper.teile:
         eintrag = buescheliste(name).get(t.name)
         if eintrag is None:
@@ -703,6 +710,7 @@ def fell(netz, name, D, koerper, P, bedeckt):
         lg.append(l)
         br.append(b)
         ton.append(o)
+        am_rumpf.append(np.full(len(q), t.gruppe == "rumpf" or t.name in ("vn_ober", "vf_ober")))
     pos, ri = np.concatenate(pos), norm(np.concatenate(ri))
     lg, br, ton = np.concatenate(lg), np.concatenate(br), np.concatenate(ton)
     d = koerper.d(pos)
@@ -713,6 +721,11 @@ def fell(netz, name, D, koerper, P, bedeckt):
     # Richtung nie in den Körper hinein, höchstens leicht abstehend
     nd = np.sum(ri * n, 1, keepdims=True)
     ri = norm(ri - n * nd + n * np.clip(nd, D["fell"].get("abstand", 0.3), 0.85))
+    am_rumpf = np.concatenate(am_rumpf)
+    for anteil, rest in ((0.95, 0.62), (0.6, 0.36), (0.32, 0.2)):
+        spitze = pos + ri * (lg * anteil)[:, None] + v(0, 0, -0.2) * (lg * anteil**2)[:, None]
+        kurz = rest + (1 - rest) * frei(spitze)
+        lg = np.where(am_rumpf, np.minimum(lg, lg * kurz), lg)
     gut = sichtbar > 0.05
     pos, ri, n, lg, br, farben = pos[gut], ri[gut], n[gut], (lg * sichtbar)[gut], (br * sichtbar)[gut], farben[gut]
     s = np.array([0, 0.22, 0.45, 0.68, 0.86, 1.0])
@@ -931,6 +944,7 @@ def kleidung(stuecke, D, koerper, F):
                 n = norm(v(0.72, 0, 0.7))
                 schraeg = np.maximum(np.abs(q @ n - 0.062) - 0.021 * br, -q[:, 0] - 0.06)
                 platte = np.maximum(np.maximum(np.abs(q[:, 1]) - 0.052 * br, q[:, 2] - 0.03), -q[:, 0])
+                platte = np.maximum(platte, q @ n - 0.07)
                 ruecken = np.maximum(np.maximum(np.abs(q[:, 1]) - 0.034, -q[:, 2]), np.abs(q[:, 0] + 0.01) - 0.06)
                 return np.minimum(np.minimum(gurt, schraeg), np.minimum(platte, ruecken))
 
@@ -1061,9 +1075,16 @@ def stelle(name, pose="sitz", phase=0.0, ort=(0, 0, 0), drehung=-20.0, groesse=1
     """Stellt den Hund in die aktuelle Szene. Beschreibung oben in der Datei."""
     D = daten(name)
     P = globals()["pose"](pose, phase)
+    unbekannt = set(ueber or {}) - set(P)
+    if unbekannt:
+        raise ValueError(f"unbekannte Werte in ueber: {sorted(unbekannt)}. Erlaubt: {sorted(P)}")
     P.update(ueber or {})
+    if pose == "liegen" and P["flach"] is None:
+        P["flach"] = drehung
     if zubehoer is None:
         zubehoer = D.get("traegt", ["geschirr"])
+    if "halstuch" in zubehoer:
+        zubehoer = [z for z in zubehoer if z != "geschirr"]
     koerper, F = skelett(D, P)
     netz = Netz()
     ecken = np.concatenate([[t.c - 0.16, t.c + 0.16] if isinstance(t, Ell) else [t.a - 0.13, t.a + 0.13, t.b - 0.13, t.b + 0.13] for t in koerper.teile])
@@ -1072,14 +1093,14 @@ def stelle(name, pose="sitz", phase=0.0, ort=(0, 0, 0), drehung=-20.0, groesse=1
     n = gradient(koerper.d, p)
     netz.dazu(p, f, faerben(D, koerper, p), n, n, 0.0155)
     stoff = kleidung(zubehoer, D, koerper, F)
-    weit = any(z in ("weste", "mantel", "decke") for z in zubehoer)
-    schultern = [t for t in koerper.teile if t.name in ("vn_ober", "vf_ober") or (t.name in ("hn_ober", "hf_ober") and "weste" not in zubehoer)]
+    # Stoff und Gurte liegen über den Oberarmen, Mantel und Decke auch über den Oberschenkeln
+    lang = "mantel" in zubehoer or "decke" in zubehoer
+    glieder = [t for t in koerper.teile if t.name in ("vn_ober", "vf_ober") or (lang and t.name in ("hn_ober", "hf_ober"))]
 
     def rumpf(p):
         d = koerper.gruppe("rumpf", p)
-        if weit:
-            for t in schultern:
-                d = smin(d, t.d(p), 0.05)
+        for t in glieder:
+            d = smin(d, t.d(p), 0.05)
         return d
 
     def bedeckt(p):
@@ -1087,6 +1108,13 @@ def stelle(name, pose="sitz", phase=0.0, ort=(0, 0, 0), drehung=-20.0, groesse=1
         nah = stufe(0.03, 0.055, np.abs(rumpf(p)))
         for _, bereich, _ in stoff:
             s = np.minimum(s, np.maximum(stufe(-0.004, 0.012, bereich(p)), nah))
+        return s
+
+    def frei(p):
+        """1 = kein Stoff an dieser Stelle; damit fallen lange Büschel nicht über schmale Gurte."""
+        s = np.ones(len(p))
+        for _, bereich, _ in stoff:
+            s = np.minimum(s, stufe(-0.004, 0.01, bereich(p)))
         return s
 
     for dicke, bereich, fb in stoff:
@@ -1104,7 +1132,7 @@ def stelle(name, pose="sitz", phase=0.0, ort=(0, 0, 0), drehung=-20.0, groesse=1
         U = np.broadcast_to(v(0, 1, 0), q.shape)
         V = np.cross(norm(np.gradient(q, axis=0)), U)
         netz.roehren(q[None], U[None], V[None], np.full((1, 12), 0.017), np.full((1, 12), 0.008), farbe("#1e1d20")[None], None, 0.012, 8)
-    fell(netz, name, D, koerper, P, bedeckt)
+    fell(netz, name, D, koerper, P, bedeckt, frei)
     ohren(netz, name, D, F, P)
     gesicht(netz, D, koerper, F, P)
     zehen(netz, koerper, D)

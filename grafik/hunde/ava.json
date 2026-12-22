@@ -19,10 +19,11 @@
     "schnauze_dick": 0.82,
     "nase": 1.1,
     "auge": 0.036,
-    "rute": 0.33,
-    "rutendick": 0.026,
-    "ringel": 2.0,
-    "brustfleck": 0.85
+    "rute": 0.62,
+    "rutendick": 0.0165,
+    "brustfleck": 0.85,
+    "ringel_grad": 390,
+    "rutenglieder": 20
   },
   "farben": {
     "fell": "#c9743a",
@@ -44,7 +45,7 @@
     "kopf": 0.012,
     "schopf": 0.1,
     "beine": 0.01,
-    "rute": 0.036,
+    "rute": 0.014,
     "bart": 0.008,
     "breite": 0.024,
     "abstand": 0.25,

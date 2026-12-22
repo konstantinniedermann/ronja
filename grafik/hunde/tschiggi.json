@@ -19,21 +19,20 @@
     "nase": 1.1,
     "auge": 0.037,
     "rute": 0.3,
-    "rutendick": 0.04,
-    "ringel": 1.0
+    "rutendick": 0.04
   },
   "farben": {
-    "fell": "#dda45c",
-    "ruecken": "#c58440",
-    "bauch": "#efcf9d",
+    "fell": "#d98a2e",
+    "ruecken": "#b5651a",
+    "bauch": "#eec488",
     "brust": "#f3dbb2",
-    "stirn": "#d99e58",
-    "wangen": "#edcb98",
-    "augenrand": "#c98c48",
+    "stirn": "#d4832b",
+    "wangen": "#ecc084",
+    "augenrand": "#bf7424",
     "schnauze": "#f0d9b5",
-    "beine": "#e3b272",
-    "pfoten": "#efd0a0",
-    "rutenspitze": "#eccb96",
+    "beine": "#dd9640",
+    "pfoten": "#efca92",
+    "rutenspitze": "#e9b768",
     "zehen": "#6b4526"
   },
   "fell": {
@@ -49,17 +48,17 @@
   },
   "ohr": {
     "typ": "kipp",
-    "laenge": 0.165,
+    "laenge": 0.185,
     "breite": 0.125,
-    "farbe": "#b5692c",
-    "ansatz": "#cf8d49",
-    "spitze": "#8d4d1f",
+    "farbe": "#a9591c",
+    "ansatz": "#c6761f",
+    "spitze": "#7f4214",
     "innen": "#dd9f80",
     "fransen": 0,
     "spitze_ab": 0.6,
-    "spreiz": 60,
-    "knick": 105,
-    "knickstelle": 0.42
+    "spreiz": 72,
+    "knick": 70,
+    "knickstelle": 0.55
   },
   "geschirr": {
     "farbe": "#26355f",
