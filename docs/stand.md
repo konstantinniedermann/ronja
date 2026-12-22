@@ -10,7 +10,7 @@ Protokoll mit Commits und Reviews: `.superpowers/sdd/plan/progress.md` (nicht in
 | 3 Bestenliste, Pages | fertig |
 | 4 Darstellung | fertig |
 | 5 Menüs | fertig |
-| 6 Ronja | gemergt, Bildkorrekturen laufen (Worktree task-6-ronja) |
+| 6 Ronja | fertig |
 | 7 Welt | gemergt, Review und Bildkorrekturen laufen (Worktree task-7-welt) |
 | 8 Ton | fertig |
 | 9 Zusammenbau | läuft (Worktree task-9-zusammenbau) |
