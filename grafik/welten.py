@@ -233,10 +233,10 @@ def efeumauer(x0, x1, z0, h, y, start=3, efeu="#4f8a45", stein_f="#c9bda6", dich
             x = x0 + (i + 0.5 + (0.5 if k % 2 else 0)) * teil
             if x + teil * 0.4 > x1 and boden == "einzeln":
                 continue
-            stein((x, y + 0.01 * i, z0 + h * (0.23 + 0.46 * k)), (teil * r.uniform(0.98, 1.06), 0.5, h * r.uniform(0.56, 0.6)),
+            stein((x, y + 0.01 * i, z0 + h * (0.23 + 0.46 * k)), (teil * r.uniform(0.94, 1.0), 0.5, h * r.uniform(0.5, 0.54)),
                   stoff(misch(stein_f, "#9d9484", r.random() * 0.5), schatten=0.72, rausch=0.1), start * 31 + k * 17 + i, kantig=0.24, unten=False, eckig=0.55)
     if boden != "einzeln":
-        kiste(((x0 + x1) / 2, y + 0.12, z0 + h * 0.45), (x1 - x0, 0.3, h * 0.9), stoff("#8d8371", matt=True), rund=0.02)
+        kiste(((x0 + x1) / 2, y + 0.4, z0 + h * 0.45), (x1 - x0, 0.3, h * 0.9), stoff("#8d8371", matt=True), rund=0.02)
     ballen = []
     n = max(3, round((x1 - x0) / 0.28))
     for i in range(n):
@@ -1380,6 +1380,15 @@ def boden(welt):
     teil_schreiben("welt", {"worlds": {welt: {**_alt(welt), "tiles": art}}})
 
 
+def _aufstellen(pfad, unter=6):
+    """Hebt Motive an, die mehr als `unter` px unter die Standlinie ragen (runde Büsche, Wurzeln).
+    Gerendert wird mit 64 px Reserve, das Ergebnis hat wieder die Standlinie des Vertrags."""
+    im = oeffnen(pfad)
+    tiefster = im.getchannel("A").getbbox()[3] - (im.height - 80)
+    hebung = max(0, tiefster - unter)
+    return im.crop((0, hebung, im.width, im.height - 64 + hebung))
+
+
 def deko(welt):
     bilder = {}
     for ding, (bau, groesse) in DEKO[welt].items():
@@ -1388,7 +1397,7 @@ def deko(welt):
         stimmung(DUNST[welt], 0.17, "#54423a", 0.8)
         bau()
         name = f"deko_{welt}_{ding}"
-        bilder[name] = bild(f"deko/{name}", groesse, neigung=8)
+        bilder[name] = _aufstellen(bild(f"deko/{name}", (groesse[0] + 128, groesse[1] + 128), neigung=8, standlinie=80))
     seiten = atlas(f"deko_{welt}", bilder)
     teil_schreiben("welt", {"sprites": {n: {"atlas": seiten[0], "frames": [n], "fps": 1} for n in bilder}})
     teil_schreiben("welt", {"worlds": {welt: {**_alt(welt), "deko": list(bilder)}}})

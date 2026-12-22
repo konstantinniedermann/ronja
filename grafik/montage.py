@@ -106,5 +106,5 @@ if __name__ == "__main__":
         blatt = Image.new("RGB", (2 * B + 12, 3 * H + 24), "white")
         for i, welt in enumerate(welten):
             blatt.paste(szene(welt), ((i % 2) * (B + 12), (i // 2) * (H + 12)))
-        # Frisch aufgebautes Bild ohne Metadaten, kleine Palette hält das Repo schlank.
-        blatt.quantize(256, dither=Image.Dither.NONE).save(BLATT, optimize=True)
+        # Neu aufgebautes Bild, darum ohne Metadaten.
+        blatt.save(BLATT, optimize=True)
