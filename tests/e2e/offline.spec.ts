@@ -2,7 +2,7 @@
 // dist/ aus: Er lässt sich abschalten (das ist «offline», und zwar in beiden Browsern gleich;
 // `setOffline` sperrt in Playwright-WebKit auch Antworten aus dem Service Worker) und auf eine neue
 // Fassung umstellen.
-import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -29,6 +29,10 @@ interface Ablage {
   /** Kopie von dist/, die sich ändern lässt */
   kopie(): Promise<string>
   anfragen: string[]
+  /** `cache-control` der Antworten */
+  zwischenspeicher: string
+  /** Datei → so oft antwortet der Server noch mit 503 */
+  ausfall: Record<string, number>
   stoppe(): Promise<void>
 }
 
@@ -42,16 +46,26 @@ const test = basis.extend<{ ablage: Ablage; konsole: string[] }>({
       await cp('dist', ziel, { recursive: true })
       return ziel
     }
-    const ablage = { ordner: await kopie(), kopie, anfragen: [] as string[] } as Ablage
+    const ablage = {
+      ordner: await kopie(),
+      kopie,
+      anfragen: [] as string[],
+      // Wie GitHub Pages: zehn Minuten im Zwischenspeicher des Browsers.
+      zwischenspeicher: 'max-age=600',
+      ausfall: {},
+    } as unknown as Ablage
     const server: Server = createServer((anfrage, antwort) => {
       const pfad = new URL(anfrage.url!, 'http://x').pathname.replace(/^\/ronja\//, '') || 'index.html'
       ablage.anfragen.push(pfad)
+      if (ablage.ausfall[pfad]) {
+        ablage.ausfall[pfad]--
+        return void antwort.writeHead(503).end()
+      }
       readFile(join(ablage.ordner, pfad)).then(
         (inhalt) => {
-          // Wie GitHub Pages: zehn Minuten im Zwischenspeicher des Browsers.
           antwort.writeHead(200, {
             'content-type': ARTEN[extname(pfad)] ?? 'application/octet-stream',
-            'cache-control': 'max-age=600',
+            'cache-control': ablage.zwischenspeicher,
           })
           antwort.end(inhalt)
         },
@@ -83,6 +97,32 @@ test.use({ serviceWorkers: 'allow' })
 /** Wartet, bis der Service Worker alles gesichert und die Seite übernommen hat. */
 const bereit = (page: Page) =>
   page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 })
+const installationVorbei = (page: Page) =>
+  expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const r = await navigator.serviceWorker.getRegistration()
+          return Boolean(r?.installing ?? r?.waiting)
+        }),
+      { timeout: 30_000 },
+    )
+    .toBe(false)
+const mitStand = (page: Page) =>
+  page.addInitScript(() => {
+    if (localStorage.getItem('ronja')) return
+    const profil = { nick: 'Mia', unlocked: 5, stars: {}, best: {} }
+    localStorage.setItem(
+      'ronja',
+      JSON.stringify({ version: 1, aktiv: 0, sound: true, storySeen: true, profile: [profil] }),
+    )
+  })
+async function spieleLevel1(page: Page) {
+  await page.getByRole('button', { name: 'Spielen', exact: true }).click()
+  await page.locator('.schirm:not(.geht) [data-level="1"]').click()
+  // Grosszügig: Unter Last dauert es, bis Phaser und die Bilder ausgepackt sind.
+  await expect(page.locator('#app.spielt canvas').first()).toBeVisible({ timeout: 30_000 })
+}
 const version = async (ordner: string) =>
   /"version":"(\w+)"/.exec(await readFile(join(ordner, 'sw.js'), 'utf8'))![1]!
 const aktiveVersion = (page: Page) =>
@@ -138,6 +178,10 @@ test('die Seite lässt sich auf den Startbildschirm legen', async ({ page, ablag
     scope: './',
     theme_color: kopf.farbe,
   })
+  // Die Kennung nach der Regel des Webmanifests: `id` gilt ab der Domainwurzel, sonst start_url.
+  // Auf der Domain liegen andere Projekte, sie darf also nicht die Wurzel sein.
+  const start = new URL(m.start_url, new URL('manifest.webmanifest', ablage.url))
+  expect((m.id === undefined ? start : new URL(m.id, start.origin)).href).toBe(ablage.url)
   expect(m.icons.map((i: { purpose: string }) => i.purpose)).toContain('maskable')
   for (const icon of m.icons as { src: string; sizes: string }[]) {
     const breite = await page.evaluate(async (src) => {
@@ -159,14 +203,9 @@ test('nach dem ersten Laden ohne Netz: alle Levels spielbar, Level 1 speichert',
   void konsole
   const ausgefallen: string[] = []
   page.on('requestfailed', (r) => ausgefallen.push(r.url()))
-  await page.addInitScript(() => {
-    if (localStorage.getItem('ronja')) return
-    const profil = { nick: 'Mia', unlocked: 5, stars: {}, best: {} }
-    localStorage.setItem(
-      'ronja',
-      JSON.stringify({ version: 1, aktiv: 0, sound: true, storySeen: true, profile: [profil] }),
-    )
-  })
+  // Ohne Zwischenspeicher des Browsers: Was danach noch kommt, kommt sicher aus dem Service Worker.
+  ablage.zwischenspeicher = 'no-store'
+  await mitStand(page)
   await page.goto(`${ablage.url}?test`)
   await bereit(page)
   await ablage.stoppe()
@@ -257,8 +296,136 @@ test('neue Version: erst nach Neuladen, nie gemischt, nur Geändertes geladen', 
   await page.reload()
   await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r!.update()))
   await expect.poll(() => ablage.anfragen).toContain('manifest.webmanifest')
-  await page.waitForTimeout(1500)
+  await installationVorbei(page)
   await page.reload()
   expect(await fassung(page)).toBe('2')
   expect(await appName(page)).toBe('Ronja 2')
+
+  // Die nächste vollständige Fassung kommt wieder an.
+  const vier = await neueFassung(ablage, 4)
+  ablage.ordner = vier
+  await page.reload()
+  await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r!.update()))
+  await expect.poll(() => aktiveVersion(page), { timeout: 30_000 }).toBe(await version(vier))
+  await page.reload()
+  expect(await fassung(page)).toBe('4')
+  expect(await appName(page)).toBe('Ronja 4')
+})
+
+test('nach einem Update lädt die offene Seite ihre alten Teilpakete nach', async ({
+  page,
+  ablage,
+  konsole,
+}) => {
+  test.setTimeout(90_000)
+  void konsole
+  const ausgefallen: string[] = []
+  page.on('requestfailed', (r) => ausgefallen.push(r.url()))
+  await mitStand(page)
+  // Ohne ?test: Levels und Phaser sind noch nicht geladen.
+  await page.goto(ablage.url)
+  await bereit(page)
+
+  // In der neuen Fassung heisst das Level-Paket anders, das alte gibt es nicht mehr.
+  const zwei = await neueFassung(ablage, 2)
+  const pakete = await readdir(join(zwei, 'assets'))
+  const alt = pakete.find((n) => /^levels-.*\.js$/.test(n))!
+  await rename(join(zwei, 'assets', alt), join(zwei, 'assets', 'levels-neu.js'))
+  for (const datei of ['index.html', ...pakete.filter((n) => n.endsWith('.js')).map((n) => `assets/${n}`)]) {
+    const pfad = join(zwei, datei === `assets/${alt}` ? 'assets/levels-neu.js' : datei)
+    await writeFile(pfad, (await readFile(pfad, 'utf8')).replaceAll(alt, 'levels-neu.js'))
+  }
+  schreibeServiceWorker(zwei, 'public/sw.js')
+  ablage.ordner = zwei
+  ablage.zwischenspeicher = 'no-store'
+  await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r!.update()))
+  await expect.poll(() => aktiveVersion(page), { timeout: 30_000 }).toBe(await version(zwei))
+  ablage.anfragen.length = 0
+
+  await spieleLevel1(page)
+  expect(ablage.anfragen).toEqual([])
+  // Nach dem Neuladen gilt das neue Paket.
+  await page.reload()
+  await spieleLevel1(page)
+  expect(ausgefallen).toEqual([])
+})
+
+test('voller Speicher verhindert keine Antwort', async ({ page, ablage, konsole, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Die Speichergrenze lässt sich nur über CDP setzen.')
+  void konsole
+  await page.goto(`${ablage.url}?test`)
+  await bereit(page)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(ablage.url).origin, quotaSize: 1000 })
+  // Die Grenze greift wirklich.
+  expect(
+    await page.evaluate(async () => {
+      const c = await caches.open('probe')
+      return c.put('x', new Response('x'.repeat(10_000))).then(
+        () => 'passt',
+        () => 'voll',
+      )
+    }),
+  ).toBe('voll')
+
+  await page.reload()
+  await page.waitForFunction(() => window.__ronja)
+  expect(await appName(page)).toBe('Ronja')
+  await ablage.stoppe()
+  await page.reload()
+  await page.waitForFunction(() => window.__ronja)
+})
+
+/** So oft hat der Server die Datei gesehen. */
+const gefragt = (ablage: Ablage, pfad: string) => ablage.anfragen.filter((a) => a === pfad).length
+const DATEI = 'assets/manifest.json'
+
+test('ein kurzer Aussetzer beim ersten Laden stört nicht', async ({ page, ablage, konsole }) => {
+  void konsole
+  ablage.ausfall['icons/icon-maskable-512.png'] = 2
+  await page.goto(ablage.url)
+  await bereit(page)
+  expect(gefragt(ablage, 'icons/icon-maskable-512.png')).toBe(3)
+})
+
+test('nach einem Ausfall geht die Installation beim nächsten Laden weiter', async ({
+  page,
+  ablage,
+  browserName,
+}) => {
+  const datei = 'icons/icon-maskable-512.png'
+  ablage.ausfall[datei] = 99
+  // Kein Zwischenspeicher: Was nicht nochmals verlangt wird, liegt im Cache des Service Workers.
+  ablage.zwischenspeicher = 'no-store'
+  await page.goto(ablage.url)
+  await expect.poll(() => gefragt(ablage, datei), { timeout: 30_000 }).toBe(3)
+  await installationVorbei(page)
+  expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull()
+
+  ablage.ausfall = {}
+  ablage.anfragen.length = 0
+  await page.reload()
+  await bereit(page)
+  expect(gefragt(ablage, datei)).toBe(1)
+  // Was der erste Versuch gesichert hat, wird nicht nochmals geholt. Nicht in WebKit: Es leert den
+  // Cache, wenn die erste Installation scheitert, und lädt dann alles neu.
+  if (browserName === 'chromium') expect(gefragt(ablage, 'assets/boden/bach.webp')).toBe(0)
+})
+
+test('eine verlorene Datei wird geholt und wieder gesichert', async ({ page, ablage, konsole }) => {
+  void konsole
+  ablage.zwischenspeicher = 'no-store'
+  await page.goto(ablage.url)
+  await bereit(page)
+  const hole = () => page.evaluate(async (d) => (await (await fetch(d)).text()).length, DATEI)
+  const laenge = await hole()
+  await page.evaluate(async (d) => {
+    for (const name of await caches.keys())
+      await (await caches.open(name)).delete(new URL(d, location.href).href, { ignoreSearch: true })
+  }, DATEI)
+  ablage.anfragen.length = 0
+  expect(await hole()).toBe(laenge)
+  expect(gefragt(ablage, DATEI)).toBe(1)
+  await ablage.stoppe()
+  expect(await hole()).toBe(laenge)
 })

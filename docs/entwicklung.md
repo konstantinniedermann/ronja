@@ -42,7 +42,7 @@ Die Browser-Tests sperren den Service Worker, damit er nicht an `page.route` vor
 ## Offline-Prinzip
 - Beim Build trägt `tools/offline-plugin.ts` jede Datei aus `dist/` mit Inhalts-Hash in `public/sw.js` ein. Die Version ist der Hash dieser Liste und des Service Workers.
 - Im Entwicklungsserver gibt es keinen Service Worker. Im Build meldet `src/main.ts` ihn kurz nach dem Laden an; er holt dann im Hintergrund das ganze Spiel.
-- Jede Version hat einen eigenen Cache. Unveränderte Dateien kommen aus dem vorherigen, nur Geändertes aus dem Netz. Passt eine Datei nicht zu ihrem Hash, bleibt die bisherige Version.
+- Jede Version hat einen eigenen Cache. Unveränderte Dateien kommen aus dem vorherigen, nur Geändertes aus dem Netz. Passt eine Datei auch nach Wiederholungen nicht zu ihrem Hash, bleibt die bisherige Version. Fehlt später eine Datei im Cache, wird sie nachgeholt. Fehler im Cache verhindern nie eine Antwort.
 - Eine neue Version gilt ab dem nächsten Laden. Offene Seiten behalten ihre Dateien und werden nie von selbst neu geladen.
 - Gelöscht werden nur Caches mit dem Präfix `ronja-offline-`, denn andere Projekte teilen sich die Domain.
 

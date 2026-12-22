@@ -12,7 +12,7 @@ Handy quer halten. Ronja läuft von selbst, der ganze Bildschirm ist die Taste.
 | Springen | tippen | Leertaste oder Mausklick |
 | Höher springen | länger halten | länger halten |
 | Pirouette (Zusatzhüpfer) | in der Luft nochmals tippen | ebenso |
-| Pause | Knopf oben rechts | Knopf oben rechts |
+| Pause | Knopf oben rechts | Knopf oben rechts oder Escape |
 
 Geräte besiegt man von oben oder mit der Pirouette.
 
@@ -22,7 +22,7 @@ Danach läuft das Spiel im Vollbild und auch ohne Netz.
 - **iPhone (Safari):** Seite öffnen, «Teilen» antippen, dann «Zum Home-Bildschirm».
 - **Android (Chrome):** Seite öffnen, Menü mit den drei Punkten, dann «App installieren» oder «Zum Startbildschirm hinzufügen».
 
-Am iPhone führt die Fassung auf dem Startbildschirm einen eigenen Spielstand: am besten gleich zu Beginn hinzufügen.
+Nach dem Hinzufügen einmal mit Netz öffnen und kurz warten, erst dann klappt es ohne Netz. Am iPhone führt die Fassung auf dem Startbildschirm einen eigenen Spielstand: am besten gleich zu Beginn hinzufügen.
 
 Spielstand und Bestenliste bleiben auf dem Gerät, übertragen wird nichts.
 

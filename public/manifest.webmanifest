@@ -3,7 +3,6 @@
   "short_name": "Ronja",
   "description": "Jump'n'Run mit der Hündin Ronja: Sie jagt ihrer Kuscheldecke nach.",
   "lang": "de-CH",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
