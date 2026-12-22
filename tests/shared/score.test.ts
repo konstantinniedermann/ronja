@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { computeScore, parTimeMs, stars } from '../../src/shared/score'
+import { computeScore, parTimeMs, punkteTeile, stars } from '../../src/shared/score'
 import type { RunResult } from '../../src/shared/types'
 import { minilevel } from '../fixtures/minilevel'
 
@@ -21,6 +21,17 @@ it('Richtzeit = Länge × 48 / Tempo × 1.25', () => {
 })
 it('zählt alle Bestandteile zusammen', () => {
   expect(computeScore(lauf, level)).toBe(100 + 750 + 100 + 50 + 300 + 500 + 100)
+})
+it('schlüsselt die Punkte für den Resultatbildschirm auf', () => {
+  expect(punkteTeile(lauf, level)).toEqual({
+    knochen: 100,
+    kissen: 750,
+    ko: 100,
+    serie: 50,
+    herzen: 300,
+    fehlerfrei: 500,
+    zeit: 100,
+  })
 })
 it('mit Hilfe gibt es keinen Herzbonus, die Zeit zählt nie negativ', () => {
   const r = {

@@ -1,0 +1,38 @@
+import { ronja } from '../bilder'
+import { h, knopf, zeichnung } from '../dom'
+import { homescreenTipp } from '../homescreen'
+import { LOGO, STUBE } from '../szenen'
+import { MENUE } from '../texte'
+
+export function titel(o: {
+  ton: HTMLElement
+  spielen(): void
+  bestenliste(): void
+  geschichte?: () => void
+}): HTMLElement {
+  return h(
+    'section',
+    { class: 'schirm titel', 'aria-label': MENUE.titel },
+    h('div', { class: 'buehne' }, zeichnung(STUBE), ronja('fenster', 'am-fenster')),
+    h(
+      'div',
+      { class: 'titel-links' },
+      h(
+        'h1',
+        {},
+        zeichnung(LOGO, 'logo'),
+        h('span', { class: 'nur-vorlesen' }, `${MENUE.titel} `),
+        h('span', { class: 'band' }, MENUE.untertitel),
+      ),
+      knopf(MENUE.spielen, o.spielen, { symbol: 'spielen', art: 'haupt', klasse: 'riesig' }),
+      h(
+        'div',
+        { class: 'reihe' },
+        knopf(MENUE.bestenliste, o.bestenliste, { symbol: 'pokal' }),
+        o.geschichte && knopf(MENUE.geschichte, o.geschichte, { symbol: 'buch' }),
+      ),
+    ),
+    h('div', { class: 'ecke-rechts' }, o.ton),
+    homescreenTipp(),
+  )
+}

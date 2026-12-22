@@ -248,17 +248,19 @@ it('ein Tick kostet bei 80 Objekten im Mittel höchstens 10 µs', () => {
   const level = viele()
   const messen = (n: number) => {
     let s: SimState = createSim(level)
-    const t = performance.now()
+    // Rechenzeit dieses Prozesses statt Wanduhr: Fremde Last auf dem Rechner zählt nicht mit.
+    const t = process.cpuUsage()
     for (let i = 0; i < n; i++) {
       s = step(s, level, eingabe(i))
       if (s.status === 'leer') s = continueRun(s, level)
       if (s.player.x > 9000) s = createSim(level)
     }
-    return ((performance.now() - t) / n) * 1000
+    const { user, system } = process.cpuUsage(t)
+    return (user + system) / n
   }
   messen(20_000)
-  const us = Math.min(messen(50_000), messen(50_000), messen(50_000))
+  const us = Math.min(...Array.from({ length: 6 }, () => messen(20_000)))
   console.info(`step: ${us.toFixed(2)} µs`)
-  // Gemeinsam genutzte CI-Rechner sind langsamer und schwanken.
+  // CI-Rechner sind langsamer.
   expect(us).toBeLessThanOrEqual(process.env.CI ? 50 : 10)
 })
