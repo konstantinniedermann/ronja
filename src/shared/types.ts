@@ -1,0 +1,190 @@
+// Verträge zwischen Simulation, Levels, Darstellung, Menüs und Grafik.
+// Koordinaten: px, y nach unten, Zeile 0 oben. Alle Positionen (auch Ronja) meinen die Mitte der Unterkante.
+
+export type LevelId = 0 | 1 | 2 | 3 | 4 | 5
+export type WorldId = 'haus' | 'garten' | 'wald' | 'bach' | 'dorf' | 'berge'
+export type EnemyKind = 'waschmaschine' | 'tumbler' | 'geschirrspueler' | 'backofen'
+export type TileKind = 'leer' | 'boden' | 'einweg' | 'wasser' | 'eis'
+export type EntityKind = EnemyKind | 'knochen' | 'kissen' | 'checkpoint' | 'ziel' | 'sofa' | 'plattform'
+
+export interface EntityDef {
+  id: number
+  kind: EntityKind
+  x: number
+  y: number
+}
+export interface Hint {
+  fromX: number
+  textKey: string
+  waitForTap: boolean
+}
+export interface LevelDef {
+  id: LevelId
+  world: WorldId
+  /** px/s */
+  speed: number
+  /** Kacheln */
+  width: number
+  height: 11
+  /** tiles[row][col] */
+  tiles: TileKind[][]
+  start: { x: number; y: number }
+  entities: EntityDef[]
+  hints: Hint[]
+}
+
+export interface Input {
+  down: boolean
+  /** neuer Tipp in diesem Tick */
+  pressed: boolean
+}
+export type PlayerAnim =
+  'lauf' | 'sprung' | 'fall' | 'pirouette' | 'sitz' | 'schmusen' | 'treffer' | 'fenster'
+export type SimEvent = {
+  type:
+    | 'sprung'
+    | 'pirouette'
+    | 'landung'
+    | 'knochen'
+    | 'kissen'
+    | 'ko'
+    | 'treffer'
+    | 'checkpoint'
+    | 'ziel'
+    | 'sofa'
+    | 'sturz'
+    | 'leer'
+  x: number
+  y: number
+  id?: number
+}
+export interface EntityState {
+  id: number
+  kind: EntityKind
+  x: number
+  y: number
+  alive: boolean
+  vx: number
+  vy: number
+  timer: number
+  phase: 'ruhe' | 'warnung' | 'aktiv'
+}
+export interface SimState {
+  tick: number
+  timeMs: number
+  status: 'laeuft' | 'wartet' | 'schmust' | 'leer' | 'ziel'
+  player: {
+    x: number
+    y: number
+    vx: number
+    vy: number
+    onGround: boolean
+    anim: PlayerAnim
+    animTick: number
+    invulnerable: number
+  }
+  entities: EntityState[]
+  hearts: number
+  bones: number
+  pillows: number
+  kos: number
+  chain: number
+  serie: number
+  noHit: boolean
+  helped: boolean
+  /** Ereignisse genau dieses Ticks */
+  events: SimEvent[]
+  spinUsed: boolean
+  spinTicks: number
+  coyote: number
+  buffer: number
+  ownJump: boolean
+  hugTicks: number
+  checkpointId: number | null
+  hintsDone: number[]
+}
+export interface RunResult {
+  level: LevelId
+  timeMs: number
+  bones: number
+  pillows: number
+  kos: number
+  serie: number
+  hearts: number
+  noHit: boolean
+  helped: boolean
+}
+
+/** Wer am Ziel sitzt und wedelt: Sprite `hund_<name>`, 80 px rechts vom Ziel. */
+export const GAST: Record<LevelId, string> = {
+  0: 'ava',
+  1: 'hera',
+  2: 'gaius',
+  3: 'yuki',
+  4: 'tschiggi',
+  5: 'ivy',
+}
+
+// --- Grafik: public/assets/manifest.json -------------------------------------------------------
+// Alle Pfade relativ zu public/assets/. Atlas = Phaser-JSON-Hash (WebP daneben, Name in meta.image),
+// beschnittene Bilder mit spriteSourceSize/sourceSize.
+// Massstab: 2 Bildpixel = 1 Weltpixel. Standlinie jeder Figur: 16 Bildpixel über dem unteren Bildrand,
+// waagrecht mittig. Das gilt für DogAtlas und sprites.
+
+export interface DogAtlas {
+  atlas: string[]
+  frameSize: 256
+  anims: Record<PlayerAnim, { frames: string[]; fps: number; loop: boolean }>
+}
+export type TileArt = 'boden' | 'boden_oben' | 'einweg' | 'wasser' | 'eis'
+export type UiArt =
+  | 'herz'
+  | 'herz_leer'
+  | 'knochen'
+  | 'kissen'
+  | 'kissen_leer'
+  | 'stern'
+  | 'stern_leer'
+  | 'pause'
+  | 'ton_an'
+  | 'ton_aus'
+export interface SpriteDef {
+  atlas: string
+  frames: string[]
+  fps: number
+}
+export interface WorldArt {
+  /** hinten, Mitte, vorne; je 2048 × 1024, waagrecht nahtlos, die hinterste deckend */
+  layers: [string, string, string]
+  /** Bilddateien 384 × 96 (4 Kacheln breit, nahtlos): Kachel in Spalte c zeigt Ausschnitt c % 4 */
+  tiles: Record<TileArt, string> & Partial<Record<'rand_links' | 'rand_rechts', string>>
+  /** Schlüssel in `sprites`. rand_*: 96 × 96, transparent, über der äussersten Bodenkachel */
+  deko: string[]
+}
+export interface Manifest {
+  ronja: DogAtlas
+  /** nur in Welt 'bach', erst dort laden */
+  ronjaWeste: DogAtlas
+  /** Gibt es `<name>_<welt>`, gilt es in dieser Welt statt `<name>`. */
+  sprites: Record<string, SpriteDef>
+  worlds: Record<WorldId, WorldArt>
+  story: [string, string, string, string]
+  ui: Record<UiArt, string>
+}
+
+// --- Testzugang --------------------------------------------------------------------------------
+/** `window.__ronja`, nur mit `?test` in der Adresse. */
+export interface TestApi {
+  /** Startet einen Lauf mit fester Tastenfolge (Taste gehalten je Tick, danach losgelassen). */
+  spieleBand(level: LevelId | LevelDef, band: boolean[]): void
+  /** Ticks pro Bild vervielfachen, damit Tests kürzer dauern. 1 = normal. */
+  tempo(faktor: number): void
+  zustand(): SimState | null
+  /** Rechenzeit der letzten Bilder in ms (Simulation und Szenen-Update). */
+  bildzeiten(): number[]
+}
+declare global {
+  interface Window {
+    __ronja?: TestApi
+  }
+}

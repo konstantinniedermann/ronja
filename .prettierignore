@@ -1,0 +1,11 @@
+dist/
+node_modules/
+public/assets/
+test-results/
+playwright-report/
+.claude/
+.superpowers/
+package-lock.json
+docs/
+fotos/
+*.md

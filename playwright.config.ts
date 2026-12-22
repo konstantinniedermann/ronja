@@ -1,0 +1,31 @@
+import { defineConfig, devices } from '@playwright/test'
+
+// RONJA_URL prüft die veröffentlichte Seite, RONJA_PORT trennt parallele Worktrees.
+const port = Number(process.env.RONJA_PORT ?? 4173)
+const extern = process.env.RONJA_URL
+const viewport = { width: 844, height: 390 }
+
+export default defineConfig({
+  testDir: 'tests/e2e',
+  fullyParallel: true,
+  workers: 4,
+  timeout: 120_000,
+  reporter: [['list']],
+  use: {
+    baseURL: extern ?? `http://localhost:${port}/ronja/`,
+    viewport,
+    hasTouch: true,
+    screenshot: 'only-on-failure',
+  },
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport, hasTouch: true } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'], viewport, hasTouch: true } },
+  ],
+  webServer: extern
+    ? undefined
+    : {
+        command: `npx vite preview --base /ronja/ --port ${port} --strictPort`,
+        url: `http://localhost:${port}/ronja/`,
+        reuseExistingServer: false,
+      },
+})

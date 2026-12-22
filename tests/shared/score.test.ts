@@ -1,0 +1,43 @@
+import { expect, it } from 'vitest'
+import { computeScore, parTimeMs, stars } from '../../src/shared/score'
+import type { RunResult } from '../../src/shared/types'
+import { minilevel } from '../fixtures/minilevel'
+
+const level = { ...minilevel, speed: 240, width: 200 }
+const lauf: RunResult = {
+  level: 1,
+  timeMs: 45_000,
+  bones: 10,
+  pillows: 3,
+  kos: 2,
+  serie: 1,
+  hearts: 3,
+  noHit: true,
+  helped: false,
+}
+
+it('Richtzeit = Länge × 48 / Tempo × 1.25', () => {
+  expect(parTimeMs(level)).toBe(50_000)
+})
+it('zählt alle Bestandteile zusammen', () => {
+  expect(computeScore(lauf, level)).toBe(100 + 750 + 100 + 50 + 300 + 500 + 100)
+})
+it('mit Hilfe gibt es keinen Herzbonus, die Zeit zählt nie negativ', () => {
+  const r = {
+    ...lauf,
+    timeMs: 60_000,
+    bones: 0,
+    pillows: 0,
+    kos: 0,
+    serie: 0,
+    hearts: 2,
+    noHit: false,
+    helped: true,
+  }
+  expect(computeScore(r, level)).toBe(0)
+})
+it('Sterne: Ziel, fehlerfrei, alle Kissen', () => {
+  expect(stars(lauf)).toEqual({ ziel: true, fehlerfrei: true, kissen: true })
+  expect(stars({ ...lauf, pillows: 2 }).kissen).toBe(false)
+  expect(stars({ ...lauf, helped: true }).fehlerfrei).toBe(false)
+})
