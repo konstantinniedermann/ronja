@@ -49,6 +49,97 @@ describe('storage', () => {
     expect(storage.get()).toEqual({ ...standard, sound: false, storySeen: true })
   })
 
+  it('liest vor jedem Lesen und Ändern neu: Ein zweiter Tab geht nicht verloren', async () => {
+    speicherAttrappe()
+    const eins = await ladeStorage()
+    const zwei = await ladeStorage()
+    expect([eins.get(), zwei.get()]).toEqual([standard, standard])
+    eins.update({ storySeen: true })
+    expect(zwei.get().storySeen).toBe(true)
+    zwei.update({ sound: false })
+    expect(eins.get()).toEqual({ ...standard, sound: false, storySeen: true })
+  })
+
+  it('jeder Tab behält seinen Spieler, auch wenn ein anderer wechselt', async () => {
+    const profile = ['Mia', 'Tom'].map((nick) => ({ nick, unlocked: 1 as const, stars: {}, best: {} }))
+    speicherAttrappe(JSON.stringify({ ...standard, profile }))
+    const eins = await ladeStorage()
+    const zwei = await ladeStorage()
+    eins.get()
+    zwei.update({ aktiv: 1 })
+    expect([eins.get().aktiv, zwei.get().aktiv]).toEqual([0, 1])
+    expect((await ladeStorage()).get().aktiv).toBe(1)
+  })
+
+  it('bekommt der namenlose Spieler im anderen Tab einen Namen, gilt er weiter', async () => {
+    speicherAttrappe()
+    const eins = await ladeStorage()
+    const zwei = await ladeStorage()
+    eins.get()
+    zwei.update({ profile: [{ nick: 'Mia', unlocked: 1, stars: {}, best: {} }] })
+    expect(eins.get().profile[eins.get().aktiv]!.nick).toBe('Mia')
+  })
+
+  it('voller Speicher: Der Stand im RAM gilt, bis das Schreiben wieder gelingt', async () => {
+    const attrappe = speicherAttrappe()
+    const storage = await ladeStorage()
+    storage.update({ sound: false })
+    attrappe.voll = true
+    storage.update({ storySeen: true })
+    expect(storage.get()).toEqual({ ...standard, sound: false, storySeen: true })
+    attrappe.voll = false
+    storage.update({ sound: true })
+    expect((await ladeStorage()).get()).toEqual({ ...standard, storySeen: true })
+  })
+
+  it('gesperrtes Lesen verliert den bekannten Stand nicht', async () => {
+    const attrappe = speicherAttrappe()
+    const storage = await ladeStorage()
+    storage.update({ sound: false })
+    attrappe.wirft = true
+    expect(storage.get().sound).toBe(false)
+  })
+
+  describe('dauerhafter Speicher', () => {
+    const mitResultat = [
+      { nick: '', unlocked: 1 as const, stars: { 0: [true, true, true] as never }, best: {} },
+    ]
+    it('wird nach dem ersten gespeicherten Resultat einmal erbeten', async () => {
+      speicherAttrappe()
+      const persist = vi.fn(() => Promise.resolve(true))
+      vi.stubGlobal('navigator', { storage: { persist } })
+      const storage = await ladeStorage()
+      storage.update({ sound: false, profile: storage.get().profile })
+      expect(persist).not.toHaveBeenCalled()
+      storage.update({ profile: mitResultat })
+      storage.update({ profile: mitResultat })
+      expect(persist).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+      ['fehlt', {}],
+      ['wird abgelehnt', { storage: { persist: () => Promise.reject(new Error('nein')) } }],
+      [
+        'wirft',
+        {
+          storage: {
+            persist: () => {
+              throw new Error('nein')
+            },
+          },
+        },
+      ],
+    ])('stört nicht, wenn er %s', async (_, navigator) => {
+      speicherAttrappe()
+      vi.stubGlobal('navigator', navigator)
+      const storage = await ladeStorage()
+      storage.update({ profile: mitResultat })
+      // Eine unbehandelte Ablehnung liesse den Testlauf scheitern.
+      await new Promise((ok) => setTimeout(ok))
+      expect(storage.get().profile[0]!.unlocked).toBe(1)
+    })
+  })
+
   it('läuft ganz ohne localStorage', async () => {
     vi.stubGlobal('localStorage', undefined)
     const storage = await ladeStorage()
