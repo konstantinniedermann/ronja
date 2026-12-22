@@ -396,7 +396,7 @@ function mitGeraet(id) {
     let gut = false
     spieleBand(LEVELS[id], neu, undefined, (s) => {
       if (s.events.some((e) => e.type === 'ziel'))
-        gut = s.entities.some((e) => geraete.includes(e.kind) && e.alive && Math.abs(e.x - ziel.x) < 600)
+        gut = s.entities.some((e) => geraete.includes(e.kind) && e.alive && Math.abs(e.x - ziel.x) < 700)
     })
     if (gut) return neu
   }

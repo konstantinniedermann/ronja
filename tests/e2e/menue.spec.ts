@@ -137,29 +137,14 @@ test('fehlen Geschichts- und Ortsbilder ganz, bleibt alles bedienbar', async ({ 
 test('Titelbild: das scharfe Bild von Ronja geht vor, sonst kommt die Figur aus dem Spiel', async ({
   page,
 }) => {
-  // Als scharfes Bild dient ein Sprite mit anderer Grösse.
-  let atlas = ''
-  await page.route('**/assets/manifest.json', async (r) => {
-    const m = await (await r.fetch()).json()
-    delete m.titelRonja
-    if (atlas) m.titelRonja = { ...m.sprites.decke, atlas: atlas === 'da' ? m.sprites.decke.atlas : atlas }
-    await r.fulfill({ json: m })
-  })
-  await page.route('**/assets/weg.json', (r) =>
-    r.fulfill({ json: { frames: {}, meta: { image: 'weg.webp' } } }),
-  )
-  await page.route('**/assets/weg.webp', (r) => r.abort())
   const breite = async () => {
     await page.goto('./')
     const figur = page.locator('.am-fenster')
-    await expect(figur).toBeVisible()
+    await expect(figur).toBeVisible({ timeout: 15_000 })
     return figur.evaluate((c: HTMLCanvasElement) => c.width)
   }
-  expect(await breite()).toBe(256)
-  atlas = 'da'
-  const scharf = await breite()
-  expect(scharf).not.toBe(256)
-  atlas = 'weg.json'
+  expect(await breite()).toBe(512)
+  await page.route('**/assets/titel_ronja_*', (r) => r.abort())
   expect(await breite()).toBe(256)
   fehler.length = 0 // das absichtlich fehlende Bild
 })

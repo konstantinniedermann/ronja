@@ -51,5 +51,8 @@ Die Leistungsprüfung (`tests/e2e/leistung.spec.ts`, nur Chromium) bremst den Pr
 - Eine neue Version gilt ab dem nächsten Laden. Offene Seiten behalten ihre Dateien und werden nie von selbst neu geladen.
 - Gelöscht werden nur Caches mit dem Präfix `ronja-offline-`, denn andere Projekte teilen sich die Domain.
 
+## Sicherheitsregel für Inhalte (CSP)
+`tools/csp-plugin.ts` schreibt beim Bauen eine Content-Security-Policy als Meta-Tag ins `index.html`: nur eigene Dateien, keine eingebetteten Skripte. Der Entwicklungsserver läuft ohne. Stile setzt der Code deshalb über `style.cssText`, nie als HTML-Attribut. `tests/e2e/csp.spec.ts` prüft ein ganzes Level in beiden Browsern.
+
 ## Veröffentlichung
 `npm run build`, dann `node tools/pages-check.mjs dist` und `make e2e`. Ein Push auf `main` veröffentlicht das Spiel auf GitHub Pages. Wer das Spiel schon hat, sieht die neue Version nach dem zweiten Öffnen: Beim ersten wird sie im Hintergrund geholt.

@@ -44,7 +44,12 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Blinken nur nach Treffer oder Sturz, nach dem Schmusen ein sanftes Leuchten.
 - Warnschild mit Ausrufezeichen über Waschmaschine, Geschirrspüler, Backofen und erwachendem Tumbler, dazu Rütteln oder Aufblähen.
 - Der Tumbler rollt auf seinen Rädern und dreht sich nicht als Ganzes, passend zur Grafik aus Task 7.
-- Die Kuscheldecke liegt in Level 5 links neben dem Ziel und fliegt auf den Schoss.
+- Finale in Level 5: Geräte in Sicht fliehen hüpfend, die Decke neben dem Ziel fliegt hoch und legt sich über Ronja. Dauert rund zwei Sekunden, ein Tipp kürzt ab.
+- Gespeichert wird bei der Zielberührung (`onZiel`), gezeigt nach der Feier (`onFinish`).
+- «Weiterspielen» zählt eine Sekunde herunter; nach «Nochmal!» und beim Levelstart nicht, weil Ronja dort frei steht.
+- Hinweise stehen in einer festen Leiste zwischen Anzeige und Pause-Knopf. Rund zwei Sekunden vor einer Stufe hilft in jedem Level eine tippende Hand.
+- In der Umarmung bleibt Ronja bis zum Kontakt in Sprung- oder Fallpose, dann harter Wechsel; Herzen erst ab da.
+- Mittelbilder und Abgrund sind nötige Bilder, sobald das Manifest sie nennt. Titelbild und das scharfe Bild von Ronja haben im Menü einen Rückfall.
 - Etwas Wetter je Ort (Laub, Schnee, Glitzer), aus bei `prefers-reduced-motion`.
 - `rand_links`/`rand_rechts` an der obersten Bodenkachel, darunter die Bilder mit `_tief`; fehlen sie, ein gezeichneter Schatten mit Kontur.
 - Effektzeichen (Staub, Sterne, Finger, Sprechblase) entstehen im Browser in `zeichen.ts`, nicht als Dateien in `public/assets/`.
