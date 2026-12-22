@@ -1,4 +1,5 @@
 // Baut einmal, startet einen Server und prüft Chromium und WebKit gleichzeitig.
+// Die Leistungsprüfung läuft danach allein: Neben acht anderen Browsern mässe sie nur deren Last.
 // Weitere Argumente gehen an Playwright, z. B. node tools/e2e.mjs menue.spec.ts
 import { spawn, spawnSync } from 'node:child_process'
 import { preview } from 'vite'
@@ -12,9 +13,12 @@ if (!url) {
   url = `http://localhost:${port}/ronja/`
 }
 
-const laeufe = ['chromium', 'webkit'].map((browser) => {
-  const argumente = ['playwright', 'test', '--project', browser, '--output', `test-results/${browser}`]
-  const p = spawn('npx', [...argumente, ...process.argv.slice(2)], {
+const eigene = process.argv.slice(2)
+const LEISTUNG = 'auf einem langsamen Handy'
+
+function laufe(name, browser, weitere) {
+  const argumente = ['playwright', 'test', '--project', browser, '--output', `test-results/${name}`]
+  const p = spawn('npx', [...argumente, ...weitere], {
     env: { ...process.env, RONJA_URL: url },
   })
   let text = ''
@@ -23,11 +27,16 @@ const laeufe = ['chromium', 'webkit'].map((browser) => {
   return new Promise((fertig) =>
     p.on('close', (code) => {
       const kurz = text.match(/\d+ (passed|skipped|flaky)[^\n]*/g)?.join(', ')
-      console.log(`${browser}: ${code === 0 && kurz ? kurz : text}`)
+      console.log(`${name}: ${code === 0 && kurz ? kurz : text}`)
       fertig(code === 0)
     }),
   )
-})
-const gut = (await Promise.all(laeufe)).every(Boolean)
+}
+
+const parallel = eigene.length ? eigene : ['--grep-invert', LEISTUNG]
+const ergebnisse = await Promise.all(['chromium', 'webkit'].map((b) => laufe(b, b, parallel)))
+if (!eigene.length)
+  ergebnisse.push(await laufe('leistung', 'chromium', ['leistung.spec.ts', '--workers', '1']))
+const gut = ergebnisse.every(Boolean)
 await server?.close()
 process.exit(gut ? 0 : 1)
