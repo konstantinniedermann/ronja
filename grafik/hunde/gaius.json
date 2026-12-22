@@ -1,69 +1,69 @@
 {
- "merkmale": [
-  "gross, creme bis hellgrau-beige",
-  "lange Beine, langer Hals",
-  "grosse Stehohren, innen rosa",
-  "längere Schnauze",
-  "breites oranges Geschirr"
- ],
- "groesse": 1.12,
- "masse": {
-  "laenge": 1.0,
-  "rumpf": 1.0,
-  "bein": 1.22,
-  "beindick": 0.95,
-  "hals": 1.35,
-  "kopf": 0.98,
-  "kopf_breit": 0.92,
-  "schnauze": 0.125,
-  "schnauze_dick": 0.92,
-  "nase": 1.1,
-  "auge": 0.034,
-  "rute": 0.3,
-  "rutendick": 0.04,
-  "ringel": 1.0
- },
- "farben": {
-  "fell": "#e9d6b8",
-  "ruecken": "#cdb491",
-  "bauch": "#f3e6cc",
-  "brust": "#f8eeda",
-  "stirn": "#f1e2c6",
-  "wangen": "#f6ead2",
-  "augenrand": "#e6cda4",
-  "schnauze": "#fefaf1",
-  "beine": "#f0e2c8",
-  "pfoten": "#f3e6cd",
-  "rutenspitze": "#fbf1dc",
-  "zehen": "#7a5a3c"
- },
- "fell": {
-  "koerper": 0.075,
-  "hals": 0.1,
-  "kopf": 0.036,
-  "schopf": 0.25,
-  "beine": 0.05,
-  "rute": 0.1,
-  "bart": 0.028,
-  "breite": 0.036,
-  "abstand": 0.42
- },
- "ohr": {
-  "typ": "steh",
-  "laenge": 0.175,
-  "breite": 0.135,
-  "farbe": "#c79f74",
-  "ansatz": "#e2c8a0",
-  "spitze": "#9a7455",
-  "innen": "#e9b7a0",
-  "fransen": 0,
-  "spitze_ab": 0.6,
-  "spreiz": 22,
-  "knick": 0
- },
- "geschirr": {
-  "farbe": "#f47a1f",
-  "rand": "#c4530f",
-  "breite": 1.15
- }
+  "merkmale": [
+    "gross, creme bis hellgrau-beige",
+    "lange Beine, langer Hals",
+    "grosse Stehohren, innen rosa",
+    "längere Schnauze",
+    "breites oranges Geschirr"
+  ],
+  "groesse": 1.12,
+  "masse": {
+    "laenge": 1.0,
+    "rumpf": 1.0,
+    "bein": 1.22,
+    "beindick": 0.95,
+    "hals": 1.35,
+    "kopf": 0.98,
+    "kopf_breit": 0.92,
+    "schnauze": 0.125,
+    "schnauze_dick": 0.92,
+    "nase": 1.1,
+    "auge": 0.034,
+    "rute": 0.3,
+    "rutendick": 0.04,
+    "ringel": 1.0
+  },
+  "farben": {
+    "fell": "#e9d6b8",
+    "ruecken": "#cdb491",
+    "bauch": "#f3e6cc",
+    "brust": "#f8eeda",
+    "stirn": "#f1e2c6",
+    "wangen": "#f6ead2",
+    "augenrand": "#e6cda4",
+    "schnauze": "#fefaf1",
+    "beine": "#f0e2c8",
+    "pfoten": "#f3e6cd",
+    "rutenspitze": "#fbf1dc",
+    "zehen": "#7a5a3c"
+  },
+  "fell": {
+    "koerper": 0.075,
+    "hals": 0.1,
+    "kopf": 0.036,
+    "schopf": 0.25,
+    "beine": 0.05,
+    "rute": 0.1,
+    "bart": 0.028,
+    "breite": 0.036,
+    "abstand": 0.42
+  },
+  "ohr": {
+    "typ": "steh",
+    "laenge": 0.175,
+    "breite": 0.135,
+    "farbe": "#c79f74",
+    "ansatz": "#e2c8a0",
+    "spitze": "#9a7455",
+    "innen": "#e9b7a0",
+    "fransen": 0,
+    "spitze_ab": 0.6,
+    "spreiz": 22,
+    "knick": 0
+  },
+  "geschirr": {
+    "farbe": "#f47a1f",
+    "rand": "#c4530f",
+    "breite": 1.15
+  }
 }

@@ -1,75 +1,73 @@
 {
- "merkmale": [
-  "klein, creme, Rücken beiger",
-  "Kippohren beige",
-  "weisses Gesicht",
-  "hellblauer Mantel mit grauem Kragen"
- ],
- "groesse": 0.8,
- "masse": {
-  "laenge": 1.0,
-  "rumpf": 0.95,
-  "bein": 1.0,
-  "beindick": 0.85,
-  "hals": 1.0,
-  "kopf": 1.14,
-  "kopf_breit": 0.96,
-  "schnauze": 0.075,
-  "schnauze_dick": 0.86,
-  "nase": 1.1,
-  "auge": 0.041,
-  "rute": 0.3,
-  "rutendick": 0.04,
-  "ringel": 1.0
- },
- "farben": {
-  "fell": "#f0dfc0",
-  "ruecken": "#dcbb88",
-  "bauch": "#f3e5c9",
-  "brust": "#fbf2df",
-  "stirn": "#f8ecd4",
-  "wangen": "#f4e4c5",
-  "augenrand": "#efd9b4",
-  "schnauze": "#fefaf1",
-  "beine": "#f3e4c8",
-  "pfoten": "#f3e3c6",
-  "rutenspitze": "#fbf1dc",
-  "zehen": "#7a5a3c"
- },
- "fell": {
-  "koerper": 0.07,
-  "hals": 0.085,
-  "kopf": 0.042,
-  "schopf": 0.45,
-  "beine": 0.05,
-  "rute": 0.1,
-  "bart": 0.032,
-  "breite": 0.036,
-  "abstand": 0.42
- },
- "ohr": {
-  "typ": "kipp",
-  "laenge": 0.165,
-  "breite": 0.13,
-  "farbe": "#dcae72",
-  "ansatz": "#ecd0a0",
-  "spitze": "#cb975a",
-  "innen": "#eabd9e",
-  "fransen": 0,
-  "spitze_ab": 0.55,
-  "spreiz": 42,
-  "knick": 120,
-  "knickstelle": 0.38
- },
- "geschirr": {
-  "farbe": "#3f5a4a",
-  "rand": "#6d8a76"
- },
- "traegt": [
-  "mantel"
- ],
- "mantel": {
-  "farbe": "#35b1dc",
-  "kragen": "#8d9299"
- }
+  "merkmale": [
+    "klein, creme, Rücken beiger",
+    "Kippohren beige",
+    "weisses Gesicht",
+    "hellblauer Mantel mit grauem Kragen"
+  ],
+  "groesse": 0.8,
+  "masse": {
+    "laenge": 1.0,
+    "rumpf": 0.95,
+    "bein": 1.0,
+    "beindick": 0.85,
+    "hals": 1.0,
+    "kopf": 1.14,
+    "kopf_breit": 0.96,
+    "schnauze": 0.075,
+    "schnauze_dick": 0.86,
+    "nase": 1.1,
+    "auge": 0.041,
+    "rute": 0.3,
+    "rutendick": 0.04,
+    "ringel": 1.0
+  },
+  "farben": {
+    "fell": "#f0dfc0",
+    "ruecken": "#dcbb88",
+    "bauch": "#f3e5c9",
+    "brust": "#fbf2df",
+    "stirn": "#f8ecd4",
+    "wangen": "#f4e4c5",
+    "augenrand": "#efd9b4",
+    "schnauze": "#fefaf1",
+    "beine": "#f3e4c8",
+    "pfoten": "#f3e3c6",
+    "rutenspitze": "#fbf1dc",
+    "zehen": "#7a5a3c"
+  },
+  "fell": {
+    "koerper": 0.07,
+    "hals": 0.085,
+    "kopf": 0.042,
+    "schopf": 0.45,
+    "beine": 0.05,
+    "rute": 0.1,
+    "bart": 0.032,
+    "breite": 0.036,
+    "abstand": 0.42
+  },
+  "ohr": {
+    "typ": "kipp",
+    "laenge": 0.165,
+    "breite": 0.13,
+    "farbe": "#dcae72",
+    "ansatz": "#ecd0a0",
+    "spitze": "#cb975a",
+    "innen": "#eabd9e",
+    "fransen": 0,
+    "spitze_ab": 0.55,
+    "spreiz": 42,
+    "knick": 120,
+    "knickstelle": 0.38
+  },
+  "geschirr": {
+    "farbe": "#3f5a4a",
+    "rand": "#6d8a76"
+  },
+  "traegt": ["mantel"],
+  "mantel": {
+    "farbe": "#35b1dc",
+    "kragen": "#8d9299"
+  }
 }

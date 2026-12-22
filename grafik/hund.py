@@ -1138,7 +1138,7 @@ def stelle(name, pose="sitz", phase=0.0, ort=(0, 0, 0), drehung=-20.0, groesse=1
 def _polster():
     """Sofapolster für die Animation «fenster»: beiger Stoff mit Keder."""
     for z, h, x, y, ton in ((0.05, 0.05, 0.42, 0.24, "#cfc0a4"),):
-        bpy.ops.mesh.primitive_cube_add(location=(0, 0, z))
+        bpy.ops.mesh.primitive_cube_add(location=(0, 0.2, z))
         o = bpy.context.object
         o.scale = (x, y, h)
         bpy.ops.object.transform_apply(location=False, rotation=False)
@@ -1160,7 +1160,7 @@ def bild(pfad, name, anim, phase, zubehoer=None, drehung=None, massstab=1):
     if drehung is None:
         drehung = ANIMS.get(anim, (0, 0, 0, -16))[3]
     flach = None if anim in ("pirouette", "fenster") else drehung
-    stelle(name, anim, phase, ort=(x, 0, z), drehung=drehung, zubehoer=zubehoer, ueber={"flach": flach})
+    stelle(name, anim, phase, ort=(x, 0.2 if anim == "fenster" else 0, z), drehung=drehung, zubehoer=zubehoer, ueber={"flach": flach})
     stil.rendern(str(pfad), (BILD * massstab, BILD * massstab))
 
 
@@ -1187,7 +1187,7 @@ def sauber(im, pfad):
     neu.save(pfad, "PNG", optimize=True)
 
 
-def kontrollblatt(pfad, reihen, hoehe=200):
+def kontrollblatt(pfad, reihen, hoehe=216):
     """reihen: Liste von Bildlisten, je Reihe eine Animation, mit eingezeichneter Standlinie."""
     from PIL import Image, ImageDraw
 
