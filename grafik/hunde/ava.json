@@ -4,7 +4,7 @@
     "sehr grosse Stehohren, innen rosa",
     "weisser Brustfleck, helle Schnauzenspitze",
     "Ringelrute mit heller Spitze",
-    "dunkles Geschirr mit orangem Muster"
+    "schwarzes Geschirr"
   ],
   "groesse": 1.0,
   "masse": {
@@ -65,8 +65,7 @@
     "knick": 0
   },
   "geschirr": {
-    "farbe": "#2a2526",
-    "rand": "#4a3a33",
-    "muster": "#d97a2a"
+    "farbe": "#1f1e21",
+    "rand": "#3a393f"
   }
 }
