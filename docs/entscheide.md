@@ -66,6 +66,11 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - In den Menüs läuft die Musik «haus», in der Pause ist es still.
 - Homescreen-Tipp schon beim ersten Start, wegklickbar (Schlüssel `ronja-tipp`): Auf dem iPhone hat die Homescreen-Fassung einen eigenen Spielstand.
 - Systemschrift, Logo als eigene Zeichnung.
+- Ein Kapitelbild gilt als gesehen, sobald es ins Level weitergeht. Wer dort umkehrt, sieht es beim nächsten Mal wieder.
+- Wer schon vor dem Ausbau gespielt hat, sieht die Kapitelbilder auch: vor dem nächsten Start des jeweiligen Levels.
+- «Geschichte» zeigt die Kapitel des gewählten Profils; den Schluss erst, wenn dieses Profil Level 5 geschafft hat.
+- Fehlt ein Kapitelbild oder hängt es acht Sekunden, steht dort das Rundbild des Orts, wie beim Laden.
+- Der Kissen-Stern im Resultat und im geteilten Text zählt alle Läufe zusammen, «Fehlerfrei» nur den gezeigten.
 
 ## Levels und Bot
 - `M` liegt mit der Oberkante bündig zur Zeile, gleich hoch wie `=` in derselben Zeile.
@@ -125,3 +130,5 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Scheitert ein nötiges Bild nach drei Versuchen, startet das Level nicht, sondern bietet «Nochmal versuchen» an. Ersatzgrafik gibt es nur im Entwicklungsserver.
 - Der Spielstand wird vor jedem Ändern frisch gelesen, damit sich zwei offene Tabs nicht überschreiben. Wer spielt, merkt sich jeder Tab selbst, bis er neu geladen wird; danach gilt die zuletzt gespeicherte Wahl.
 - Nach dem ersten Resultat bittet das Spiel den Browser einmal, den Spielstand dauerhaft zu behalten.
+- Bestwerte ohne Feld `wertung` stammen aus der ersten Fassung und wandern beim Lesen nach `bestAlt`. Gespeichert wird das erst mit der nächsten Änderung.
+- Ein noch offener Tab der ersten Fassung streicht beim Speichern die neuen Felder. Ein offener neuer Tab stellt Kissen, Kapitel und Bestwerte aus dem Gedächtnis wieder her; Sterne und Freischaltungen bleiben in jedem Fall. Musik und Geräusche stehen danach wieder auf dem alten gemeinsamen Schalter.
