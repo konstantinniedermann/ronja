@@ -2,7 +2,8 @@
 
 Als Skript (über grafik/blender.sh):
   hund.py <name> [--anim lauf,sitz] [--bilder 0,3] [--zubehoer weste] [--gross 2] [--ziel ORDNER]   Probebilder
-  hund.py <name> --packen      Atlas und Manifest-Teil eines Tiers (ronja --packen --zubehoer weste: mit Weste)
+  hund.py <name> --packen      Atlas und Manifest-Teil eines Tiers (ronja --packen --zubehoer weste: mit Weste;
+                               --anim segeln,wand: nur die Atlasseite dieser Bewegungen)
   hund.py alle                 alle Tiere rendern und packen
   hund.py standbild | zubehoer Kontrollbilder in docs/referenz/
 
@@ -13,7 +14,7 @@ Als Modul:
 stellt den Hund in die aktuelle Szene und gibt das Objekt zurück (die Kontur hängt als Kind daran, das Objekt
 darf also danach noch verschoben werden). ort = Boden unter der Körpermitte. drehung um die Hochachse in Grad:
 0 schaut genau nach rechts, -90 zur Kamera, 180 nach links, 90 von hinten.
-  pose      lauf, sprung, fall, pirouette, sitz, schmusen, treffer, fenster, steh, liegen; phase 0 bis 1
+  pose      lauf, sprung, fall, pirouette, sitz, schmusen, treffer, fenster, segeln, wand, steh, liegen; phase 0 bis 1
   zubehoer  geschirr, weste, halstuch, decke, mantel. None = was der Hund in seiner JSON-Datei trägt
   ueber     einzelne Werte der Pose überschreiben, siehe _grundpose()
 Unbekannte Namen in ueber lösen einen Fehler aus.
@@ -22,7 +23,7 @@ Einschränkungen:
 - Die Kontur ist für die Kamera aus stil.kamera versetzt (Neigung 10, Drehung 0). Bei anderer Kamera, besonders
   perspektivisch, oder nach nachträglichem Drehen hund.kontur_ausrichten(obj) aufrufen, sobald der Hund am Platz steht.
 - Das Halstuch ersetzt das Geschirr. Weste, Mantel und Decke nur einzeln und ohne Geschirr verwenden.
-- lauf, sprung, fall und treffer sind auf Seitenansicht ausgelegt (drehung etwa -30 bis 0).
+- lauf, sprung, fall, treffer, segeln und wand sind auf Seitenansicht ausgelegt (drehung etwa -30 bis 0).
 - liegen richtet die Pfoten auf eine Bildzeile aus; bei fester Unterlage in 3D ueber={"flach": 0} setzen.
 
 Die Schattengrenze folgt dem Licht aus stil.py, die Kontur braucht 48 transparente Lagen (setzt stelle() selbst).
@@ -60,10 +61,14 @@ ANIMS = {
     "schmusen": (12, 10, True, -38),
     "treffer": (4, 12, False, -16),
     "fenster": (8, 8, True, 112),
+    "segeln": (8, 12, True, -16),
+    "wand": (4, 10, True, -10),
 }
 # Verschiebung (x, z). fenster: Ronja sitzt 9.5 Weltpixel über der Standlinie auf dem Sofa, das die Szene zeichnet.
 # Sonst: damit Rute und Ohren im Rahmen bleiben und die Pfoten auf der Standlinie stehen
-LAGE = {"pirouette": (0.0, 0.0), "sitz": (0.0, 0.0), "schmusen": (0.0, 0.0), "fenster": (0.0, 0.095)}
+LAGE = {"pirouette": (0.0, 0.0), "sitz": (0.0, 0.0), "schmusen": (0.0, 0.0), "fenster": (0.0, 0.095), "wand": (0.0, 0.0), "segeln": (-0.058, 0.0)}
+# Atlasseiten von Ronja: Was dazukommt, erhält eine eigene Seite, damit die früheren Bilder Byte für Byte gleich bleiben
+SEITEN = (("lauf", "sprung", "fall", "pirouette", "sitz", "schmusen", "treffer", "fenster"), ("segeln", "wand"))
 FAMILIE = ("yuki", "gaius", "hera", "ivy", "tschiggi", "ava")
 
 
@@ -294,6 +299,7 @@ def _grundpose():
         "schenkel": 1.0,  # Dicke der Oberschenkel
         "rute": (125.0, -115.0, 0.0),  # Richtung am Ansatz, Einrollung, seitlicher Ausschlag
         "ohr": (0.0, 0.0),  # Heben des nahen und fernen Ohrs, 1 = waagrecht
+        "ohr_lang": 1.0,  # Streckung der Ohren
         "ohr_zurueck": 0.0,  # Ohren nach hinten angelegt, 0 bis 1
         "maul": 0.0,  # 0 zu bis 1 offen mit Zunge
         "augen": "offen",  # offen, zu, zugekniffen
@@ -424,6 +430,37 @@ def pose(name, t):
         P["ohr"] = (0.95 * a + 0.2, 0.95 * a + 0.2)
         P["augen"], P["maul"] = "zugekniffen", 0.6
         P["wind"] = -0.3
+    elif name == "segeln":
+        # Flach ausgestreckt wie ein Gleiter: Beine nach vorn und hinten, die Ohren sind die Flügel
+        P["becken"] = (-0.17, 0.275 + 0.008 * s)
+        P["becken_w"], P["brust_w"] = -3 + 2 * s, 3 + 2 * s
+        P["ruecken"] = 0.035
+        P["hals"] = 50
+        P["kopf"] = (-62, 5 + 2 * c, 3 * s)
+        P["vn"] = (0.45, 0.17 + 0.01 * s, -14)
+        P["vf"] = (0.47, 0.235 + 0.01 * c, -14)
+        P["hn"] = (-0.475, 0.17 + 0.012 * c, -82, 84)
+        P["hf"] = (-0.455, 0.235 + 0.012 * s, -82, 84)
+        P["schenkel"] = 0.85
+        P["rute"] = (150 + 7 * s, -22 - 8 * c, 0)
+        P["ohr"] = (1.08 + 0.26 * s, 1.08 + 0.26 * math.sin(w + 0.7))
+        P["ohr_lang"] = 1.04
+        P["maul"], P["wind"] = 0.85, 0.75
+    elif name == "wand":
+        # Die Wand steht rechts bei x = 0.30, alle vier Pfoten liegen daran, Ronja rutscht daran hinunter
+        P["becken"] = (-0.02, 0.24 + 0.006 * s)
+        P["becken_w"], P["brust_w"] = 74, 80 + s
+        P["ruecken"] = -0.01
+        P["hals"] = 92
+        P["kopf"] = (-58, 12 + 2 * s, -8)
+        P["vn"] = (0.255, 0.60 + 0.03 * s, 74)
+        P["vf"] = (0.265, 0.70 - 0.03 * s, 74)
+        P["hn"] = (0.235, 0.05 + 0.012 * c, 68, -20)
+        P["hf"] = (0.245, 0.13 - 0.012 * c, 68, -20)
+        P["spreiz_v"], P["schenkel"] = 0.01, 0.95
+        P["rute"] = (150 + 8 * s, -75, 10 * c)
+        P["ohr"] = (0.55 + 0.14 * s, 0.1 + 0.1 * c)
+        P["maul"], P["wind"] = 0.6, -0.25
     elif name == "liegen":
         P["becken"] = (-0.17, 0.115)
         P["becken_w"], P["brust_w"] = 4, 10 + s
@@ -766,7 +803,7 @@ def ohren(netz, name, D, F, P):
     u = np.linspace(0, 1, n)
     for seite, heb in ((-1, P["ohr"][0]), (1, P["ohr"][1])):
         typ = o["typ"]
-        lang = o["laenge"] * kg / (n - 1)
+        lang = o["laenge"] * P["ohr_lang"] * kg / (n - 1)
         if typ == "haenge":
             # Winkel über der Waagrechten: erst hinaus, dann weich nach unten
             w = 28 - 100 * stufe(0.0, 0.42, u) + np.clip(heb, -0.3, 1.5) * 75 * stufe(0.05, 0.6, u)
@@ -1199,7 +1236,7 @@ def bild(pfad, name, anim, phase, zubehoer=None, drehung=None, massstab=1):
     x, z = LAGE.get(anim, (-0.03, 0.0))
     if drehung is None:
         drehung = ANIMS.get(anim, (0, 0, 0, -16))[3]
-    flach = None if anim in ("pirouette", "fenster") else drehung
+    flach = None if anim in ("pirouette", "fenster", "wand") else drehung
     stelle(name, anim, phase, ort=(x, 0.2 if anim == "fenster" else 0, z), drehung=drehung, zubehoer=zubehoer, ueber={"flach": flach})
     stil.rendern(str(pfad), (BILD * massstab, BILD * massstab))
 
@@ -1243,14 +1280,27 @@ def kontrollblatt(pfad, reihen, hoehe=216):
     sauber(blatt, pfad)
 
 
-def ronja_packen(ziel, praefix, zubehoer):
+def ronja_packen(ziel, praefix, zubehoer, anims=tuple(ANIMS)):
+    """Rendert und packt jede Atlasseite, zu der eine der Animationen gehört. Die übrigen Seiten bleiben, wie sie sind."""
     import packen
 
-    alle = rendern(ziel, "ronja", praefix, ANIMS, zubehoer)
-    seiten = packen.atlas(praefix, {p.stem: p for ps in alle.values() for p in ps}, 86)
-    anims = {a: {"frames": [p.stem for p in ps], "fps": ANIMS[a][1], "loop": ANIMS[a][2]} for a, ps in alle.items()}
-    packen.teil_schreiben("ronja", {praefix: {"atlas": seiten, "frameSize": BILD, "anims": anims}})
-    kontrollblatt(HIER.parent / "docs/referenz" / f"{'ronja' if praefix == 'ronja' else 'ronja-weste'}-blatt.png", list(alle.values()))
+    pfad = packen.ASSETS / "teile" / "ronja.json"
+    alt = json.loads(pfad.read_text()).get(praefix, {}) if pfad.exists() else {}
+    fertig, seiten = dict(alt.get("anims", {})), set(alt.get("atlas", []))
+    alle = {}
+    for nr, namen in enumerate(SEITEN):
+        if not set(namen) & set(anims):
+            continue
+        neu = rendern(ziel, "ronja", praefix, namen, zubehoer)
+        blatt = packen.atlas(praefix, {p.stem: p for ps in neu.values() for p in ps}, 86, ab=nr)
+        if len(blatt) != 1:
+            raise SystemExit(f"{praefix}: {', '.join(namen)} brauchen mehr als eine Atlasseite")
+        seiten.update(blatt)
+        fertig |= {a: {"frames": [p.stem for p in ps], "fps": ANIMS[a][1], "loop": ANIMS[a][2]} for a, ps in neu.items()}
+        alle |= neu
+    packen.teil_schreiben("ronja", {praefix: {"atlas": sorted(seiten), "frameSize": BILD, "anims": fertig}})
+    if len(alle) == len(ANIMS):
+        kontrollblatt(HIER.parent / "docs/referenz" / f"{'ronja' if praefix == 'ronja' else 'ronja-weste'}-blatt.png", list(alle.values()))
 
 
 def familie_packen(ziel, namen):
@@ -1313,9 +1363,9 @@ def main():
     elif a.name == "alle" or a.packen:
         if a.name in ("alle", "ronja"):
             if a.zubehoer != "weste":
-                ronja_packen(a.ziel, "ronja", None)
+                ronja_packen(a.ziel, "ronja", None, a.anim.split(","))
             if a.name == "alle" or a.zubehoer == "weste":
-                ronja_packen(a.ziel, "ronjaWeste", ["weste"])
+                ronja_packen(a.ziel, "ronjaWeste", ["weste"], a.anim.split(","))
         if a.name != "ronja":
             familie_packen(a.ziel, FAMILIE if a.name == "alle" else [a.name])
     else:

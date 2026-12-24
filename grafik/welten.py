@@ -1,6 +1,6 @@
 """Sechs Welten: je drei nahtlose Ebenen, Bodenbilder, Klippenränder und Deko.
 
-grafik/blender.sh grafik/welten.py [haus garten wald bach dorf berge] [--nur=ebenen|mitte|abgrund|senke|boden|deko|ort]
+grafik/blender.sh grafik/welten.py [haus garten wald bach dorf berge] [--nur=ebenen|mitte|abgrund|senke|boden|strom|deko|ort]
 Szenen sind periodisch: Alles wird im Abstand der Bildbreite wiederholt, darum passen die Kanten von selbst.
 Hintergrund bleibt durch Dunst, dünne und farbige Konturen blasser als die Spielebene.
 """
@@ -1091,6 +1091,42 @@ def wasser_kachel():
         kugel((x, 0.6, z), (b, 0.01, 0.013), stoff("#7fcbf0", matt=True), linie=0)
 
 
+def strom_kachel(richtung):
+    """Seichtes Wasser auf Kies, der Boden trägt. richtung 1: Strom nach rechts, -1: nach links.
+
+    Die Pfeile erzählen die Richtung allein durch ihre Form, auch die Wellenkämme oben kippen in Stromrichtung.
+    """
+    _flaeche("#b79e74")
+    r = random.Random(9)
+    for i in range(9):
+        g = 0.075 * r.uniform(0.6, 1.1)
+        kugel(((i + r.uniform(0.25, 0.75)) * B / 9, 0.9, -0.48 + r.uniform(0.08, 0.15)), (g, 0.04, g * 0.68), stoff(r.choice(("#d5cbb8", "#9aa09c", "#e3dcc8", "#8c8478")), schatten=0.8), (0, r.uniform(-20, 20), 0), linie=0.007)
+    tief, n = 0.235, 192
+    # Das Bett ist wie der trockene Uferbelag mit einer Kontur vom Kies darunter abgesetzt
+    bett = [(-B + 3 * B * i / n, -tief - 0.012 * math.sin(TAU * 7 * 3 * i / n) - 0.008 * math.sin(TAU * 3 * 3 * i / n + 1)) for i in range(n + 1)]
+    band(platte([(-B, -0.012), *bett, (2 * B, -0.012)], 0.1, stoff("#58bfe0", matt=True), (0, 0.7, 0), linie=0.02))
+    for i in range(13):
+        kugel(((i + 0.6 * r.random()) * B / 13, 0.5, -tief + 0.012 + 0.014 * r.random()), (0.055 * r.uniform(0.7, 1.2), 0.03, 0.026), stoff(r.choice(("#8fc4cf", "#a9d3d6", "#7fb2c0")), matt=True), linie=0.006)
+    # Schaumkämme: flach ansteigend, vorn steil abfallend
+    m = 8
+    kamm = []
+    for i in range(-m, 2 * m):
+        for u, h in ((0.0, 0.05), (0.35, 0.036), (0.62, 0.028), (0.8, 0.034), (0.93, 0.072)):
+            kamm.append(((i + u) * B / m, -h))
+    if richtung < 0:
+        kamm = [(B - x, z) for x, z in reversed(kamm)]
+    band(platte([(-B, -0.01), *kamm, (2 * B, -0.01)], 0.02, stoff("#ffffff", matt=True), (0, 0.45, 0), linie=0))
+    band(kiste((B / 2, 0.3, -0.004), (B * 5, 0.02, 0.012), stoff("#2a1d1c", matt=True), rund=0, linie=0))
+    # Je Kachel ein Wellenpfeil: geschwungener Schweif, vorn die Spitze
+    weiss = stoff("#ffffff", matt=True)
+    for i in range(4):
+        x, z = (i + 0.5) * B / 4, -0.142
+        schweif = [(x + richtung * (-0.185 + 0.25 * k / 8), 0.2, z + 0.02 * math.sin(TAU * k / 8)) for k in range(9)]
+        rohr(schweif, [0.006 + 0.014 * min(1, k / 5) for k in range(9)], weiss, linie=0.013, je=2)
+        spitze = [(0.19, 0), (0.06, 0.066), (0.085, 0.0), (0.06, -0.066)]
+        platte([(x + richtung * px, z + pz) for px, pz in spitze][::richtung], 0.03, weiss, (0, 0.15, 0), linie=0.013)
+
+
 def eis_kachel():
     band(kiste((B / 2, 1, -0.24), (B * 5, 0.1, 0.6), verlauf([(-0.48, "#6db6e2"), (-0.2, "#94d2f0"), (0.0, "#bfe9fa")]), rund=0, linie=0))
     band(kiste((B / 2, 0.8, -0.05), (B * 5, 0.1, 0.075), stoff("#e6f9ff", matt=True), rund=0, linie=0.02))
@@ -1564,17 +1600,31 @@ def senke(welt):
     teil_schreiben("welt", {"worlds": {welt: {**_alt(welt), "senke": webp(oeffnen(p), f"boden/{welt}_senke", 90)}}})
 
 
+def kachel(name, bau, groesse, standlinie):
+    szene(64)
+    bau()
+    if groesse[0] == 384:
+        wiederholen(B)
+    return oeffnen(bild(f"boden/{name}", groesse, neigung=0, standlinie=standlinie, mitte_x=B / 2 if groesse[0] == 384 else 0))
+
+
+def kacheln_schreiben(welt, art):
+    alt = _alt(welt)
+    teil_schreiben("welt", {"worlds": {welt: {**alt, "tiles": {**alt.get("tiles", {}), **art}}}})
+
+
+def strom(welt):
+    """Strömung, nur am Bach."""
+    if welt == "bach":
+        kacheln_schreiben(welt, {
+            art: webp(kachel(f"bach_{art}", lambda: strom_kachel(richtung), (384, 96), 96).convert("RGB"), f"boden/bach_{art}", 90)
+            for art, richtung in (("strom_vor", 1), ("strom_zurueck", -1))
+        })
+
+
 def boden(welt):
     fuell, einweg = BOEDEN[welt]
     art = {}
-
-    def kachel(name, bau, groesse, standlinie):
-        szene(64)
-        bau()
-        if groesse[0] == 384:
-            wiederholen(B)
-        return oeffnen(bild(f"boden/{name}", groesse, neigung=0, standlinie=standlinie, mitte_x=B / 2 if groesse[0] == 384 else 0))
-
     ganz = kachel(welt, fuell, (384, 192), 192).convert("RGB")
     art["boden_oben"] = webp(ganz.crop((0, 0, 384, 96)), f"boden/{welt}_oben", 90)
     art["boden"] = webp(ganz.crop((0, 96, 384, 192)), f"boden/{welt}", 90)
@@ -1585,7 +1635,7 @@ def boden(welt):
     for name, seite in (("rand_links", -1), ("rand_rechts", 1)):
         for zusatz in ("", "_tief"):
             art[name + zusatz] = webp(kachel(f"{welt}_{name}{zusatz}", lambda: rand_bild(welt, seite, bool(zusatz)), (96, 96), 96), f"boden/{welt}_{name}{zusatz}", 90)
-    teil_schreiben("welt", {"worlds": {welt: {**_alt(welt), "tiles": art}}})
+    kacheln_schreiben(welt, art)
 
 
 def _aufstellen(pfad, unter=6):
@@ -1614,6 +1664,6 @@ def deko(welt):
 if __name__ == "__main__":
     nur = next((a.split("=")[1] for a in sys.argv if a.startswith("--nur=")), None)
     for welt in gewaehlt(EBENEN):
-        for name, fn in (("ebenen", ebenen), ("mitte", mitte), ("abgrund", abgrund), ("senke", senke), ("boden", boden), ("deko", deko), ("ort", ort)):
+        for name, fn in (("ebenen", ebenen), ("mitte", mitte), ("abgrund", abgrund), ("senke", senke), ("boden", boden), ("strom", strom), ("deko", deko), ("ort", ort)):
             if nur in (None, name):
                 fn(welt)

@@ -1,9 +1,11 @@
 """Geräte mit Comic-Gesicht und die übrigen Spielobjekte.
 
-grafik/blender.sh grafik/geraete.py [waschmaschine tumbler geschirrspueler backofen sammeln sofas plattformen decke]
+grafik/blender.sh grafik/geraete.py [waschmaschine tumbler geschirrspueler backofen sammeln sofas plattformen decke schneeball]
 Ohne Namen entstehen alle Teile. Einzelne Teile aktualisieren nur ihre Bilder, der Atlas entsteht immer ganz.
+Der Schneeball hat einen eigenen Atlas: Er kommt nur in den Bergen vor, die übrigen Levels laden ihn nicht mit.
 """
 import math
+import random
 
 from formen import (
     ARBEIT, TAU, bild, durchsichtig, gewaehlt, gruppe, herz_umriss, kiste, klumpen, kugel, misch, platte, polster, ring, rohr,
@@ -503,26 +505,90 @@ def decke():
     return {"decke": (1, 1)}
 
 
+# --- Schneeball -------------------------------------------------------------------------------
+
+
+def schneeball(t=0.0):
+    """0.96 × 0.96. Rollt nach rechts: Schnee, Zweig und Steine laufen im Kreis, das Gesicht bleibt aufrecht und wippt."""
+    r = 0.44
+    schnee, spur = stoff("#f6fbff", schatten=0.82), stoff("#b3cde8", matt=True)
+    with gruppe((0, 0, 0.485)):
+        with gruppe((0, 0, 0), (0, 360 * t, 0)):
+            z = random.Random(5)
+            beulen = [(0, 0, 0, (r, 0.34, r))]
+            for i in range(13):
+                w = TAU * (i + 0.3 * z.random()) / 13
+                g = z.uniform(0.085, 0.125)
+                beulen.append(((r + 0.018 - g * 0.72) * math.cos(w), -0.03, (r + 0.018 - g * 0.72) * math.sin(w), g))
+            klumpen(beulen, schnee, koernung=0.018)
+            # Aufgerollte Schneelage, dazu Mitgerissenes: So ist die Drehung zu sehen
+            for start, lang, q in ((0.3, 1.2, 0.375), (2.3, 1.3, 0.36), (4.4, 1.2, 0.38)):
+                bogen = [start + lang * k / 8 for k in range(9)]
+                rohr([(q * math.cos(w), -0.2, q * math.sin(w)) for w in bogen], [0.004 + 0.013 * math.sin(math.pi * k / 8) for k in range(9)], spur, linie=0, je=2)
+            rohr([(-0.2, -0.29, -0.25), (-0.26, -0.27, -0.29), (-0.33, -0.23, -0.31)], [0.02, 0.018, 0.012], "#8a5a3c", linie=0.01, je=2)
+            rohr([(-0.26, -0.27, -0.29), (-0.32, -0.26, -0.24)], [0.013, 0.008], "#8a5a3c", linie=0.009, je=1)
+            for w, g in ((1.05, 0.032), (1.3, 0.022)):
+                kugel((0.35 * math.cos(w), -0.25, 0.35 * math.sin(w)), (g, 0.02, g * 0.8), stoff("#8391aa"), linie=0.009)
+            with gruppe((0.36, -0.22, -0.13), (0, 60, 0)):
+                platte([(0, -0.05), (0.03, 0), (0, 0.055), (-0.03, 0)], 0.012, stoff("#e39a3c"), linie=0.009, spitz=True)
+        # Der Blick geht voraus zu Ronja
+        with gruppe((0.03, 0, 0), (0, 5 * math.sin(TAU * t), 0)):
+            y = -0.35
+            augenpaar((0.02, 0.1), 0.215, 0.088, y, "ruhe", braue=20, blick=(0.36, -0.08), braue_farbe="#5a7bab", iris="#2c4a7a")
+            mund((0.03, y - 0.04, -0.165), 0.24, 0.115, farbe="#3d5f96", strich="#2c4a7a")
+            for s in (-1, 1):
+                kugel((0.02 + s * 0.215, y + 0.02, -0.035), (0.04, 0.012, 0.026), stoff("#ffb3c1", matt=True), linie=0)
+
+
+def schneeball_ko(t=0.0):
+    """Zerplatzt zu einem Häufchen, das Gesicht guckt verdattert heraus."""
+    schnee = stoff("#f6fbff", schatten=0.82)
+    w = math.sin(TAU * t)
+    haufen = [(x, 0, q, r) for x, q, r in ((-0.32, 0.09, 0.12), (-0.16, 0.16, 0.18), (0.03, 0.22, 0.22), (0.2, 0.14, 0.17), (0.35, 0.08, 0.11))]
+    klumpen([*haufen, (0, 0, 0.07, (0.4, 0.2, 0.08))], schnee, koernung=0.021)
+    for x, q, r in ((-0.43, 0.05, 0.05), (0.44, 0.045, 0.045), (-0.36, 0.33, 0.05), (0.37, 0.36, 0.055), (0.2, 0.47, 0.035), (-0.2, 0.46, 0.04)):
+        klumpen([(x, -0.1, q + (0.02 * w if q > 0.1 else 0), r), (x + r * 0.6, -0.1, q + (0.02 * w if q > 0.1 else 0) + r * 0.3, r * 0.6)], schnee, koernung=0.012, linie=0.013)
+    with gruppe((0.02, 0, 0.23), (0, 3 * w, 0)):
+        augenpaar((0, 0.05), 0.19, 0.075, -0.24, "ko")
+        mund((0, -0.31, -0.08), 0.17, 0.08, "welle", strich="#2c4a7a")
+    sternchen(t, 0.86, 0.28)
+
+
+def schneebaelle():
+    for i in range(8):
+        szene()
+        schneeball(i / 8)
+        bild(f"objekte/schneeball_{i}", BILD, neigung=6)
+    for i in range(6):
+        szene()
+        schneeball_ko(i / 6)
+        bild(f"objekte/schneeball_ko_{i}", BILD, neigung=6)
+    return {"schneeball": (8, 10), "schneeball_ko": (6, 10)}
+
+
 # --- Ablauf -----------------------------------------------------------------------------------
 
 TEILE = {
     **{n: (lambda n=n: geraet_bilder(n)) for n in BAU},
-    "sammeln": sammeln, "sofas": sofas, "plattformen": plattformen, "decke": decke,
+    "sammeln": sammeln, "sofas": sofas, "plattformen": plattformen, "decke": decke, "schneeball": schneebaelle,
 }
 
 
 def packen():
-    """Atlas aus allen vorhandenen Einzelbildern und Manifest-Teil."""
+    """Je ein Atlas für den Schneeball und für alles Übrige, aus allen vorhandenen Einzelbildern, dazu der Manifest-Teil."""
     import json
 
     liste = json.loads((ARBEIT / "objekte.json").read_text())
-    bilder = {f"{s}_{i}": ARBEIT / "objekte" / f"{s}_{i}.png" for s, (n, _) in liste.items() for i in range(n)}
-    seiten = atlas("objekte", bilder)
-    if len(seiten) != 1:
-        raise SystemExit("Objekte brauchen mehr als eine Atlasseite")
-    teil_schreiben("welt", {"sprites": {
-        s: {"atlas": seiten[0], "frames": [f"{s}_{i}" for i in range(n)], "fps": fps} for s, (n, fps) in liste.items()
-    }})
+    for blatt in ("objekte", "schneeball"):
+        teil = {s: w for s, w in liste.items() if s.startswith("schneeball") == (blatt == "schneeball")}
+        if not teil:
+            continue
+        seiten = atlas(blatt, {f"{s}_{i}": ARBEIT / "objekte" / f"{s}_{i}.png" for s, (n, _) in teil.items() for i in range(n)})
+        if len(seiten) != 1:
+            raise SystemExit(f"{blatt}: mehr als eine Atlasseite")
+        teil_schreiben("welt", {"sprites": {
+            s: {"atlas": seiten[0], "frames": [f"{s}_{i}" for i in range(n)], "fps": fps} for s, (n, fps) in teil.items()
+        }})
 
 
 if __name__ == "__main__":

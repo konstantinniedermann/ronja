@@ -79,6 +79,20 @@
     ],
     "loop": true
    },
+   "segeln": {
+    "fps": 12,
+    "frames": [
+     "ronja_segeln_00",
+     "ronja_segeln_01",
+     "ronja_segeln_02",
+     "ronja_segeln_03",
+     "ronja_segeln_04",
+     "ronja_segeln_05",
+     "ronja_segeln_06",
+     "ronja_segeln_07"
+    ],
+    "loop": true
+   },
    "sitz": {
     "fps": 10,
     "frames": [
@@ -116,10 +130,21 @@
      "ronja_treffer_03"
     ],
     "loop": false
+   },
+   "wand": {
+    "fps": 10,
+    "frames": [
+     "ronja_wand_00",
+     "ronja_wand_01",
+     "ronja_wand_02",
+     "ronja_wand_03"
+    ],
+    "loop": true
    }
   },
   "atlas": [
-   "ronja_0.json"
+   "ronja_0.json",
+   "ronja_1.json"
   ],
   "frameSize": 256
  },
@@ -203,6 +228,20 @@
     ],
     "loop": true
    },
+   "segeln": {
+    "fps": 12,
+    "frames": [
+     "ronjaWeste_segeln_00",
+     "ronjaWeste_segeln_01",
+     "ronjaWeste_segeln_02",
+     "ronjaWeste_segeln_03",
+     "ronjaWeste_segeln_04",
+     "ronjaWeste_segeln_05",
+     "ronjaWeste_segeln_06",
+     "ronjaWeste_segeln_07"
+    ],
+    "loop": true
+   },
    "sitz": {
     "fps": 10,
     "frames": [
@@ -240,10 +279,21 @@
      "ronjaWeste_treffer_03"
     ],
     "loop": false
+   },
+   "wand": {
+    "fps": 10,
+    "frames": [
+     "ronjaWeste_wand_00",
+     "ronjaWeste_wand_01",
+     "ronjaWeste_wand_02",
+     "ronjaWeste_wand_03"
+    ],
+    "loop": true
    }
   },
   "atlas": [
-   "ronjaWeste_0.json"
+   "ronjaWeste_0.json",
+   "ronjaWeste_1.json"
   ],
   "frameSize": 256
  },

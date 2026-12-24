@@ -22,10 +22,10 @@ def webp(bild, name, qualitaet=88):
     return f"{name}.webp"
 
 
-def atlas(name, bilder, qualitaet=88, seite_max=SEITE):
+def atlas(name, bilder, qualitaet=88, seite_max=SEITE, ab=0):
     """bilder: {bildname: Pfad oder Image}. Beschneidet, packt in Zeilen, schreibt Phaser-JSON-Hash.
 
-    Gibt [json-Pfade] zurück; bei Bedarf mehrere Seiten <name>_0, <name>_1, ...
+    Gibt [json-Pfade] zurück; bei Bedarf mehrere Seiten <name>_0, <name>_1, ...; ab: Nummer der ersten.
     seite_max über SEITE nur für Bildfolgen der Menüs, die nie auf die Grafikkarte kommen.
     """
     teile = []
@@ -47,7 +47,7 @@ def atlas(name, bilder, qualitaet=88, seite_max=SEITE):
         seiten[-1].append((bildname, im, kasten, ganz, x, y))
         x += b + RAND
     pfade = []
-    for i, seite in enumerate(seiten):
+    for i, seite in enumerate(seiten, ab):
         breite = max(x + im.width for _, im, _, _, x, _ in seite) + RAND
         hoehe = max(y + im.height for _, im, _, _, _, y in seite) + RAND
         blatt = Image.new("RGBA", (breite, hoehe))
