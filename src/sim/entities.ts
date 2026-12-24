@@ -224,7 +224,7 @@ export function neuerFlug(n: SimState): void {
   n.gesegelt = false
 }
 
-/** Landung, Mensch und Neustart: Ronja läuft wieder nach rechts und ist von der Wand weg. */
+/** Landung, Sofa, Mensch und Neustart: Ronja läuft wieder nach rechts und ist von der Wand weg. */
 export function nachRechts(n: SimState): void {
   n.richtung = 1
   n.wand = false
@@ -357,6 +357,7 @@ export function stosse(n: SimState, alt: SimState, level: LevelDef, warUnverwund
       if (faellt && beruehrt(vorher, e) && vonOben(oben)) {
         pralltAb(n, level, oben, BOUNCE_SOFA_VY)
         n.spinTicks = 0
+        nachRechts(n)
         melde(n, 'sofa', e.id)
       }
       continue

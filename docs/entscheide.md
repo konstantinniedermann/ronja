@@ -15,7 +15,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 ## Simulation
 - Die Kante ist der erste Tick ohne Boden; danach gelten 6 Ticks Nachsicht. Eis zählt nur, wenn Ronja ausschliesslich auf Eis steht.
 - Wasser zählt erst ab 16 px Eintauchtiefe, sonst gäbe es am Ufer keine Nachsicht.
-- Kurz losgelassene Sprünge werden gekappt, sobald 48 px erreicht sind; der kleinste Sprung ist dadurch rund 73 px hoch.
+- Kurz losgelassene Sprünge werden gekappt, sobald 48 px erreicht sind; der kleinste Sprung ist dadurch rund 73 px hoch. Aus dem Stand vor einer Wand wird nie gekappt: Sonst hinge an Stufen von 2 Kacheln endlos fest, wer nur kurz tippt, denn dort geht kein Herz verloren.
 - Abprall von Gerät oder Sofa gibt die Pirouette wieder frei. Eine Landung beendet sie.
 - «Von oben» gilt im Fallen auch bis 20 px unter der Oberkante; ein k.o. geht einem Treffer im selben Tick vor. Der offene Geschirrspüler geht von oben auf dem Gerät k.o., nur die Klappe trifft auch von oben.
 - Checkpoint und Ziel fangen Ronja in jeder Höhe darüber auf, damit niemand sie überspringt.
@@ -33,11 +33,12 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Im Aufwind gelten die 1800 px/s² als Zuwachs nach oben, ohne Schwerkraft; schnelles Fallen bremst er sofort auf das Segeltempo.
 - Mit der Rettungsblase geht jeder Sprung auf volle Höhe. Sonst hinge an Stufen von 2 Kacheln fest, wer nur kurz tippt.
 - Strömung zählt nur, wenn Ronja ausschliesslich auf Kacheln derselben Art steht; zwischen Strom und Gegenstrom gilt das normale Tempo. Ein Abprall in der Luft behält das Tempo.
+- Das Sofa zählt für die Laufrichtung als Landung: Nach einem Wandsprung dreht es Ronja nach rechts, sonst trüge es sie ohne Tippen nach links in einen Abgrund. Ein Gerät dreht sie nicht.
 - An der Wand rutscht Ronja im Fallen; abstossen kann sie sich auch im Steigen, ausser sie steigt schon schneller als 760 px/s. Loslassen kappt den Wandsprung nicht.
 - Rutscht sie, verbraucht Halten keine Segelzeit; im Aufwind segelt sie auch an der Wand.
 - Die Nachsicht an der Wand gilt nur, wenn sie unten wegrutscht. Kommt sie oben darüber, ist der nächste Tipp eine Pirouette. Ein gemerkter Tipp löst an der Wand den Wandsprung aus.
 - «Gerade hinauf und darüber» gilt nur im Lauf nach rechts. An einer linken Wand stösst sie sich immer nach rechts ab, sonst führte der letzte Sprung aus dem Schacht zurück statt weiter.
-- Mit der Rettungsblase wirft dieselbe Stelle Ronja höchstens dreimal nach links; danach verhalten sich alle Wände bis dorthin wie ohne Wandsprung. So pendelt auch blindes Tippen nie endlos, und drei Runden reichen für jeden Schacht.
+- Dieselbe Stelle wirft Ronja höchstens fünfmal nach links, mit der Rettungsblase dreimal; nach einem Sturz zählt es neu. Danach verhalten sich alle Wände bis dorthin wie ohne Wandsprung. So pendelt auch blindes Tippen nie endlos, und drei Runden reichen für jeden Schacht.
 - Der ruhende Schneeball ist Kulisse. Rollend zerplatzt er bei jeder Berührung, auch an einer unverwundbaren Ronja, damit er nie zweimal trifft. An Stufen steigt und sinkt er 15 px je Tick statt zu springen. Ein verbrauchter kommt nach einem Sturz nicht wieder.
 - Kommt die Blase erst nach «Nochmal!», trägt der Zustand aus `continueRun` das Ereignis `blase`.
 - Die Rettung beendet die Serie und wird höchstens alle 20 Ticks gemeldet. Ein Treffer mit Blase meldet weiterhin `treffer`.
@@ -91,7 +92,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Nach einem Wartepunkt gilt der Versatz von `slack` neu ab dem Tipp, sonst wäre er dort wirkungslos.
 - Der Bot versucht zuerst Breite 24, dann 120; bei Kissen 120, dann 480.
 - Der Bot sucht zuerst ohne Segeln und Wandsprung und lässt sie erst zu, wenn das scheitert: Der Pflichtweg braucht sie nie, und die Suche bleibt schnell.
-- Den Versatz von `slack` misst der Bot in Ticks Laufzeit: in der Strömung mit dem Tempo jedes Wegstücks, an derselben Wand an Steigen oder Rutschen statt am Ort.
+- Den Versatz von `slack` misst der Bot in Ticks Laufzeit: in der Strömung mit dem Tempo jedes Wegstücks, an derselben Wand an Steigen oder Rutschen statt am Ort. Mit dem Tempo der Strömung rundet er auf die strenge Seite, damit ±`slack` ganz erreicht ist.
 - Knochenbögen lassen die obersten drei Zeilen frei, bei sehr hohen Sprüngen fehlt darum der Scheitel.
 - Je ein Tumbler, Geschirrspüler und Backofen steht zuerst gefahrlos unter einer Brücke. Oben ist man sicher, darum sind diese Geräte auf dem normalen Weg nicht zu holen.
 - Vor der Pirouette wartet das Tutorial zusätzlich beim Absprung («Spring los!»), damit die Lehrstelle immer gelingt.
