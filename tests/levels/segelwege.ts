@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import { LEVELS } from '../../src/levels'
 import type { LevelDef, SimState } from '../../src/shared/types'
-import { amCheckpoint, solve, spieleBand } from '../../src/sim/bot'
-import { HZ, TILE } from '../../src/sim/constants'
+import { solve, spieleBand } from '../../src/sim/bot'
+import { DT, GRAVITY, HZ, JUMP_VY, SIZE, TILE } from '../../src/sim/constants'
+import { fest } from '../../src/sim/entities'
 import { createSim, step } from '../../src/sim/sim'
 
 const LANGE = 400_000
@@ -109,21 +110,197 @@ export function pruefeHoheWege(id: 1 | 2, wege: readonly HoherWeg[]): void {
   })
 }
 
-/** Eine halbe Sekunde nach der Landung bleibt Zeit, sich umzusehen. */
-const VERSCHNAUFEN = HZ / 2
-
-/** Wer auf einem hohen Weg nicht mehr tippt, fällt irgendwann hinunter und landet dort ohne Gefahr. */
-export function pruefeAbgang(id: 1 | 2, wege: readonly Pick<HoherWeg, 'name' | 'von' | 'zeile'>[]): void {
-  const level = LEVELS[id]
-  it.each(wege.map((w) => [w.name, w] as const))('von «%s» fällt Ronja sicher', (_, { von, zeile }) => {
-    let s = stehtBei(level, von + 1, zeile)
-    let unten = 0
-    for (let i = 0; unten < VERSCHNAUFEN && i < 1500; i++) {
-      s = step(s, level, { down: false, pressed: false })
-      expect(hatPatzer(s), `Spalte ${s.player.x / TILE}`).toBe(false)
-      if (s.player.onGround && s.player.y === 9 * TILE) unten++
+/** Flächen über sicherem Boden: jeder Steg und jede Kuppe. Die Halter der Geräte (1 Kachel) zählen nicht. */
+export function hoheFlaechen(level: LevelDef): [von: number, bis: number, zeile: number][] {
+  const boden = (c: number) => level.tiles.findIndex((z) => fest(z[c]!))
+  const liste: [number, number, number][] = []
+  for (let r = 0; r < 8; r++)
+    for (let c = 0; c < level.width; c++) {
+      const hoch = (k: number) =>
+        boden(k) >= 0 && (level.tiles[r]![k] === 'einweg' || (boden(k) === r && r <= 9 - 2))
+      if (!hoch(c)) continue
+      const von = c
+      while (hoch(c + 1)) c++
+      if (c > von) liste.push([von, c, r])
     }
-    expect(unten).toBe(VERSCHNAUFEN)
+  return liste
+}
+
+/** Wer auf einer hohen Fläche nichts oder irgendwo einmal tippt, landet sicher und wird eine Sekunde lang nicht getroffen. */
+export function pruefeAbgang(id: 1 | 2): void {
+  const ganz = LEVELS[id]
+  it.each(hoheFlaechen(ganz))(
+    'von Spalte %i bis %i, Zeile %i, kommt Ronja sicher weiter',
+    (von, bis, zeile) => {
+      // Nur was in Reichweite steht, damit es schnell geht. Ein Gerät auf der Fläche selbst ist schon k.o.
+      const entities = ganz.entities.filter(
+        (e) =>
+          e.x > (von - 5) * TILE &&
+          e.x < (bis + 30) * TILE &&
+          !(e.y === zeile * TILE && e.x < (bis + 1) * TILE),
+      )
+      const level: LevelDef = { ...ganz, entities }
+      const takte = entities.some((e) => e.kind === 'geschirrspueler') ? [0, 60] : [0]
+      const fehler: string[] = []
+      const schritt = level.speed / HZ
+      for (const takt of takte)
+        for (const halten of [0, 2, 12, 30, 60, 90])
+          // Auch noch nach der Kante: Dort ist der Tipp eine Pirouette, und wer hält, segelt.
+          for (let x = von * TILE; x <= (bis + 3) * TILE; x += 3 * schritt) {
+            let s = stehtBei(level, von, zeile)
+            s = {
+              ...s,
+              player: { ...s.player, x: Math.min(x, (bis + 1) * TILE) },
+              entities: s.entities.map((e) => (e.kind === 'geschirrspueler' ? { ...e, timer: takt } : e)),
+            }
+            for (let i = 0; i < 20 && s.player.x < x; i++) s = step(s, level, { down: false, pressed: false })
+            let danach = -1
+            for (let i = 0; i < 600 && danach < HZ && s.status === 'laeuft'; i++) {
+              s = step(s, level, { down: i < halten, pressed: halten > 0 && i === 0 })
+              const sturz = danach < 0 && s.events.some((e) => e.type === 'sturz')
+              if (sturz || s.events.some((e) => e.type === 'treffer')) {
+                fehler.push(
+                  `Tipp bei ${(x / TILE).toFixed(1)}, ${halten} Ticks, Takt ${takt}: ${(s.player.x / TILE).toFixed(1)}`,
+                )
+                break
+              }
+              if (danach >= 0) danach++
+              else if (s.player.onGround && s.player.y > zeile * TILE) danach = 0
+            }
+          }
+      expect(fehler).toEqual([])
+    },
+  )
+}
+
+/**
+ * Jede Lücke im Pflichtweg: Der Weg der Körpermitte braucht höchstens 75 % der vollen Sprungweite, und ein
+ * einfacher Sprung ohne Pirouette lässt genug Zeit für den Absprung.
+ */
+export function pruefePflichtluecken(id: 1 | 2, mindestens: number, anzahl: number): void {
+  const level: LevelDef = { ...LEVELS[id], kann: [] }
+  // Ohne Geräte, damit nur die Lücke zählt.
+  const leer: LevelDef = { ...level, entities: level.entities.filter((e) => e.kind === 'sofa') }
+  const laufhoehe = (c: number): number | null => {
+    const spalte = level.tiles.map((z) => z[c]!)
+    const r = spalte.findIndex(fest)
+    if (r >= 0) return r
+    const steg = spalte.lastIndexOf('einweg')
+    return steg >= 0 ? steg : null
+  }
+  const luecken: [number, number][] = []
+  for (let c = 1; c < level.width; c++) {
+    if (laufhoehe(c) !== null) continue
+    const kante = c
+    while (laufhoehe(c) === null) c++
+    luecken.push([kante, c])
+  }
+  let ticks = 0
+  for (let vy = JUMP_VY, y = 0; y <= 0; ticks++) {
+    vy += GRAVITY * DT
+    y += vy * DT
+  }
+  const weite = ((ticks - 1) * level.speed * DT) / TILE
+
+  it('findet alle Pflichtlücken', () => expect(luecken).toHaveLength(anzahl))
+  it.each(luecken)(`Lücke von Spalte %i bis %i lässt ${mindestens} Ticks für den Absprung`, (kante, ende) => {
+    const r = laufhoehe(kante - 1)!
+    expect(ende - kante - 1.25).toBeLessThanOrEqual(0.75 * weite)
+    let von = kante - 1
+    while (von > kante - 8 && laufhoehe(von - 1) === r) von--
+    const fenster = [1, 40].map((halten) => {
+      let bestes = 0
+      let reihe = 0
+      let vor = stehtBei(leer, von, r)
+      vor = { ...vor, player: { ...vor.player, x: von * TILE + SIZE.ronja[0] / 2 } }
+      while (vor.player.onGround || vor.coyote > 0) {
+        let s = vor
+        for (let i = 0; i < 90; i++) {
+          s = step(s, leer, { down: i < halten, pressed: i === 0 })
+          if (hatPatzer(s) || s.events.some((e) => e.type === 'sofa') || (i > 0 && s.player.onGround)) break
+        }
+        const drueben = !hatPatzer(s) && s.player.x > ende * TILE - SIZE.ronja[0] / 2 - 1
+        reihe = drueben ? reihe + 1 : 0
+        bestes = Math.max(bestes, reihe)
+        vor = step(vor, leer, { down: false, pressed: false })
+      }
+      return bestes
+    })
+    expect(Math.max(...fenster), `kurz und lang ${fenster}`).toBeGreaterThanOrEqual(mindestens)
+  })
+}
+
+/**
+ * Deckeltreppe: Ein einziger Sprung vom Stamm trägt Ronja über alle Deckel. Danach segelt sie zur Krone, und das
+ * gelingt weder ohne Segeln noch ohne Geräte.
+ */
+export function pruefeDeckeltreppe(
+  id: 2,
+  stamm: Strecke,
+  krone: { von: number; bis: number; zeile: number },
+): void {
+  const ganz = LEVELS[id]
+  // Nur was in Reichweite steht, damit es schnell geht.
+  const nah = (e: { x: number }) => e.x > (stamm.von - 5) * TILE && e.x < (krone.bis + 15) * TILE
+  const level: LevelDef = { ...ganz, entities: ganz.entities.filter(nah) }
+  /** Springt bei x ab, danach nichts mehr, oder nach `pirouette` Ticks drehen und halten. */
+  const fliege = (l: LevelDef, x: number, pirouette: number) => {
+    let s = stehtBei(l, stamm.von, 8)
+    s = { ...s, player: { ...s.player, x } }
+    let deckel = 0
+    for (let i = 0; i < 400; i++) {
+      s = step(s, l, { down: i < 30 || i >= pirouette, pressed: i === 0 || i === pirouette })
+      if (hatPatzer(s)) return { deckel: 0, oben: false }
+      deckel += s.events.filter((e) => e.type === 'ko').length
+      if (i > 0 && s.player.onGround) break
+    }
+    const { x: ende, y } = s.player
+    return {
+      deckel,
+      oben: y === krone.zeile * TILE && ende > (krone.von - 1) * TILE && ende < (krone.bis + 2) * TILE,
+    }
+  }
+  const schritt = level.speed / HZ
+  const absprungorte: number[] = []
+  for (let x = stamm.von * TILE; x < (stamm.bis + 1) * TILE + SIZE.ronja[0] / 2; x += schritt)
+    absprungorte.push(x)
+  const alleDrei = absprungorte.filter((x) => fliege(level, x, Infinity).deckel === 3)
+
+  it('ein Sprung trifft alle drei Deckel, mit mindestens 12 Ticks Spielraum', () => {
+    expect(alleDrei.length).toBeGreaterThanOrEqual(12)
+  })
+  const titel = 'von dort geht es segelnd zur Krone, ohne Segeln oder ohne Geräte nicht'
+  it(
+    titel,
+    () => {
+      const geraetelos = { ...level, entities: level.entities.filter((e) => e.kind !== 'geschirrspueler') }
+      for (const x of alleDrei) {
+        let gut = 0
+        for (let p = 32; p < 150; p += 2) {
+          if (fliege(level, x, p).oben) gut += 2
+          expect(fliege({ ...level, kann: [] }, x, p).oben, `ohne Segeln, ${p}`).toBe(false)
+          expect(fliege(geraetelos, x, p).oben, `ohne Geräte, ${p}`).toBe(false)
+        }
+        expect(gut).toBeGreaterThanOrEqual(SPIELRAUM)
+      }
+    },
+    LANGE,
+  )
+}
+
+/** Kurze Tipps reichen, um von Spalte `von` über alle Stufen bis Spalte `bis` zu kommen. */
+export function pruefeStufen(id: 1 | 2, von: number, bis: number): void {
+  const level = LEVELS[id]
+  it.each([1, 3, 6])(`Stufen ab Spalte ${von} gelingen mit Tipps von %i Ticks`, (halten) => {
+    let s = stehtBei(level, von, 9)
+    let taste = 0
+    for (let i = 0; i < 300 && s.player.x < bis * TILE; i++) {
+      const pressed = i > 0 && taste <= 0 && s.player.onGround && s.player.vx === 0
+      if (pressed) taste = halten
+      s = step(s, level, { down: taste-- > 0, pressed })
+      expect(hatPatzer(s)).toBe(false)
+    }
+    expect(s.player.x).toBeGreaterThanOrEqual(bis * TILE)
   })
 }
 
@@ -183,21 +360,13 @@ export function pruefeZeiten(id: 1 | 2): void {
   )
 }
 
-/** Dieses Kissen (von links, ab 1) ist nur segelnd zu holen, vom Absprung `ab` aus mit Spielraum. */
+/** Dieses Kissen (von links, ab 1) ist nur segelnd zu holen, vom Absprung `ab` aus mit Spielraum. Dass der Bot es holt, prüft pruefung.ts. */
 export function pruefeSegelKissen(id: 1 | 2, nummer: number, ab: { spalte: number; zeile: number }): void {
   const level = LEVELS[id]
   const kissen = level.entities.filter((e) => e.kind === 'kissen')[nummer - 1]!
   it(
     `Kissen ${nummer} braucht das Segeln`,
     () => {
-      const band = solve(level, { noHit: true, slack: 0, pillowId: kissen.id })
-      expect(band).not.toBeNull()
-      const davor = level.entities.filter((e) => e.kind === 'checkpoint' && e.x < kissen.x).at(-1)!
-      let gesegelt = false
-      spieleBand(level, band!, amCheckpoint(level, davor.id), (s) => {
-        gesegelt ||= s.events.some((e) => e.type === 'segeln')
-      })
-      expect(gesegelt).toBe(true)
       expect(solve({ ...level, kann: [] }, { noHit: true, slack: 0, pillowId: kissen.id })).toBeNull()
     },
     LANGE,
