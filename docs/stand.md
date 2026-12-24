@@ -15,7 +15,7 @@ Umgesetzt und veröffentlicht. Ein Push auf `main` prüft, baut und veröffentli
 | 9 Zusammenbau | fertig |
 | 10 Veröffentlichen | fertig: https://konstantinniedermann.github.io/ronja-jr/ |
 | Ausbau «Ronja lernt dazu» (Spec §13) | fertig: fünf neu gebaute Levels, Fähigkeiten, Rettungsblase, Kissen, Kapitelbilder, zwei Tonschalter |
-| Gemeinsamer Baustein: Startbildschirm-Anleitung, «Das Spiel ist zu Ende» | fertig hier; Einbau in ronja-td folgt dort |
+| Gemeinsamer Baustein: Startbildschirm-Anleitung, «Das Spiel ist zu Ende» | fertig und veröffentlicht, hier und in ronja-td |
 
 **Nächster Schritt:** auf echten Handys ausprobieren, siehe letzte Zeile der Nachweise.
 
