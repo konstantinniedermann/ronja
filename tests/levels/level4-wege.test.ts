@@ -1,31 +1,15 @@
-// Was nur das Dorf verspricht: die Lehrstelle, sichere Wände, hohe Wege mit Kissen und kurze Etappen.
+// Was nur das Dorf verspricht: die Lehrstelle, sichere Wände, kurze Lücken und Etappen, das Kissen im Keller.
+// Landungen und die Kissen auf den Dächern stehen in eigenen Dateien.
 import { describe, expect, it } from 'vitest'
 import { level4 as level } from '../../src/levels/level4'
 import type { LevelDef, SimState } from '../../src/shared/types'
 import { amCheckpoint, loese, solve, spieleBand } from '../../src/sim/bot'
-import { GRAVITY, HZ, JUMP_VY, ROWS, SIZE, TILE } from '../../src/sim/constants'
-import { fest, kachel } from '../../src/sim/entities'
+import { GRAVITY, HZ, JUMP_VY, SIZE, TILE } from '../../src/sim/constants'
 import { createSim, step } from '../../src/sim/sim'
+import { LANGE, checkpoints, etappe, fenster, flaechen, hoheWaende, kissen, type Tipp } from './level4-hilfen'
 
-const LANGE = 400_000
 const pflicht: LevelDef = { ...level, kann: [] }
-const checkpoints = level.entities.filter((e) => e.kind === 'checkpoint')
-const kissen = level.entities.filter((e) => e.kind === 'kissen')
-const anfaenge = [createSim(level), ...checkpoints.map((c) => amCheckpoint(level, c.id))]
 const HALB = SIZE.ronja[0] / 2
-
-/** Wände, die höher als eine Stufe sind: Spalte und oberste bis unterste Zeile, links davon ist frei. */
-function hoheWaende(): { c: number; oben: number; unten: number }[] {
-  const waende: { c: number; oben: number; unten: number }[] = []
-  for (let c = 1; c < level.width; c++)
-    for (let r = 0; r < ROWS; r++) {
-      if (!fest(kachel(level, r, c)) || fest(kachel(level, r, c - 1))) continue
-      const oben = r
-      while (r + 1 < ROWS && fest(kachel(level, r + 1, c)) && !fest(kachel(level, r + 1, c - 1))) r++
-      if (r - oben >= 3 && r < ROWS - 1) waende.push({ c, oben, unten: r })
-    }
-  return waende
-}
 
 describe('Dorf: Lehrstelle', () => {
   const hinweis = level.hints.find((h) => h.textKey === 'wandsprung')!
@@ -39,7 +23,7 @@ describe('Dorf: Lehrstelle', () => {
   })
 
   it('wer gar nicht tippt, läuft unter dem Schacht durch', () => {
-    let s = anfaenge[1]!
+    let s = amCheckpoint(level, checkpoints[0]!.id)
     const bis = erste + 15 * TILE
     for (let i = 0; i < 10 * HZ && s.player.x < bis; i++) s = step(s, level, { down: false, pressed: false })
     expect(s.player.x).toBeGreaterThanOrEqual(bis)
@@ -74,78 +58,6 @@ it('kein Wandsprung wirft Ronja in einen Abgrund', () => {
       }
 })
 
-/** Nur die Etappe mit diesem Kissen: Ein vergeblicher Suchlauf dauert so lange, wie das Level breit ist. */
-function etappe(kissenId: number, kann: LevelDef['kann']): LevelDef {
-  const x = level.entities.find((e) => e.id === kissenId)!.x
-  const start = checkpoints.filter((c) => c.x < x).at(-1)!
-  const ende = checkpoints.find((c) => c.x > x)!
-  const von = Math.floor(start.x / TILE)
-  const bis = Math.ceil(ende.x / TILE) + 3
-  return {
-    ...level,
-    kann,
-    hints: [],
-    width: bis - von,
-    tiles: level.tiles.map((zeile) => zeile.slice(von, bis)),
-    start: { x: start.x - von * TILE, y: start.y },
-    entities: level.entities
-      .filter((e) => e.x > start.x && e.x < bis * TILE)
-      .map((e) => ({ ...e, x: e.x - von * TILE })),
-  }
-}
-
-const traegt = (r: number, c: number) => fest(kachel(level, r, c)) || kachel(level, r, c) === 'einweg'
-/** Zeilen in Spalte c, auf denen Ronja stehen kann, von oben nach unten. */
-const flaechen = (c: number) =>
-  Array.from({ length: ROWS }, (_, r) => r).filter((r) => traegt(r, c) && !fest(kachel(level, r - 1, c)))
-
-/** Balken, Dächer und Wandkronen über einem Weg darunter oder einer Lücke: Zeile, erste und letzte Spalte. */
-function hoheFlaechen(): { r: number; von: number; bis: number }[] {
-  const gefunden: { r: number; von: number; bis: number }[] = []
-  for (let r = 0; r <= 6; r++)
-    for (let c = 0; c < level.width; c++) {
-      // Was bis zum Rand hinunterreicht, ist Boden. Balken ab Zeile 5 gehören zum Pflichtweg.
-      const hoch = (k: number) =>
-        flaechen(k).includes(r) && (r <= 4 || (flaechen(k).at(-1)! > r && !traegt(r + 1, k)))
-      if (!hoch(c)) continue
-      const von = c
-      while (hoch(c + 1)) c++
-      gefunden.push({ r, von, bis: c })
-    }
-  return gefunden
-}
-
-it(
-  'von jedem hohen Weg landet Ronja ohne Tipp und mit einem Tipp auf festem Boden',
-  () => {
-    const hohe = hoheFlaechen()
-    expect(hohe.length).toBeGreaterThanOrEqual(8)
-    const fallen = new Set<string>()
-    for (const { r, von, bis } of hohe) {
-      /** Läuft ab dem linken Rand; Tipp nach `tipp` Ticks. Liefert die Ticks bis unten, −1 nach einem Sturz. */
-      const laufe = (tipp: number, halten: number): number => {
-        const s0 = createSim(level)
-        let s: SimState = { ...s0, player: { ...s0.player, x: von * TILE + 1, y: r * TILE } }
-        for (let i = 0; i < 900; i++) {
-          s = step(s, level, { down: i >= tipp && i < tipp + halten, pressed: i === tipp })
-          if (s.events.some((e) => e.type === 'sturz')) return -1
-          if (s.status === 'schmust') return i
-          const unten = flaechen(Math.floor(s.player.x / TILE)).at(-1)
-          if (s.player.onGround && s.player.y >= 7 * TILE && s.player.y === unten! * TILE) return i
-        }
-        throw new Error(`Zeile ${r}, Spalten ${von} bis ${bis}: kommt nie unten an`)
-      }
-      const ohne = laufe(Infinity, 0)
-      if (ohne < 0) fallen.add(`Zeile ${r}, Spalten ${von} bis ${bis}, ohne Tipp`)
-      for (let tipp = 0; tipp <= (ohne < 0 ? 200 : ohne); tipp++)
-        for (const halten of [2, 12, 120])
-          if (laufe(tipp, halten) < 0) fallen.add(`Zeile ${r}, Spalten ${von} bis ${bis}, Tipp`)
-    }
-    expect([...fallen]).toEqual([])
-  },
-  LANGE,
-)
-
 /** Lücken im Pflichtweg: Breite in Kacheln, Stufe hinauf (negativ hinab) und Anteil an der vollen Sprungweite. */
 function luecken(): { ab: number; breite: number; stufe: number; anteil: number }[] {
   const gefunden = []
@@ -168,52 +80,21 @@ it('jede Pflichtlücke braucht höchstens 75 % der vollen Sprungweite', () => {
   expect(alle.filter((l) => l.anteil > 0.75 || l.breite > 5)).toEqual([])
 })
 
-describe('Dorf: hohe Wege', () => {
-  const ziel = (i: number) => ({ noHit: true, slack: 0, pillowId: kissen[i]!.id })
-  const gezaehlt = new Map<number, { wandsprung: number; segeln: number }>()
-  const zaehle = (i: number) => {
-    const schon = gezaehlt.get(i)
-    if (schon) return schon
-    const davor = checkpoints.filter((c) => c.x < kissen[i]!.x).at(-1)!
-    const anzahl = { wandsprung: 0, segeln: 0 }
-    const band = solve(level, ziel(i))
-    expect(band).not.toBeNull()
-    spieleBand(level, band!, amCheckpoint(level, davor.id), (s) => {
-      for (const e of s.events) if (e.type === 'wandsprung' || e.type === 'segeln') anzahl[e.type]++
-    })
-    gezaehlt.set(i, anzahl)
-    return anzahl
-  }
-
-  it.each([0, 2])(
-    'Kissen %i liegt auf den Dächern und braucht den Wandsprung',
-    (i) => {
-      const { id } = kissen[i]!
-      // Gegenprobe: Im Ausschnitt ist es mit allen Fähigkeiten zu holen.
-      expect(solve(etappe(id, level.kann), ziel(i))).not.toBeNull()
-      expect(solve(etappe(id, []), ziel(i))).toBeNull()
-      expect(solve(etappe(id, ['segeln']), ziel(i))).toBeNull()
-      expect(zaehle(i).wandsprung).toBeGreaterThanOrEqual(2)
-    },
-    LANGE,
-  )
+describe('Dorf: Kissen im Keller', () => {
+  const { id } = kissen[1]!
+  // Vorgeführter Weg ab dem Menschen davor: Tick und Dauer jedes Tipps. Nach Änderungen am Level neu suchen.
+  const weg: Tipp[] = [[42, 144]]
 
   it(
-    'das letzte Kissen braucht Segeln und Wandsprung zusammen',
+    'geht ohne Fähigkeit und mit 2 Ticks Versatz',
     () => {
-      expect(solve(etappe(kissen[2]!.id, ['wandsprung']), ziel(2))).toBeNull()
-      expect(zaehle(2).segeln).toBeGreaterThanOrEqual(1)
+      expect(solve(etappe(id, []), { noHit: true, slack: 2, pillowId: id })).not.toBeNull()
     },
     LANGE,
   )
-
-  it(
-    'das mittlere Kissen geht ohne Fähigkeit',
-    () => {
-      expect(solve(pflicht, ziel(1))).not.toBeNull()
-    },
-    LANGE,
-  )
+  it('lässt jedem Tipp mindestens 5 Ticks', () => {
+    expect(Math.min(...fenster(etappe(id, []), id, weg))).toBeGreaterThanOrEqual(5)
+  })
 })
 
 it(
