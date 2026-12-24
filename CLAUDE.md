@@ -1,4 +1,4 @@
-# Ronja – Jump'n'Run
+# Ronja J&R – Jump'n'Run
 Handyspiel im Browser. Spezifikation: `docs/spec.md`, Umsetzungsplan: `docs/plan.md`. Beide liegen bewusst im Repo.
 
 ## Regeln

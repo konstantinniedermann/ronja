@@ -22,3 +22,9 @@ test('Deko ist wiederholbar, steht auf Boden und nie bei Lücken oder Objekten',
 test('ohne Deko-Bilder keine Deko', () => {
   expect(streueDeko(minilevel, 0)).toEqual([])
 })
+
+test('neben dem Lehrerhund bleibt Platz', () => {
+  const dort = streueDeko(minilevel, 3)[2]!
+  const mit = streueDeko({ ...minilevel, lehrer: { name: 'hera', x: dort.x, y: dort.y } }, 3)
+  expect(mit.filter((d) => Math.abs(d.x - dort.x) < 90)).toEqual([])
+})

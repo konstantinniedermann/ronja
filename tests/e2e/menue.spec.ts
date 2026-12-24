@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { LAUF, aufrufe, beende, beruehreZiel, mitAttrappe } from './attrappe'
+import { computeScore } from '../../src/shared/score'
+import { LAUF, LEVELS, aufrufe, beende, beruehreZiel, mitAttrappe } from './attrappe'
+
+/** Punkte des Musterlaufs; die Richtzeit hängt an der Länge des Levels. */
+const PUNKTE = computeScore(LAUF, LEVELS[1]!)
+/** Mit Tausendertrennzeichen, je nach Browser ein anderes */
+const PUNKTE_TEXT = String(PUNKTE).replace(/(\d{3})$/, '\\D?$1')
+const NUR_PUNKTE = new RegExp(`^${PUNKTE_TEXT}$`)
 
 const fehler: string[] = []
 test.beforeEach(async ({ page }) => {
@@ -289,7 +296,7 @@ test('Name erst nach dem ersten gewerteten Level, dann steht er in der Bestenlis
   await mitStand(page, [{ nick: '', unlocked: 1 }])
   await imLevel(page, 1)
   await beende(page, { level: 1 })
-  await expect(page.locator('.summe-zahl')).toHaveText(/^2\D?406$/)
+  await expect(page.locator('.summe-zahl')).toHaveText(NUR_PUNKTE)
   await expect(page.getByText('Neuer Bestwert!')).toBeVisible()
   await expect(page.getByRole('textbox')).toHaveCount(0)
   await knopf(page, 'Bestenliste').click()
@@ -302,7 +309,7 @@ test('Name erst nach dem ersten gewerteten Level, dann steht er in der Bestenlis
   await expect(page.getByText('nur Buchstaben und Zahlen')).toBeVisible()
   await page.getByRole('textbox').fill('Mia')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('listitem', { name: /Rang 1: Mia, 2\D?406/ })).toBeVisible()
+  await expect(page.getByRole('listitem', { name: new RegExp(`Rang 1: Mia, ${PUNKTE_TEXT}`) })).toBeVisible()
 })
 
 test('Namensfrage lässt sich überspringen und kommt in der Sitzung nicht wieder', async ({ page }) => {
@@ -353,7 +360,9 @@ test('Resultat teilen kopiert Text und Adresse, wenn es kein Teilen-Menü gibt',
   await knopf(page, 'Resultat teilen').click()
   await expect(page.getByText('Kopiert!')).toBeVisible()
   const text = await page.title()
-  expect(text).toMatch(/im Garten 2\D?406 Punkte und 3 von 3 Sternen/)
+  expect(text).toMatch(
+    new RegExp(`^Ich habe mit Ronja J&R im Garten ${PUNKTE_TEXT} Punkte und 3 von 3 Sternen`),
+  )
   expect(text.endsWith(` ${baseURL}`)).toBe(true)
 })
 
@@ -387,8 +396,8 @@ test('doppelt gemeldetes Ziel zählt einmal, Weiter startet das nächste Level',
   await imLevel(page, 1)
   await beende(page, { level: 1 })
   await beende(page, { level: 1, bones: 90 })
-  await expect(page.locator('.summe-zahl')).toHaveText(/^2\D?406$/)
-  expect((await gespeichert(page)).profile[0].best[1].score).toBe(2406)
+  await expect(page.locator('.summe-zahl')).toHaveText(NUR_PUNKTE)
+  expect((await gespeichert(page)).profile[0].best[1].score).toBe(PUNKTE)
   await knopf(page, 'Weiter').click()
   await gestartet(page, 2)
 })
@@ -537,7 +546,7 @@ test('zwei offene Tabs überschreiben sich den Spielstand nicht', async ({ page,
 
   // Der Lauf gehört Mia, auch wenn im anderen Tab inzwischen Tom spielt.
   await beende(page, { level: 1 })
-  await expect(page.locator('.summe-zahl')).toHaveText(/^2\D?406$/)
+  await expect(page.locator('.summe-zahl')).toHaveText(NUR_PUNKTE)
   await knopf(zweite, 'Musik ist an').click()
   await expect(knopf(zweite, 'Musik ist aus')).toBeVisible()
 
@@ -547,7 +556,7 @@ test('zwei offene Tabs überschreiben sich den Spielstand nicht', async ({ page,
     ['Mia', 2],
     ['Tom', 1],
   ])
-  expect(s.profile[0].best[1].score).toBe(2406)
+  expect(s.profile[0].best[1].score).toBe(PUNKTE)
 })
 
 // --- Kapitelbilder, Kissen, alter Spielstand -------------------------------------------------------
@@ -1059,7 +1068,7 @@ test('wenig Bewegung: Der alte Schirm ist sofort weg, das Resultat steht sofort'
     window.__attrappe!.cb.onFinish(lauf)
     return document.querySelector('.summe-zahl')!.textContent
   }, LAUF)
-  expect(summe).toMatch(/^2\D?406$/)
+  expect(summe).toMatch(NUR_PUNKTE)
 })
 
 test('nach dem Dialog ist der Fokus wieder beim Auslöser', async ({ page }) => {
@@ -1094,6 +1103,8 @@ test('Homescreen-Tipp auf dem iPhone, einmal weggetippt bleibt er weg', async ({
   await expect(page.getByText('Zum Home-Bildschirm')).toBeVisible()
   await knopf(page, 'Schliessen').click()
   await expect(page.getByText('Zum Home-Bildschirm')).toHaveCount(0)
+  // Der Schlüssel bleibt trotz neuem Spielnamen, sonst käme der Tipp bei allen wieder.
+  expect(await page.evaluate(() => localStorage.getItem('ronja-tipp'))).toBe('1')
   await page.reload()
   await expect(knopf(page, 'Spielen')).toBeVisible()
   await expect(page.getByText('Zum Home-Bildschirm')).toHaveCount(0)
@@ -1107,6 +1118,6 @@ test('bietet der Browser die Installation an, öffnet der Tipp die Frage', async
     })
     window.dispatchEvent(e)
   })
-  await knopf(page, 'Ronja auf den Startbildschirm').click()
+  await knopf(page, 'Ronja J&R auf den Startbildschirm').click()
   expect(await page.title()).toBe('gefragt')
 })

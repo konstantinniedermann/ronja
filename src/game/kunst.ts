@@ -29,6 +29,8 @@ export const ARTEN: readonly PlayerAnim[] = [
   'schmusen',
   'treffer',
 ]
+/** Dürfen im Manifest fehlen, dann gilt `fall`. */
+export const FREIE_ARTEN = ['segeln', 'wand'] as const satisfies readonly PlayerAnim[]
 const RONJA_FPS: Record<PlayerAnim, number> = {
   lauf: 18,
   sprung: 12,
@@ -111,9 +113,16 @@ export class Kunst {
       ...EBENEN.filter((i) => !this.da(welt?.layers?.[i])).map((i) => `ebene_${i}`),
       ...KACHELN.filter((k) => !this.da(welt?.tiles?.[k])),
       // Freiwillig, aber was das Manifest nennt, muss da sein.
-      ...[...(welt?.mitte ?? []), welt?.abgrund, welt?.senke].flatMap((key) =>
-        key && !this.da(key) ? [key] : [],
-      ),
+      ...[
+        ...(welt?.mitte ?? []),
+        welt?.abgrund,
+        welt?.senke,
+        welt?.tiles?.strom_vor,
+        welt?.tiles?.strom_zurueck,
+      ].flatMap((key) => (key && !this.da(key) ? [key] : [])),
+      ...FREIE_ARTEN.filter(
+        (a) => hundAtlas(this.m, this.level.world)?.anims?.[a] && !this.findeRonja(a),
+      ).map((a) => `ronja_${a}`),
       ...HUD_BILDER.filter((u) => !this.da(this.m.ui?.[u])).map((u) => `ui_${u}`),
     ]
   }
@@ -162,6 +171,11 @@ export class Kunst {
     return f
   }
 
+  /** `segeln` und `wand`, notfalls `fall`. */
+  freieRonja(art: (typeof FREIE_ARTEN)[number]): Bildfolge {
+    return this.findeRonja(art) ?? this.ronja('fall')
+  }
+
   private findeRonja(art: PlayerAnim): Bildfolge | null {
     const hund = hundAtlas(this.m, this.level.world)
     const a = hund?.anims?.[art]
@@ -204,6 +218,16 @@ export class Kunst {
     const key =
       this.bild(this.m.worlds?.[this.level.world]?.tiles?.[art], art) ??
       platzhalterKachel(this.texturen, art, this.level.world)
+    return this.vierteile(key)
+  }
+
+  /** Strömung, wie `kachel`; freiwillig, null: Es gilt der gewöhnliche Boden. */
+  strom(art: 'strom_vor' | 'strom_zurueck'): string | null {
+    const key = this.m.worlds?.[this.level.world]?.tiles?.[art]
+    return this.da(key) ? this.vierteile(key) : null
+  }
+
+  private vierteile(key: string): string {
     const t = this.texturen.get(key)
     if (!t.has('3')) {
       const { width, height } = t.getSourceImage()

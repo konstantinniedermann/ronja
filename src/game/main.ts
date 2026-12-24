@@ -160,7 +160,11 @@ export function startGame(parent: HTMLElement, cb: GameCallbacks, optionen: Opti
   if (imTest)
     window.__ronja = {
       spieleBand(level: LevelId | LevelDef, band: boolean[]) {
-        starte({ lade: async () => (typeof level === 'object' ? level : ladeLevel(level)), band })
+        starte({
+          lade: async () => (typeof level === 'object' ? level : ladeLevel(level)),
+          band,
+          gefunden: [],
+        })
       },
       tempo(faktor) {
         umgebung.tempo = Math.max(0.05, faktor)
@@ -170,7 +174,7 @@ export function startGame(parent: HTMLElement, cb: GameCallbacks, optionen: Opti
     }
 
   return {
-    play: (id) => starte({ lade: () => ladeLevel(id), band: null }),
+    play: (id, { gefunden = [] } = {}) => starte({ lade: () => ladeLevel(id), band: null, gefunden }),
     // Die Menüs pausieren vorsorglich. Vor dem ersten Level gilt das nicht, sonst begänne es stumm im Stillstand.
     pause: () => verlangt && pausiere(null),
     resume() {

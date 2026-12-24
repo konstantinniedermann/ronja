@@ -224,7 +224,7 @@ export function neuerFlug(n: SimState): void {
   n.gesegelt = false
 }
 
-/** Landung, Mensch und Neustart: Ronja läuft wieder nach rechts und ist von der Wand weg. */
+/** Landung, Sofa, Mensch und Neustart: Ronja läuft wieder nach rechts und ist von der Wand weg. */
 export function nachRechts(n: SimState): void {
   n.richtung = 1
   n.wand = false
@@ -248,7 +248,7 @@ export function pruefeBlase(n: SimState): void {
 }
 
 /** Nummer eines Kissens von links, ab 0. */
-const kissenNummer = (level: LevelDef, i: number): number => {
+export const kissenNummer = (level: LevelDef, i: number): number => {
   const { x } = level.entities[i]!
   return level.entities.filter((e, k) => e.kind === 'kissen' && (e.x < x || (e.x === x && k < i))).length
 }
@@ -357,6 +357,7 @@ export function stosse(n: SimState, alt: SimState, level: LevelDef, warUnverwund
       if (faellt && beruehrt(vorher, e) && vonOben(oben)) {
         pralltAb(n, level, oben, BOUNCE_SOFA_VY)
         n.spinTicks = 0
+        nachRechts(n)
         melde(n, 'sofa', e.id)
       }
       continue

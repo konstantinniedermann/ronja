@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LEVELS } from '../../src/levels'
-import type { EntityKind, LevelDef, LevelId } from '../../src/shared/types'
+import type { EntityKind, LevelDef, LevelId, SimState } from '../../src/shared/types'
 import { amCheckpoint, loese, solve, spieleBand, vollesBand, type BotTipp } from '../../src/sim/bot'
 import { LEVEL_VORGABEN, ROWS, SIZE, TILE } from '../../src/sim/constants'
 import { fest, kachel } from '../../src/sim/entities'
@@ -13,6 +13,54 @@ const LANGE = 400_000
 const oben = (l: LevelDef, c: number) => {
   for (let r = 0; r < ROWS; r++) if (fest(kachel(l, r, c))) return r
   return ROWS
+}
+
+const hatStrom = (l: LevelDef) =>
+  l.tiles.some((z) => z.some((k) => k === 'strom_vor' || k === 'strom_zurueck'))
+
+/**
+ * Gegenprobe zum Versatz des Bots, ohne dessen Messung: Vor jedem Stromabschnitt des Bandes warten alle weiteren
+ * Tasten `slack` Ticks oder kommen so viel früher, bis Ronja dahinter wieder auf normalem Boden steht.
+ */
+export function stromGegenprobe(
+  level: LevelDef,
+  band: readonly boolean[],
+  start: SimState,
+  slack: number,
+): { abschnitte: number; fehler: string[] } {
+  /** zustaende[i] ist der Zustand vor Taste i. */
+  const zustaende = [start]
+  spieleBand(level, band, start, (s) => zustaende.push(s))
+  const amBoden = (s: SimState) => s.status === 'laeuft' && s.player.onGround
+  const imStrom = (s: SimState) => amBoden(s) && s.schub !== 1
+  const fehler: string[] = []
+  let abschnitte = 0
+  for (let i = 0; i < zustaende.length; i++) {
+    if (!imStrom(zustaende[i]!)) continue
+    abschnitte++
+    // Beginn am Boden, ohne Taste in den nächsten Ticks: Sonst schnitte «zu früh» einen Tipp ab.
+    let ab = i
+    while (
+      ab > 0 &&
+      !(amBoden(zustaende[ab]!) && !band.slice(Math.max(0, ab - 1), ab + slack).includes(true))
+    )
+      ab--
+    while (i < zustaende.length - 1 && !(amBoden(zustaende[i]!) && zustaende[i]!.schub === 1)) i++
+    const ende = zustaende[i]!.player.x
+    for (const n of [-slack, slack]) {
+      const rest = n < 0 ? band.slice(ab - n) : [...Array<boolean>(n).fill(false), ...band.slice(ab)]
+      let s = zustaende[ab]!
+      for (let k = 0; k < rest.length; k++) {
+        s = step(s, level, { down: rest[k]!, pressed: rest[k]! && !rest[k - 1] })
+        if (!s.noHit) {
+          fehler.push(`Strom ab Spalte ${Math.floor(zustaende[ab]!.player.x / TILE)}, Versatz ${n}`)
+          break
+        }
+        if (s.status !== 'laeuft' || (amBoden(s) && s.schub === 1 && s.player.x >= ende)) break
+      }
+    }
+  }
+  return { abschnitte, fehler }
 }
 
 /**
@@ -111,6 +159,11 @@ export function pruefeLevel(id: LevelId, teil: 'alles' | 'start' | 'abschnitte' 
           pruefeVersatz(loesung!.tipps)
           const ende = spieleBand(pflicht, loesung!.band)
           expect([ende.status, ende.noHit, ende.hearts]).toEqual(['ziel', true, 3])
+          if (hatStrom(level)) {
+            const { abschnitte, fehler } = stromGegenprobe(pflicht, loesung!.band, createSim(pflicht), slack)
+            expect(abschnitte, 'Stromabschnitte auf dem Pflichtweg').toBeGreaterThan(0)
+            expect(fehler).toEqual([])
+          }
         },
         LANGE,
       )
@@ -134,8 +187,11 @@ export function pruefeLevel(id: LevelId, teil: 'alles' | 'start' | 'abschnitte' 
           const loesung = loese(pflicht, { noHit: true, slack, fromCheckpoint })
           expect(loesung).not.toBeNull()
           pruefeVersatz(loesung!.tipps)
-          const ende = spieleBand(pflicht, loesung!.band, amCheckpoint(pflicht, fromCheckpoint))
+          const start = amCheckpoint(pflicht, fromCheckpoint)
+          const ende = spieleBand(pflicht, loesung!.band, start)
           expect([ende.status, ende.noHit]).toEqual(['ziel', true])
+          if (hatStrom(level))
+            expect(stromGegenprobe(pflicht, loesung!.band, start, slack).fehler).toEqual([])
         },
         LANGE,
       )

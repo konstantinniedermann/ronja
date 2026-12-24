@@ -27,6 +27,8 @@ interface Ablage {
   url: string
   /** Ordner, aus dem gerade ausgeliefert wird */
   ordner: string
+  /** Andere Spiele derselben Domain: Pfad → Ordner */
+  nachbarn: Record<string, string>
   /** Kopie von dist/, die sich ändern lässt */
   kopie(): Promise<string>
   anfragen: string[]
@@ -49,6 +51,7 @@ const test = basis.extend<{ ablage: Ablage; konsole: string[] }>({
     }
     const ablage = {
       ordner: await kopie(),
+      nachbarn: {},
       kopie,
       anfragen: [] as string[],
       // Wie GitHub Pages: zehn Minuten im Zwischenspeicher des Browsers.
@@ -56,13 +59,16 @@ const test = basis.extend<{ ablage: Ablage; konsole: string[] }>({
       ausfall: {},
     } as unknown as Ablage
     const server: Server = createServer((anfrage, antwort) => {
-      const pfad = new URL(anfrage.url!, 'http://x').pathname.replace(/^\/ronja\//, '') || 'index.html'
-      ablage.anfragen.push(pfad)
-      if (ablage.ausfall[pfad]) {
+      const [, spiel = '', rest] = /^\/([^/]*)\/(.*)/.exec(new URL(anfrage.url!, 'http://x').pathname) ?? []
+      const pfad = rest || 'index.html'
+      const nachbar = ablage.nachbarn[spiel]
+      if (!nachbar && spiel !== 'ronja-jr') return void antwort.writeHead(404).end()
+      if (!nachbar) ablage.anfragen.push(pfad)
+      if (!nachbar && ablage.ausfall[pfad]) {
         ablage.ausfall[pfad]--
         return void antwort.writeHead(503).end()
       }
-      readFile(join(ablage.ordner, pfad)).then(
+      readFile(join(nachbar ?? ablage.ordner, pfad)).then(
         (inhalt) => {
           antwort.writeHead(200, {
             'content-type': ARTEN[extname(pfad)] ?? 'application/octet-stream',
@@ -74,7 +80,7 @@ const test = basis.extend<{ ablage: Ablage; konsole: string[] }>({
       )
     })
     await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
-    ablage.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/ronja/`
+    ablage.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/ronja-jr/`
     ablage.stoppe = () =>
       new Promise<void>((ok) => {
         if (!server.listening) return ok()
@@ -129,9 +135,9 @@ const version = async (ordner: string) =>
 const aktiveVersion = (page: Page) =>
   page.evaluate(async () => {
     const a = await caches.match(new URL('seite/aktiv', location.href).href, {
-      cacheName: 'ronja-offline-seiten',
+      cacheName: 'ronja-jr-offline-seiten',
     })
-    return (await a?.text())?.replace('ronja-offline-', '')
+    return (await a?.text())?.replace('ronja-jr-offline-', '')
   })
 const appName = (page: Page) =>
   page.evaluate(async () => (await (await fetch('manifest.webmanifest')).json()).short_name as string)
@@ -145,7 +151,7 @@ async function neueFassung(ablage: Ablage, nr: number): Promise<string> {
     writeFile(join(ordner, datei), tu(await readFile(join(ordner, datei), 'utf8')))
   await aendere('index.html', (t) => t.replace('</head>', `<meta name="fassung" content="${nr}" /></head>`))
   await aendere('manifest.webmanifest', (t) =>
-    t.replace('"short_name": "Ronja"', `"short_name": "Ronja ${nr}"`),
+    t.replace('"short_name": "Ronja J&R"', `"short_name": "Ronja J&R ${nr}"`),
   )
   schreibeServiceWorker(ordner, 'public/sw.js')
   return ordner
@@ -279,19 +285,19 @@ test('neue Version: erst nach Neuladen, nie gemischt, nur Geändertes geladen', 
   // Die offene Seite wird nicht neu geladen und bekommt weiter ihre eigenen Dateien.
   await page.waitForTimeout(500)
   expect(await page.title()).toBe('läuft')
-  expect(await appName(page)).toBe('Ronja')
+  expect(await appName(page)).toBe('Ronja J&R')
   expect([...new Set(ablage.anfragen)].sort()).toEqual(['index.html', 'manifest.webmanifest', 'sw.js'])
 
   await page.reload()
   expect(await fassung(page)).toBe('2')
-  expect(await appName(page)).toBe('Ronja 2')
+  expect(await appName(page)).toBe('Ronja J&R 2')
   // Alte Caches verschwinden, fremde bleiben.
   await expect
     .poll(async () => {
       await page.reload()
       return (await page.evaluate(() => caches.keys())).sort()
     })
-    .toEqual(['anderes-projekt', `ronja-offline-${v2}`, 'ronja-offline-seiten'].sort())
+    .toEqual(['anderes-projekt', `ronja-jr-offline-${v2}`, 'ronja-jr-offline-seiten'].sort())
 
   // Passt eine Datei nicht zur Liste (halb veröffentlicht), bleibt die bisherige Fassung ganz.
   const drei = await neueFassung(ablage, 3)
@@ -304,7 +310,7 @@ test('neue Version: erst nach Neuladen, nie gemischt, nur Geändertes geladen', 
   await installationVorbei(page)
   await page.reload()
   expect(await fassung(page)).toBe('2')
-  expect(await appName(page)).toBe('Ronja 2')
+  expect(await appName(page)).toBe('Ronja J&R 2')
 
   // Die nächste vollständige Fassung kommt wieder an.
   const vier = await neueFassung(ablage, 4)
@@ -314,7 +320,59 @@ test('neue Version: erst nach Neuladen, nie gemischt, nur Geändertes geladen', 
   await expect.poll(() => aktiveVersion(page), { timeout: 30_000 }).toBe(await version(vier))
   await page.reload()
   expect(await fassung(page)).toBe('4')
-  expect(await appName(page)).toBe('Ronja 4')
+  expect(await appName(page)).toBe('Ronja J&R 4')
+})
+
+test('die alte Adresse /ronja/, Ronja TD und dieses Spiel lassen sich gegenseitig die Caches', async ({
+  page,
+  ablage,
+  konsole,
+}) => {
+  test.setTimeout(120_000)
+  void konsole
+  const vorlage = await readFile('public/sw.js', 'utf8')
+  const spiele = { ronja: 'ronja-offline-', 'ronja-td': 'ronja-td-offline-', 'ronja-jr': 'ronja-jr-offline-' }
+  // Dasselbe Spiel mit dem Präfix des Nachbarn: Es zählt nur, was dessen Service Worker anfasst.
+  const veroeffentliche = async (spiel: string, praefix: string, nr: number) => {
+    const ordner = await neueFassung(ablage, nr)
+    if (spiel === 'ronja-jr') return void (ablage.ordner = ordner)
+    const eigene = join(ordner, 'vorlage.txt')
+    await writeFile(eigene, vorlage.replace(/^const PRAEFIX = .*$/m, `const PRAEFIX = '${praefix}'`))
+    schreibeServiceWorker(ordner, eigene)
+    ablage.nachbarn[spiel] = ordner
+  }
+  const namen = async () => (await page.evaluate(() => caches.keys())).sort()
+  const adresse = (spiel: string) => new URL(`/${spiel}/`, ablage.url).href
+
+  for (const [spiel, praefix] of Object.entries(spiele)) {
+    await veroeffentliche(spiel, praefix, 1)
+    await page.goto(adresse(spiel))
+    await bereit(page)
+  }
+  let vorher = await namen()
+  expect(vorher).toHaveLength(6)
+
+  // Bei jedem Update räumt ein Spiel auf: Nur seine eigene Fassung wechselt.
+  for (const [spiel, praefix] of Object.entries(spiele)) {
+    const fremde = vorher.filter((n) => !n.startsWith(praefix))
+    const alte = vorher.find((n) => n.startsWith(praefix) && !n.endsWith('seiten'))
+    expect(fremde).toHaveLength(4)
+    await veroeffentliche(spiel, praefix, 2)
+    await page.goto(adresse(spiel))
+    await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r!.update()))
+    await expect
+      .poll(
+        async () => {
+          await page.reload()
+          const jetzt = await namen()
+          return jetzt.length === 6 && !jetzt.includes(alte!)
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(true)
+    vorher = await namen()
+    expect(vorher).toEqual(expect.arrayContaining(fremde))
+  }
 })
 
 test('nach einem Update lädt die offene Seite ihre alten Teilpakete nach', async ({
@@ -375,7 +433,7 @@ test('voller Speicher verhindert keine Antwort', async ({ page, ablage, konsole,
 
   await page.reload()
   await page.waitForFunction(() => window.__ronja)
-  expect(await appName(page)).toBe('Ronja')
+  expect(await appName(page)).toBe('Ronja J&R')
   await ablage.stoppe()
   await page.reload()
   await page.waitForFunction(() => window.__ronja)

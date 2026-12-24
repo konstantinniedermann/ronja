@@ -2,6 +2,7 @@
 //   node tools/schau.mjs <Zielordner> [Filter ...]
 // Filter: Teile von Namen, z. B. menue, level3, notch, 844. Ohne Filter kommt alles ausser den Bildfolgen;
 // die gibt es mit `bewegung`.
+// `ausbau` zeigt das Testlevel mit allen Elementen aus docs/spec.md §13, einzeln z. B. `ausbau-folge-wand`.
 // Je Gruppe entsteht ein Kontaktbogen `bogen-*.png`. RONJA_URL nimmt eine laufende Seite statt eines neuen Baus.
 import { spawn } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -23,6 +24,7 @@ const lade = async (datei) => (await runnerImport(`./${datei}`, { logLevel: 'err
 const { bandFuer } = await lade('tests/e2e/baender.ts')
 const { LEVELS } = await lade('src/levels/index.ts')
 const { spieleBand } = await lade('src/sim/bot.ts')
+const { ALLES, ausbaulevel, fuehreVor, rettungslevel } = await lade('tests/fixtures/ausbau.ts')
 
 // Kindprozess: nur ein Band rechnen, damit die sechs Levels gleichzeitig laufen.
 if (process.argv[2] === '--band') {
@@ -39,7 +41,8 @@ mkdirSync(ziel, { recursive: true })
 
 const start = Date.now()
 const baender = Promise.all(
-  [0, 1, 2, 3, 4, 5].map(
+  // Das Testlevel des Ausbaus bringt seine Tastenfolge selbst mit.
+  (filter.some((f) => f.startsWith('ausbau')) ? [] : [0, 1, 2, 3, 4, 5]).map(
     (id) =>
       new Promise((ok) =>
         spawn(process.execPath, [import.meta.filename, '--band', id], { stdio: 'inherit' }).on('close', ok),
@@ -52,8 +55,8 @@ let server
 if (!url) {
   await build({ logLevel: 'error' })
   const port = Number(process.env.RONJA_PORT ?? 4173)
-  server = await preview({ base: '/ronja/', logLevel: 'error', preview: { port, strictPort: true } })
-  url = `http://localhost:${port}/ronja/`
+  server = await preview({ base: '/ronja-jr/', logLevel: 'error', preview: { port, strictPort: true } })
+  url = `http://localhost:${port}/ronja-jr/`
 }
 
 await baender
@@ -473,6 +476,102 @@ for (const [name, id, ereignis, ab, n, schritt] of FOLGEN) {
     })
   }
 }
+// --- Ausbau: Testlevel mit allen neuen Elementen ---------------------------------------------------
+const spieleNeu = async (page, level, band) => {
+  await insLevel(page, 1)
+  await spieleAb(page, level, band)
+}
+/** Wie `spieleBis`, tippt aber «Nochmal!», sobald die Herzen leer sind. */
+const spieleMitNochmal = async (page, v, tick) => {
+  const leer = v.verlauf.find((s) => s.status === 'leer')?.tick
+  const da = await page.evaluate(() => window.__ronja.zustand()?.tick ?? 0)
+  if (leer && da < leer && tick > leer) {
+    await spieleBis(page, leer)
+    await page.evaluate(() => window.__ronja.tempo(2))
+    await page.getByRole('button', { name: 'Nochmal!' }).click()
+  }
+  return spieleBis(page, tick)
+}
+/** Name, Level, Beginn als Tick, Bilder, Ticks dazwischen, linke Kante des Ausschnitts */
+const wo = (v, tut) => v.verlauf.find(tut).tick
+const zweites = (v, tut) => wo(v, (s) => s.richtung === -1 && tut(s))
+const AUSBAU_FOLGEN = [
+  ['strom', 'bach', false, (v) => wo(v, (s) => s.schub > 1) - 14, 18, 4],
+  ['gegenstrom', 'bach', false, (v) => wo(v, (s) => s.schub < 1) - 14, 18, 4],
+  ['segeln', 'wald', false, (v) => v.tick('pirouette') + 18, 24, 3],
+  ['segeln-schnee', 'berge', false, (v) => v.tick('pirouette') + 18, 24, 3],
+  ['wand', 'dorf', false, (v) => v.tick('wandsprung') - 10, 30, 2],
+  ['wand-weste', 'bach', false, (v) => zweites(v, () => true) - 4, 18, 2],
+  ['schneeball', 'berge', false, (v) => v.tick('schneeball') - 4, 24, 5, 0],
+  ['schneeball-trifft', 'berge', true, (v) => v.tick('treffer') - 14, 30, 3, 0],
+  ['blase', 'berge', true, (v) => v.tick('leer') + 2, 24, 3],
+  ['gerettet', 'bach', true, (v) => v.tick('gerettet') - 8, 30, 3],
+  ['platzt', 'wald', true, (v) => v.tick('checkpoint', 2) - 8, 12, 2],
+]
+for (const ruhig of [false, true])
+  for (const [name, welt, rettung, ab, n, schritt, x = 90] of AUSBAU_FOLGEN) {
+    const gruppe = `ausbau-folge-${name}${ruhig ? '-ruhig' : ''}`
+    if (!filter.length || !passt(gruppe)) continue
+    auftraege.push({
+      gruppe,
+      b: 844,
+      h: 390,
+      ruhig,
+      speicher: VIELE,
+      schmal: true,
+      async tun(page, foto) {
+        const level = (rettung ? rettungslevel : ausbaulevel)(welt)
+        const v = fuehreVor(level, rettung ? [] : ALLES)
+        await spieleNeu(page, level, v.band)
+        for (let i = 0; i < n; i++) {
+          await spieleMitNochmal(page, v, ab(v) + i * schritt)
+          await foto(String(i).padStart(2, '0'), { x, y: 0, width: 390, height: 390 })
+        }
+      },
+    })
+  }
+for (const [b, h] of GROESSEN.slice(0, 2))
+  for (const welt of ['wald', 'bach', 'dorf', 'berge'])
+    for (const ruhig of [false, true]) {
+      const gruppe = `ausbau-bild-${welt}-${b}${ruhig ? '-ruhig' : ''}`
+      if (!filter.length || !passt(gruppe)) continue
+      auftraege.push({
+        gruppe,
+        b,
+        h,
+        ruhig,
+        speicher: VIELE,
+        async tun(page, foto) {
+          const v = fuehreVor(ausbaulevel(welt), ALLES)
+          await spieleNeu(page, ausbaulevel(welt), v.band)
+          const punkte = {
+            lehrer: 20,
+            strom: wo(v, (s) => s.schub > 1) + 20,
+            gegenstrom: wo(v, (s) => s.schub < 1) + 20,
+            wind: v.tick('pirouette'),
+            segeln: v.tick('segeln') + 24,
+            wand: v.tick('wandsprung') - 2,
+            links: v.tick('wandsprung') + 10,
+            schneeball: v.tick('schneeball') + 40,
+          }
+          for (const [name, tick] of Object.entries(punkte)) {
+            await spieleBis(page, tick)
+            await foto(name)
+          }
+          await insLevelWieder(page, 1)
+          const r = fuehreVor(rettungslevel(welt), [])
+          await spieleAb(page, rettungslevel(welt), r.band)
+          for (const [name, tick] of [
+            ['blase', r.tick('leer') + 30],
+            ['gerettet', r.tick('gerettet') + 16],
+            ['treffer', r.tick('treffer') + 14],
+          ]) {
+            await spieleMitNochmal(page, r, tick)
+            await foto(name)
+          }
+        },
+      })
+    }
 if (passt('notch-844'))
   for (const [name, seiten] of [
     ['links', { left: 47, right: 47, bottom: 21, top: 0 }],

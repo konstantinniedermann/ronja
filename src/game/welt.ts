@@ -11,6 +11,8 @@ import type { Kamera } from './kamera'
 import { bildNummer, zeigeBild, type Bildfolge, type Kunst } from './kunst'
 import { luecken, type Luecke } from './luecken'
 import { stuecke } from './mitte'
+import { Aufwind } from './aufwind'
+import { Stroemung } from './stroemung'
 import { F, FX } from './zeichen'
 
 /** Wie schnell mittlere und vordere Ebene mitziehen. Die hinterste rechnet ferne.ts. */
@@ -97,7 +99,9 @@ export class Welt {
   private wellen: Phaser.GameObjects.TileSprite[] = []
   private readonly wasserLaeufe: { von: number; bis: number; r: number }[] = []
   private readonly wetter: Flocke[]
-  private readonly art: Record<TileArt, string>
+  private readonly art: Record<TileArt | 'strom_vor' | 'strom_zurueck', string>
+  private readonly aufwind: Aufwind
+  readonly stroemung: Stroemung | null
   private readonly rand: Record<RandArt, string | null>
   /** Spalten ohne Boden: Dort wird es nach unten dunkel, damit keine Lücke wie ein Weg aussieht. */
   private readonly abgruende: Luecke[]
@@ -109,7 +113,8 @@ export class Welt {
     private readonly szene: Phaser.Scene,
     private readonly level: LevelDef,
     kunst: Kunst,
-    wetterAn: boolean,
+    /** Das Gerät wünscht wenig Bewegung: kein Wetter, Wind und Strömung stehen. */
+    ruhig: boolean,
   ) {
     const ebene = (i: number) =>
       szene.add.tileSprite(0, 0, 16, 16, kunst.ebene(i)).setOrigin(0).setScrollFactor(0).setDepth(i)
@@ -130,7 +135,12 @@ export class Welt {
       einweg: k('einweg'),
       wasser: k('wasser'),
       eis: k('eis'),
+      strom_vor: kunst.strom('strom_vor') ?? k('boden_oben'),
+      strom_zurueck: kunst.strom('strom_zurueck') ?? k('boden_oben'),
     }
+    this.aufwind = new Aufwind(szene, level, ruhig)
+    // Ohne eigene Kacheln läge der Glanz auf trockenem Boden.
+    this.stroemung = kunst.strom('strom_vor') ? new Stroemung(szene, level, ruhig) : null
     this.rand = {
       rand_links: kunst.rand('rand_links'),
       rand_rechts: kunst.rand('rand_rechts'),
@@ -142,7 +152,7 @@ export class Welt {
     this.sucheWasser()
 
     const w = WETTER[level.world]
-    this.wetter = Array.from({ length: wetterAn ? w.n : 0 }, (_, i) => ({
+    this.wetter = Array.from({ length: ruhig ? 0 : w.n }, (_, i) => ({
       bild: szene.add
         .image(0, 0, FX, w.frame)
         .setScrollFactor(0)
@@ -196,7 +206,7 @@ export class Welt {
   /** `nah`: Vergrösserung durch die Kamera */
   zeichne(a: Ansicht, kam: Kamera, nah: number, zeit: number, dt: number): void {
     const hub = kam.ruhe - kam.y
-    this.ferne.tilePositionX = ferneLinks(this.level.world, kam.x, a) % EBENE_BREITE
+    this.ferne.tilePositionX = ferneLinks(this.level.world, kam.x, a, this.level.width * TILE) % EBENE_BREITE
     this.vorne.tilePositionX = ((kam.x * TIEFE.vorne) / this.vorne.tileScaleX) % EBENE_BREITE
     this.vorne.y = hub * TIEFE.vorne
     this.zeichneMitte(a, a.zoom * nah, kam.x, hub * TIEFE.mitte)
@@ -210,6 +220,8 @@ export class Welt {
     for (const f of this.fuellungen) f.zeichne(kam, a)
     if (!this.abgrundGezeichnet) this.zeichneAbgruende(kam, a, hub)
     this.zeichneWasser(kam.x, a.breite, zeit)
+    this.stroemung?.zeichne(kam.x, a.breite, zeit)
+    this.aufwind.zeichne(kam.x, a.breite, zeit)
     this.zeichneDeko(kam.x, a.breite, zeit)
 
     for (const f of this.wetter) {
@@ -280,13 +292,7 @@ export class Welt {
           continue
         }
         const oben = r === 0 || !fest(art(r - 1, c))
-        setze(
-          oben ? (k === 'eis' ? this.art.eis : this.art.boden_oben) : this.art.boden,
-          f,
-          x,
-          y,
-          EBENE.kachel,
-        )
+        setze(oben ? this.art[k === 'boden' ? 'boden_oben' : k] : this.art.boden, f, x, y, EBENE.kachel)
         for (const seite of [-1, 1]) {
           if (fest(art(r, c + seite))) continue
           const eigen = this.rand[`${seite < 0 ? 'rand_links' : 'rand_rechts'}${oben ? '' : '_tief'}`]
