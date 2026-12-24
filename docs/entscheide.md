@@ -33,6 +33,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Im Aufwind gelten die 1800 px/s² als Zuwachs nach oben, ohne Schwerkraft; schnelles Fallen bremst er sofort auf das Segeltempo.
 - Mit der Rettungsblase geht jeder Sprung auf volle Höhe. Sonst hinge an Stufen von 2 Kacheln fest, wer nur kurz tippt.
 - Strömung zählt nur, wenn Ronja ausschliesslich auf Kacheln derselben Art steht; zwischen Strom und Gegenstrom gilt das normale Tempo. Ein Abprall in der Luft behält das Tempo.
+- Das Sofa zählt für die Laufrichtung als Landung: Nach einem Wandsprung dreht es Ronja nach rechts, sonst trüge es sie ohne Tippen nach links in einen Abgrund. Ein Gerät dreht sie nicht.
 - An der Wand rutscht Ronja im Fallen; abstossen kann sie sich auch im Steigen, ausser sie steigt schon schneller als 760 px/s. Loslassen kappt den Wandsprung nicht.
 - Rutscht sie, verbraucht Halten keine Segelzeit; im Aufwind segelt sie auch an der Wand.
 - Die Nachsicht an der Wand gilt nur, wenn sie unten wegrutscht. Kommt sie oben darüber, ist der nächste Tipp eine Pirouette. Ein gemerkter Tipp löst an der Wand den Wandsprung aus.
@@ -91,7 +92,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Nach einem Wartepunkt gilt der Versatz von `slack` neu ab dem Tipp, sonst wäre er dort wirkungslos.
 - Der Bot versucht zuerst Breite 24, dann 120; bei Kissen 120, dann 480.
 - Der Bot sucht zuerst ohne Segeln und Wandsprung und lässt sie erst zu, wenn das scheitert: Der Pflichtweg braucht sie nie, und die Suche bleibt schnell.
-- Den Versatz von `slack` misst der Bot in Ticks Laufzeit: in der Strömung mit dem Tempo jedes Wegstücks, an derselben Wand an Steigen oder Rutschen statt am Ort.
+- Den Versatz von `slack` misst der Bot in Ticks Laufzeit: in der Strömung mit dem Tempo jedes Wegstücks, an derselben Wand an Steigen oder Rutschen statt am Ort. Mit dem Tempo der Strömung rundet er auf die strenge Seite, damit ±`slack` ganz erreicht ist.
 - Knochenbögen lassen die obersten drei Zeilen frei, bei sehr hohen Sprüngen fehlt darum der Scheitel.
 - Je ein Tumbler, Geschirrspüler und Backofen steht zuerst gefahrlos unter einer Brücke. Oben ist man sicher, darum sind diese Geräte auf dem normalen Weg nicht zu holen.
 - Vor der Pirouette wartet das Tutorial zusätzlich beim Absprung («Spring los!»), damit die Lehrstelle immer gelingt.
