@@ -125,6 +125,21 @@ describe('Gelände', () => {
     expect(l.s.player.x).toBeGreaterThan(8 * 48 - 30)
     expect(l.s.player.vx).toBe(240)
   })
+  it.each([1, 2])('aus dem Stand vor einer Stufe von %i geht auch ein kurzer Tipp auf volle Höhe', (hoch) => {
+    const level = bau({ kachel: (r, c) => (r >= 9 - hoch && c >= 8 ? 'boden' : undefined) })
+    for (const halten of [1, 2, 4]) {
+      const l = new Lauf(level).tick(AUS, 120).tick(TIPP)
+      l.tick(HALT, halten - 1).bis((s) => s.player.vy >= 0)
+      expect(BODEN - l.s.player.y).toBeGreaterThan(140)
+      expect(l.bis((s) => s.player.onGround).s.player.y).toBe(BODEN - hoch * 48)
+    }
+  })
+  it('gilt nur im Stand: Im Laufen und gleich nach dem Schmusen kappt Loslassen wie immer', () => {
+    const hoehe = (l: Lauf) => BODEN - l.tick(TIPP).bis((s) => s.player.vy >= 0).s.player.y
+    expect(hoehe(new Lauf(wand, { player: { x: 8 * 48 - 100 } }))).toBeLessThan(80)
+    const mensch = new Lauf(bau({ objekte: [['checkpoint', 260]] })).bis((s) => s.status === 'schmust')
+    expect(hoehe(mensch.bis((s) => s.status === 'laeuft'))).toBeLessThan(80)
+  })
   it('stösst sich den Kopf an festem Boden', () => {
     const l = new Lauf(bau({ kachel: (r) => (r === 6 ? 'boden' : undefined) })).tick(TIPP)
     l.bis((s) => s.player.vy >= 0, HALT)

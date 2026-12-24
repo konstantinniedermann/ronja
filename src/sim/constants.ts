@@ -82,8 +82,9 @@ export const WAND_VY = -760
 export const WAND_NACHSICHT = 6
 /** Bis so hoch über den Füssen hüpft sie gerade hinauf, statt sich abzustossen. */
 export const WAND_STUFE = 2 * TILE
-/** Mit der Rettungsblase wirft dieselbe Stelle Ronja höchstens so oft nach links zurück. */
-export const WAND_WUERFE = 3
+/** So oft wirft dieselbe Stelle Ronja höchstens nach links zurück, mit der Rettungsblase seltener. */
+export const WAND_WUERFE = 5
+export const WAND_WUERFE_BLASE = 3
 
 export const SCHNEEBALL_ABSTAND = 240
 export const SCHNEEBALL_TEMPO = 0.97

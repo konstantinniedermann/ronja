@@ -17,7 +17,7 @@ Ronja liegt auf dem Sofa und schaut aus dem Fenster. Da machen sich Waschmaschin
 - Der ganze Bildschirm ist die Taste. Am Computer: Leertaste oder Mausklick.
 - **Pirouette:** Zweites Tippen in der Luft. Ronja stellt sich auf die Hinterbeine und dreht sich: Zusatzhüpfer, langsamerer Fall, Geräte gehen k.o. Einmal pro Sprung. Früh ausgelöst trägt sie höher (rund 236 statt 147 px), das ist die Technik für Könner. Pflichtwege kommen ohne aus, ausser an der Lehrstelle im Tutorial.
 - Ein Tipp bis 6 Ticks vor der Landung zählt als nächster Sprung, nicht als Pirouette.
-- Vor einer Wand bleibt Ronja stehen und kann aus dem Stand hochspringen. Das kostet kein Herz.
+- Vor einer Wand bleibt Ronja stehen und kann aus dem Stand hochspringen, immer auf volle Höhe, auch bei kurzem Tipp. Das kostet kein Herz.
 - Pause-Knopf oben rechts. Automatische Pause bei App-Wechsel und im Hochformat (Hinweis «Bitte Handy drehen»).
 
 | Wert | Zahl |
@@ -155,7 +155,7 @@ Kein Prototyp. Alle Punkte müssen belegt sein:
 ### Fähigkeiten
 Welche gelten, steht im Level (`LevelDef.kann`). Der Pflichtweg kommt ohne sie aus; sie öffnen hohe Wege mit mehr Knochen und Kissen.
 - **Segeln** (ab Level 1, Hera zeigt es): Nach der Pirouette die Taste halten. Die Ohren tragen Ronja, sie fällt höchstens 110 px/s, zusammen 50 Ticks je Flug. Ein vorgemerkter Sprung geht vor.
-- **Wandsprung** (ab Level 4, Tschiggi zeigt ihn): In der Luft an einer Wand rutscht Ronja langsam (höchstens 140 px/s). Ein Tipp stösst sie mit −760 px/s ab und dreht ihre Laufrichtung. Nach der Landung läuft sie wieder nach rechts. Endet die Wand höchstens 2 Kacheln über ihren Füssen, hüpft sie stattdessen gerade hinauf und darüber. Das gilt nur im Lauf nach rechts; links stösst sie sich immer ab.
+- **Wandsprung** (ab Level 4, Tschiggi zeigt ihn): In der Luft an einer Wand rutscht Ronja langsam (höchstens 140 px/s). Ein Tipp stösst sie mit −760 px/s ab und dreht ihre Laufrichtung. Nach der Landung läuft sie wieder nach rechts. Endet die Wand höchstens 2 Kacheln über ihren Füssen, hüpft sie stattdessen gerade hinauf und darüber. Das gilt nur im Lauf nach rechts; links stösst sie sich immer ab. Dieselbe Stelle wirft sie höchstens fünfmal nach links, danach wirkt die Wand wie ohne Wandsprung.
 
 ### Ideen je Ort
 | Element | Ort | Verhalten |

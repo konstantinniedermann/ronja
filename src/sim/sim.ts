@@ -101,6 +101,8 @@ function zumCheckpoint(n: SimState, level: LevelDef): void {
   neuerFlug(n)
   nachRechts(n)
   n.schub = 1
+  n.wurfX = 0
+  n.wuerfe = 0
   n.hintsDone = n.hintsDone.filter((i) => level.hints[i]!.fromX <= ort.x)
 }
 
