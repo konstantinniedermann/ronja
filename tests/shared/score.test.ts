@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { alleKissen, computeScore, parTimeMs, punkteTeile, stars } from '../../src/shared/score'
+import { alleKissen, computeScore, parTimeMs, punkteTeile, serienBonus, stars } from '../../src/shared/score'
 import type { RunResult } from '../../src/shared/types'
 import { minilevel } from '../fixtures/minilevel'
 
@@ -33,6 +33,9 @@ it('schlüsselt die Punkte für den Resultatbildschirm auf', () => {
     fehlerfrei: 500,
     zeit: 100,
   })
+})
+it('Serienbonus: ab dem zweiten k.o. der Serie, jedes Mal mehr', () => {
+  expect([1, 2, 3, 4].map(serienBonus)).toEqual([0, 50, 100, 150])
 })
 it('mit Hilfe gibt es keinen Herzbonus, die Zeit zählt nie negativ', () => {
   const r = {

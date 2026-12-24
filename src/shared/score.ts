@@ -9,6 +9,9 @@ export function parTimeMs(level: LevelDef): number {
   return Math.round(((level.width * TILE) / level.speed) * RESERVE * 1000)
 }
 
+/** Bonus für das k.o. Nummer `kette` einer Serie; die Simulation zählt dieselben Schritte in `serie`. */
+export const serienBonus = (kette: number): number => (kette - 1) * PUNKTE.serie
+
 export type PunkteArt = 'knochen' | 'kissen' | 'ko' | 'serie' | 'herzen' | 'fehlerfrei' | 'zeit'
 
 /** Aufschlüsselung für den Resultatbildschirm; die Summe ist `computeScore`. */

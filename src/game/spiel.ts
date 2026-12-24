@@ -3,7 +3,7 @@ import Phaser from 'phaser'
 import { TILE } from '../sim/constants'
 import { kachel } from '../sim/entities'
 import { continueRun, createSim, step, toResult } from '../sim/sim'
-import { PUNKTE } from '../shared/score'
+import { PUNKTE, serienBonus } from '../shared/score'
 import { SPIEL } from '../ui/texte'
 import { LETZTES_LEVEL, type Input, type LevelDef, type SimEvent, type SimState } from '../shared/types'
 import { berechneAnsicht, type Ansicht } from './ansicht'
@@ -548,14 +548,7 @@ export class SpielSzene extends Phaser.Scene {
         fx.streue(F.stern, 8, x, y - 40, { tempo: 280, dauer: 0.6, gross: 0.42, g: 300 })
         fx.staub(x, y - 24, 4)
         if (kette >= 2)
-          fx.zeigePunkte(
-            `${hud.serienText(kette)} +${(kette - 1) * PUNKTE.serie}`,
-            x,
-            y - 118,
-            GOLD,
-            1.15,
-            true,
-          )
+          fx.zeigePunkte(`${hud.serienText(kette)} +${serienBonus(kette)}`, x, y - 118, GOLD, 1.15, true)
         fx.zeigePunkte(`+${PUNKTE.ko}`, x, y - 74)
         ronja.stosse(0.24)
         this.kam.wackle(5)
