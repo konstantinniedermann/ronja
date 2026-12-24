@@ -49,12 +49,12 @@ const traegt = (r: number, c: number, l = level) => fest(kachel(l, r, c)) || kac
 export const flaechen = (c: number, l = level) =>
   Array.from({ length: ROWS }, (_, r) => r).filter((r) => traegt(r, c, l) && !fest(kachel(l, r - 1, c)))
 
-/** Balken, Dächer und Wandkronen über einem Weg darunter oder einer Lücke: Zeile, erste und letzte Spalte. */
+/** Alle Balken, Dächer und Wandkronen, unter denen ein Weg durchführt: Zeile, erste und letzte Spalte. */
 export function hoheFlaechen(): { r: number; von: number; bis: number }[] {
   const gefunden: { r: number; von: number; bis: number }[] = []
-  for (let r = 0; r <= 6; r++)
+  for (let r = 0; r <= 7; r++)
     for (let c = 0; c < level.width; c++) {
-      // Was bis zum Rand hinunterreicht, ist Boden. Balken ab Zeile 5 gehören zum Pflichtweg.
+      // Was bis zum Rand hinunterreicht, ist Boden. Tiefe Balken über einer Lücke sind selbst der Pflichtweg.
       const hoch = (k: number) =>
         flaechen(k).includes(r) && (r <= 4 || (flaechen(k).at(-1)! > r && !traegt(r + 1, k)))
       if (!hoch(c)) continue
@@ -82,34 +82,46 @@ export function holt(l: LevelDef, id: number, tipps: readonly Tipp[]): boolean {
   return false
 }
 
-/** So viele Ticks darf jeder Tipp allein früher oder später kommen, höchstens 8, während die übrigen bleiben. */
-export function fenster(l: LevelDef, id: number, tipps: readonly Tipp[]): number[] {
-  return tipps.map((_, i) => {
-    const geht = (um: number) => {
-      const n = tipps.map(([t, h], k): Tipp => [k === i ? t + um : t, h])
-      // Zwischen zwei Tipps muss die Taste einmal los sein.
-      if (n.some(([t], k) => k > 0 && t <= n[k - 1]![0] + 1)) return false
-      return holt(
-        l,
-        id,
-        n.map(([t, h], k): Tipp => [t, k + 1 < n.length ? Math.min(h, n[k + 1]![0] - t - 1) : h]),
-      )
-    }
-    if (!geht(0)) return 0
-    let frueh = 0
-    let spaet = 0
-    while (frueh < 8 && geht(-frueh - 1)) frueh++
-    while (spaet < 8 && geht(spaet + 1)) spaet++
-    return frueh + spaet + 1
-  })
+/** Zwischen zwei Tipps muss die Taste einmal los sein. */
+const gekuerzt = (tipps: readonly Tipp[]) =>
+  tipps.map(([t, h], k): Tipp => [t, k + 1 < tipps.length ? Math.min(h, tipps[k + 1]![0] - t - 1) : h])
+
+/** Wie weit lässt sich etwas ab 0 in beide Richtungen ändern, höchstens 8? Zählt die 0 mit. */
+function spielraum(geht: (um: number) => boolean): number {
+  if (!geht(0)) return 0
+  let ab = 0
+  let auf = 0
+  while (ab < 8 && geht(-ab - 1)) ab++
+  while (auf < 8 && geht(auf + 1)) auf++
+  return ab + auf + 1
 }
+
+/** So viele Ticks darf jeder Tipp allein früher oder später kommen, während die übrigen bleiben. */
+export const fenster = (l: LevelDef, id: number, tipps: readonly Tipp[]): number[] =>
+  tipps.map((_, i) =>
+    spielraum((um) => {
+      const n = tipps.map(([t, h], k): Tipp => [k === i ? t + um : t, h])
+      return n.every(([t], k) => k === 0 || t > n[k - 1]![0] + 1) && holt(l, id, gekuerzt(n))
+    }),
+  )
+
+/** So viele verschiedene Haltedauern verträgt jeder Tipp allein. */
+export const haltefenster = (l: LevelDef, id: number, tipps: readonly Tipp[]): number[] =>
+  tipps.map((_, i) =>
+    spielraum((um) => {
+      const n = tipps.map(([t, h], k): Tipp => [t, k === i ? h + um : h])
+      const frei = i + 1 < n.length ? n[i + 1]![0] - n[i]![0] - 1 : Infinity
+      return n[i]![1] >= 1 && n[i]![1] <= frei && holt(l, id, n)
+    }),
+  )
 
 export const steht = (s: SimState, reihen: number) => s.player.onGround && s.player.y <= reihen * TILE
 
 /**
- * Probiert von jeder Fläche aus (`ab` nennt die Spalte, an der sie loslief, oder null) alle Folgen aus Sprung und Pirouette (und an Wänden Wandsprung):
- * jeder Tipp in jedem Tick, höchstens `tipps` je Flug, die Pirouette kurz und gehalten. Abpraller zählen zum Flug.
- * Fällt sie tiefer als `grenze` und ist nichts zum Abprallen nah, kommt sie nicht mehr hinauf: Dort hört die Suche auf.
+ * Probiert Umwege: ab `ab` (Spalte, an der sie auf einer Fläche loslief, oder null) ein Lauf ohne Tipp, daraus in
+ * jedem Tick ein Flug mit bis zu `tipps` Tipps, jeder in jedem Tick. Das ist eine Auswahl, nicht jede Folge: Der erste
+ * Sprung ist immer voll gehalten, spätere Tipps kurz oder bis zum nächsten, und nach der Landung ist Schluss.
+ * Abpraller zählen zum Flug. Fällt sie tiefer als `grenze` und ist nichts zum Abprallen nah, hört die Suche auf.
  */
 export function probiere(
   l: LevelDef,

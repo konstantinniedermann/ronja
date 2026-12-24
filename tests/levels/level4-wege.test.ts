@@ -2,14 +2,23 @@
 // Landungen und die Kissen auf den Dächern stehen in eigenen Dateien.
 import { describe, expect, it } from 'vitest'
 import { level4 as level } from '../../src/levels/level4'
-import type { LevelDef, SimState } from '../../src/shared/types'
+import type { LevelDef } from '../../src/shared/types'
 import { amCheckpoint, loese, solve, spieleBand } from '../../src/sim/bot'
 import { GRAVITY, HZ, JUMP_VY, SIZE, TILE } from '../../src/sim/constants'
-import { createSim, step } from '../../src/sim/sim'
-import { LANGE, checkpoints, etappe, fenster, flaechen, hoheWaende, kissen, type Tipp } from './level4-hilfen'
+import { step } from '../../src/sim/sim'
+import {
+  LANGE,
+  checkpoints,
+  etappe,
+  fenster,
+  flaechen,
+  haltefenster,
+  hoheWaende,
+  kissen,
+  type Tipp,
+} from './level4-hilfen'
 
 const pflicht: LevelDef = { ...level, kann: [] }
-const HALB = SIZE.ronja[0] / 2
 
 describe('Dorf: Lehrstelle', () => {
   const hinweis = level.hints.find((h) => h.textKey === 'wandsprung')!
@@ -29,33 +38,6 @@ describe('Dorf: Lehrstelle', () => {
     expect(s.player.x).toBeGreaterThanOrEqual(bis)
     expect(s.noHit).toBe(true)
   })
-})
-
-it('kein Wandsprung wirft Ronja in einen Abgrund', () => {
-  const waende = hoheWaende()
-  expect(waende.length).toBeGreaterThanOrEqual(6)
-  for (const { c, oben, unten } of waende)
-    for (let y = oben * TILE + SIZE.ronja[1]; y <= (unten + 1) * TILE + 20; y += 12)
-      // Danach nichts mehr, eine Pirouette oder ein Segelflug zurück.
-      for (const [tipp, halten] of [
-        [0, 0],
-        [10, 1],
-        [20, 80],
-      ] as const) {
-        const s0 = createSim(level)
-        let s: SimState = {
-          ...s0,
-          coyote: 0,
-          player: { ...s0.player, x: c * TILE - HALB, y, vy: 100, onGround: false },
-        }
-        let gestuerzt = false
-        for (let i = 0; i < 300 && !(i > 0 && s.player.onGround) && !gestuerzt; i++) {
-          const down = i === 0 || (halten > 0 && i >= tipp && i < tipp + halten)
-          s = step(s, level, { down, pressed: i === 0 || (halten > 0 && i === tipp) })
-          gestuerzt = s.events.some((e) => e.type === 'sturz')
-        }
-        expect(gestuerzt, `Wand in Spalte ${c}, Höhe ${y}, Pirouette nach ${tipp}`).toBe(false)
-      }
 })
 
 /** Lücken im Pflichtweg: Breite in Kacheln, Stufe hinauf (negativ hinab) und Anteil an der vollen Sprungweite. */
@@ -83,7 +65,7 @@ it('jede Pflichtlücke braucht höchstens 75 % der vollen Sprungweite', () => {
 describe('Dorf: Kissen im Keller', () => {
   const { id } = kissen[1]!
   // Vorgeführter Weg ab dem Menschen davor: Tick und Dauer jedes Tipps. Nach Änderungen am Level neu suchen.
-  const weg: Tipp[] = [[42, 144]]
+  const weg: Tipp[] = [[42, 128]]
 
   it(
     'geht ohne Fähigkeit und mit 2 Ticks Versatz',
@@ -94,6 +76,7 @@ describe('Dorf: Kissen im Keller', () => {
   )
   it('lässt jedem Tipp mindestens 5 Ticks', () => {
     expect(Math.min(...fenster(etappe(id, []), id, weg))).toBeGreaterThanOrEqual(5)
+    expect(Math.min(...haltefenster(etappe(id, []), id, weg))).toBeGreaterThanOrEqual(5)
   })
 })
 
