@@ -109,9 +109,9 @@ export const LEVEL_VORGABEN: readonly {
   kann: readonly Faehigkeit[]
 }[] = [
   { world: 'haus', speed: 240, width: 200, checkpoints: 2, kann: [] },
-  { world: 'garten', speed: 260, width: 244, checkpoints: 2, kann: ['segeln'] },
-  { world: 'wald', speed: 285, width: 297, checkpoints: 3, kann: ['segeln'] },
-  { world: 'bach', speed: 310, width: 355, checkpoints: 3, kann: ['segeln'] },
-  { world: 'dorf', speed: 335, width: 419, checkpoints: 4, kann: ['segeln', 'wandsprung'] },
-  { world: 'berge', speed: 360, width: 525, checkpoints: 4, kann: ['segeln', 'wandsprung'] },
+  { world: 'garten', speed: 260, width: 330, checkpoints: 3, kann: ['segeln'] },
+  { world: 'wald', speed: 285, width: 430, checkpoints: 4, kann: ['segeln'] },
+  { world: 'bach', speed: 310, width: 540, checkpoints: 5, kann: ['segeln'] },
+  { world: 'dorf', speed: 335, width: 660, checkpoints: 6, kann: ['segeln', 'wandsprung'] },
+  { world: 'berge', speed: 360, width: 820, checkpoints: 7, kann: ['segeln', 'wandsprung'] },
 ]

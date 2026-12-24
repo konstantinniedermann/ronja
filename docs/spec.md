@@ -154,8 +154,8 @@ Kein Prototyp. Alle Punkte müssen belegt sein:
 
 ### Fähigkeiten
 Welche gelten, steht im Level (`LevelDef.kann`). Der Pflichtweg kommt ohne sie aus; sie öffnen hohe Wege mit mehr Knochen und Kissen.
-- **Segeln** (ab Level 1, Hera zeigt es): Nach der Pirouette die Taste halten. Die Ohren tragen Ronja, sie fällt höchstens 110 px/s, zusammen 50 Ticks je Flug.
-- **Wandsprung** (ab Level 4, Tschiggi zeigt ihn): In der Luft an einer Wand rutscht Ronja langsam (höchstens 140 px/s). Ein Tipp stösst sie mit −760 px/s ab und dreht ihre Laufrichtung. Nach der Landung läuft sie wieder nach rechts. Endet die Wand höchstens 2 Kacheln über ihren Füssen, hüpft sie stattdessen gerade hinauf und darüber.
+- **Segeln** (ab Level 1, Hera zeigt es): Nach der Pirouette die Taste halten. Die Ohren tragen Ronja, sie fällt höchstens 110 px/s, zusammen 50 Ticks je Flug. Ein vorgemerkter Sprung geht vor.
+- **Wandsprung** (ab Level 4, Tschiggi zeigt ihn): In der Luft an einer Wand rutscht Ronja langsam (höchstens 140 px/s). Ein Tipp stösst sie mit −760 px/s ab und dreht ihre Laufrichtung. Nach der Landung läuft sie wieder nach rechts. Endet die Wand höchstens 2 Kacheln über ihren Füssen, hüpft sie stattdessen gerade hinauf und darüber. Das gilt nur im Lauf nach rechts; links stösst sie sich immer ab.
 
 ### Ideen je Ort
 | Element | Ort | Verhalten |
@@ -165,7 +165,7 @@ Welche gelten, steht im Level (`LevelDef.kann`). Der Pflichtweg kommt ohne sie a
 | Schneeball | Berge | rollt mit dem 0.97-fachen Tempo 240 px hinter Ronja her, 28 Kacheln weit. Holt er sie ein, kostet es ein Herz, und er zerplatzt |
 
 ### Hilfe
-**Rettungsblase:** Wer im selben Abschnitt zum dritten Mal ein Herz verliert, bekommt bis zum nächsten Menschen eine Blase. Stürze federn mit −1250 px/s zurück nach oben, Treffer kosten kein Herz. Der Lauf zählt dann als «geholfen» (kein Herz- und Fehlerfrei-Bonus). So kommt jedes Kind durch.
+**Rettungsblase:** Wer im selben Abschnitt zum dritten Mal ein Herz verliert, bekommt bis zum nächsten Menschen eine Blase. Stürze federn mit −1250 px/s zurück nach oben, Treffer kosten kein Herz. Der Lauf zählt dann als «geholfen» (kein Herz- und Fehlerfrei-Bonus). Mit Blase geht jeder Sprung auf volle Höhe, und dieselbe Stelle wirft Ronja höchstens dreimal nach links zurück. So kommt jedes Kind durch.
 
 ### Komfort
 - Gefundene Kissen bleiben je Spieler gemerkt; der Kissen-Stern zählt alle Läufe zusammen. Schon gefundene erscheinen im Level blass, geben aber weiter Punkte.
