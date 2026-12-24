@@ -12,6 +12,8 @@ export interface HinweisOrt {
 export interface LevelMeta {
   id: LevelId
   hints?: readonly HinweisOrt[]
+  /** Familienhund auf dem Boden neben der Lehrstelle; Abschnitt, Zeile und Spalte ab 0. */
+  lehrer?: { name: string; abschnitt: number; spalte: number; zeile: number }
 }
 
 const KACHELN: Readonly<Record<string, TileKind>> = {
@@ -83,6 +85,13 @@ export function parseLevel(meta: LevelMeta, chunks: string[][]): LevelDef {
     if (ab === undefined) throw new Error(`Level ${meta.id}: Hinweis «${textKey}» ohne Abschnitt`)
     return { fromX: Math.round((ab + spalte) * TILE), textKey, waitForTap }
   })
+  let lehrer: LevelDef['lehrer']
+  if (meta.lehrer) {
+    const { name, abschnitt, spalte, zeile } = meta.lehrer
+    const ab = anfang[abschnitt]
+    if (ab === undefined) throw new Error(`Level ${meta.id}: Lehrer «${name}» ohne Abschnitt`)
+    lehrer = { name, x: (ab + spalte) * TILE + TILE / 2, y: (zeile + 1) * TILE }
+  }
   return {
     id: meta.id,
     world: vorgabe.world,
@@ -94,5 +103,6 @@ export function parseLevel(meta: LevelMeta, chunks: string[][]): LevelDef {
     entities: gefunden.sort((a, b) => a.x - b.x || a.y - b.y).map((e, id) => ({ id, ...e })),
     hints,
     kann: vorgabe.kann,
+    ...(lehrer && { lehrer }),
   }
 }
