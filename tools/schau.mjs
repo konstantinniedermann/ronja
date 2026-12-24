@@ -163,8 +163,12 @@ const MENUES = {
         await ruhe(page, 1000)
         await zuLevels(page)
       }
-      await knopf(page, 'Zurück').click()
-      await ruhe(page, 900)
+    },
+  ],
+  rueckblick: [
+    // Ein Kapitel gilt erst als gesehen, wenn sein Level läuft.
+    { ...MITTE, profile: [{ ...MITTE.profile[0], unlocked: 5, stars: { 5: [true, false, false] } }] },
+    async (page, foto) => {
       await knopf(page, 'Geschichte').click()
       for (let nr = 1; nr <= 9; nr++) {
         await ruhe(page, 900)
