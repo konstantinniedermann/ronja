@@ -176,59 +176,83 @@ describe('Level 5, hohe Wege', () => {
     expect(zaehle(['segeln'])).toBe(0)
   })
 
-  /** Bricht einen Weg nach jedem Tick ab: loslassen, weiter halten oder noch einmal tippen. */
+  /** Zeitpunkte für einen späten Tipp nach dem Abbruch, null für keinen */
+  const SPAET = [null, 2, 8, 15, 22, 30, 40, 50]
+  /**
+   * Bricht einen Weg immer wieder ab: loslassen oder halten, wahlweise mit einem späten Tipp. Nach der Landung unten
+   * bleiben 30 Ticks bis zu einer Lücke und 60 ohne Treffer.
+   */
   const pruefeAbbruch = (level: LevelDef, zustaende: SimState[]): string[] => {
-    const schaden = new Set<string>()
+    const schaden = new Map<string, string>()
     for (const [i, start] of zustaende.entries()) {
-      if (start.player.y > 7 * TILE || i % 2) continue
-      for (const danach of ['los', 'haelt', 'tippt'] as const) {
-        let s = start
-        let gelandet = -1
-        let landeort = 0
-        for (let t = 0; t < 500 && s.status === 'laeuft'; t++) {
-          s = step(s, level, {
-            down: danach === 'haelt' || (danach === 'tippt' && t === 8),
-            pressed: danach === 'tippt' && t === 8,
-          })
-          if (!s.noHit) {
-            const wo = s.events.find((e) => e.type === 'treffer' || e.type === 'sturz')!
-            schaden.add(
-              `${danach} ab ${(start.player.x / TILE).toFixed(1)}/${(start.player.y / TILE).toFixed(1)}, unten bei ${landeort.toFixed(1)}: ${wo.type} in Spalte ${Math.floor(wo.x / TILE)}`,
-            )
-            break
+      if (start.player.y > 7 * TILE || i % 5) continue
+      for (const tipp of SPAET)
+        for (const halten of [1, 14, 500]) {
+          let s = start
+          let gelandet = -1
+          let landeort = 0
+          for (let t = 0; t < 600 && s.status === 'laeuft'; t++) {
+            // Wer lange hält, hielt schon vor dem Tipp; sonst wäre der Tipp kein neuer.
+            const down =
+              tipp === null
+                ? halten > 1 && t < halten
+                : t >= tipp
+                  ? t < tipp + halten
+                  : halten === 500 && t < tipp - 1
+            s = step(s, level, { down, pressed: t === tipp })
+            const wo = s.events.find((e) => e.type === 'treffer' || e.type === 'sturz')
+            if (wo) {
+              if (gelandet >= 0 && wo.type === 'sturz' && t - gelandet >= 30) break
+              const ort = `${wo.type} in Spalte ${Math.floor(wo.x / TILE)}`
+              if (!schaden.has(ort))
+                schaden.set(
+                  ort,
+                  `ab ${(start.player.x / TILE).toFixed(1)}/${(start.player.y / TILE).toFixed(1)}, Tipp nach ${tipp}, hält ${halten}, unten bei ${landeort.toFixed(1)}`,
+                )
+              break
+            }
+            if (gelandet < 0 && s.player.onGround && s.player.y >= 8 * TILE) {
+              gelandet = t
+              landeort = s.player.x / TILE
+            }
+            if (gelandet >= 0 && t - gelandet >= 60) break
           }
-          if (gelandet < 0 && s.player.onGround && s.player.y >= 8 * TILE) {
-            gelandet = t
-            landeort = s.player.x / TILE
-          }
-          if (gelandet >= 0 && t - gelandet >= 60) break
         }
-      }
     }
-    return [...schaden]
+    return [...schaden].map(([ort, wie]) => `${ort} (${wie})`)
   }
-  it('lässt jeden sicher landen, der einen hohen Weg verfehlt, und eine Sekunde danach geschieht nichts', () => {
-    const alleKann: Kann = ['segeln', 'wandsprung']
+  const alleKann: Kann = ['segeln', 'wandsprung']
+  it('lässt von der Felswand jeden sicher landen und danach Zeit zum Reagieren', () => {
     const x = alle('wind')[0]!.x / TILE
     const wand = ausschnitt(x - 10, x + 40, alleKann)
     for (const spaeter of [6, 15, 24]) {
       const weg = felswand(alleKann, 6, spaeter)
       // Oben läuft sie ohne Tippen bis zum Ende des Wegs.
       for (let i = 0; i < 90; i++) weg.push(step(weg.at(-1)!, wand, { down: false, pressed: false }))
-      expect(pruefeAbbruch(wand, weg), 'Felswand').toEqual([])
-    }
-    for (const warten of [2, 8, 14]) {
-      const [c1, c2] = kamine as [number, number]
-      const eis = ausschnitt(c1 - 5, c1 + 45, alleKann)
-      const w1 = kamin(eis, kissen[1]!, (c1 + 1) * TILE, warten)
-      expect(w1.geholt).toBe(true)
-      expect(pruefeAbbruch(eis, w1.zustaende), 'Eiskamin').toEqual([])
-      const gipfel = ausschnitt(c2 - 5, c2 + 45, alleKann)
-      const w2 = kamin(gipfel, kissen[2]!, (c2 + 1) * TILE, warten, grat - TILE / 2, 18)
-      expect(w2.geholt).toBe(true)
-      expect(pruefeAbbruch(gipfel, w2.zustaende), 'Gipfelgrat').toEqual([])
+      expect(pruefeAbbruch(wand, weg)).toEqual([])
     }
   })
+  it('lässt vom Eiskamin jeden sicher landen und danach Zeit zum Reagieren', () => {
+    const c = kamine[0]!
+    const eis = ausschnitt(c - 5, c + 45, alleKann)
+    for (const warten of [2, 8, 14]) {
+      const weg = kamin(eis, kissen[1]!, (c + 1) * TILE, warten)
+      expect(weg.geholt).toBe(true)
+      expect(pruefeAbbruch(eis, weg.zustaende)).toEqual([])
+    }
+  })
+  it('lässt vom Gipfelflug jeden sicher landen und danach Zeit zum Reagieren', () => {
+    const c = kamine[1]!
+    const gipfel = ausschnitt(c - 5, c + 45, alleKann)
+    let geholtMal = 0
+    // Auch Flüge, die das Kissen verfehlen; -9 springt oben ohne Pirouette.
+    for (const spaeter of [-9, 6, 12, 18, 24, 36]) {
+      const weg = kamin(gipfel, kissen[2]!, (c + 1) * TILE, 8, grat - TILE / 2, spaeter)
+      if (weg.geholt) geholtMal++
+      expect(pruefeAbbruch(gipfel, weg.zustaende), `Pirouette nach ${spaeter}`).toEqual([])
+    }
+    expect(geholtMal).toBeGreaterThan(2)
+  }, 30_000)
 })
 
 describe('Level 5, Verfolgungen', () => {

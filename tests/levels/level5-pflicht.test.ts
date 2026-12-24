@@ -23,37 +23,80 @@ function einTipp(s: SimState, halten: number): SimState | null {
   return null
 }
 
+interface Stelle {
+  spalte: number
+  /** So viele Ticks lang gelingt hier ein einzelner Sprung ohne Pirouette. */
+  fenster: number
+  /** Nur eine Stufe: Wer nicht tippt, bleibt stehen und verliert nichts. */
+  stufe: boolean
+  /** Zeit im Lauf, wenn sie ohne Tipp hier ankommt, in Sekunden */
+  zeit: number
+}
+interface Gang {
+  stellen: Stelle[]
+  ende: SimState
+  start: SimState
+}
+const gaenge = new Map<number, Gang>()
+/** Läuft ohne Tipp bis zur nächsten Gefahr, nimmt dort die Mitte des grössten Fensters und so weiter. */
+function gehe(i: number): Gang {
+  const fertig = gaenge.get(i)
+  if (fertig) return fertig
+  const start = i < 0 ? createSim(pflicht) : amCheckpoint(pflicht, menschen[i]!.id)
+  let s = start
+  const stellen: Stelle[] = []
+  for (let n = 0; n < 60; n++) {
+    const pfad = [s]
+    for (;;) {
+      s = step(s, pflicht, { down: false, pressed: false })
+      if (schadenIn(s) || s.status !== 'laeuft' || (s.player.onGround && s.player.vx === 0)) break
+      pfad.push(s)
+    }
+    if (s.status === 'schmust' || s.status === 'ziel') break
+    const schaden = schadenIn(s)
+    const gefahr = schaden?.x ?? s.player.x
+    const zeit = (s.timeMs - start.timeMs) / 1000
+    let bester: SimState[] = []
+    for (const halten of [1, 6, 12, 25]) {
+      let lauf: SimState[] = []
+      for (const vor of pfad.slice(-150)) {
+        const danach = vor.player.onGround || vor.coyote > 0 ? einTipp(vor, halten) : null
+        lauf = danach && danach.player.x > gefahr + 1 ? [...lauf, danach] : []
+        if (lauf.length > bester.length) bester = lauf
+      }
+    }
+    stellen.push({ spalte: gefahr / TILE, fenster: bester.length, stufe: !schaden, zeit })
+    if (bester.length === 0) break
+    s = bester[Math.floor(bester.length / 2)]!
+  }
+  const gang = { stellen, ende: s, start }
+  gaenge.set(i, gang)
+  return gang
+}
+
 it.each([-1, ...menschen.keys()])(
   'lässt ab Mensch %i (ab 0, -1 ist der Start) an jeder Gefahr mindestens 8 Ticks für einen Sprung ohne Pirouette',
   (i) => {
-    let s = i < 0 ? createSim(pflicht) : amCheckpoint(pflicht, menschen[i]!.id)
-    const eng: string[] = []
-    for (let n = 0; n < 60; n++) {
-      const pfad = [s]
-      for (;;) {
-        s = step(s, pflicht, { down: false, pressed: false })
-        if (schadenIn(s) || s.status !== 'laeuft' || (s.player.onGround && s.player.vx === 0)) break
-        pfad.push(s)
-      }
-      if (s.status === 'schmust' || s.status === 'ziel') break
-      const gefahr = schadenIn(s)?.x ?? s.player.x
-      let bester: SimState[] = []
-      for (const halten of [1, 6, 12, 25]) {
-        let lauf: SimState[] = []
-        for (const vor of pfad.slice(-150)) {
-          const danach = vor.player.onGround || vor.coyote > 0 ? einTipp(vor, halten) : null
-          lauf = danach && danach.player.x > gefahr + 1 ? [...lauf, danach] : []
-          if (lauf.length > bester.length) bester = lauf
-        }
-      }
-      if (bester.length < 8) eng.push(`Spalte ${(gefahr / TILE).toFixed(1)}: ${bester.length}`)
-      if (bester.length === 0) break
-      s = bester[Math.floor(bester.length / 2)]!
-    }
-    expect(eng).toEqual([])
-    expect(['schmust', 'ziel']).toContain(s.status)
+    const { stellen, ende } = gehe(i)
+    expect(stellen.filter((f) => f.fenster < 8)).toEqual([])
+    expect(['schmust', 'ziel']).toContain(ende.status)
   },
 )
+
+it('hat am Schluss mindestens so viele Gefahren je 10 Sekunden wie jede andere Strecke', () => {
+  const dichten = [-1, ...menschen.keys()].map((i) => {
+    const { stellen, ende, start } = gehe(i)
+    const gefahren = stellen.filter((f) => !f.stufe)
+    let ab = 0
+    if (i === menschen.length - 1) {
+      // Unter dem Gipfelflug ist der Boden frei. Gezählt wird ab 30 Ticks vor der ersten Lücke, so spät darf man landen.
+      ab = gefahren[0]!.zeit - 0.5
+    }
+    return (gefahren.length / ((ende.timeMs - start.timeMs) / 1000 - ab)) * 10
+  })
+  const text = dichten.map((d) => d.toFixed(1)).join(' ')
+  expect(Math.max(...dichten.slice(0, -1)), text).toBeLessThan(dichten.at(-1)!)
+})
 
 /** Der Bot verschiebt jeden Tipp um ±4 Ticks: Kein Fenster auf seinem Weg ist enger als 8 Ticks. */
 it.each([-1, ...menschen.keys()])(
