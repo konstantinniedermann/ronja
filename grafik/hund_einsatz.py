@@ -10,6 +10,8 @@ from formen import _eltern
 POSEN = {
     "lauf": ("lauf", 0.97, {}),
     "sitz": ("sitz", 0.1, {}),
+    "steh": ("steh", 0.2, {}),
+    "sprung": ("sprung", 0.6, {}),
     "fenster": ("fenster", 0.55, {}),
     # Im Arm nach links gedreht, darum kippt der Kopf mit umgekehrtem Vorzeichen zur Kamera.
     "arm": ("liegen", 0.0, {"kopf": (44, 6, -6), "augen": "zu", "maul": 0.0, "hals": 60}),

@@ -1,4 +1,11 @@
 {
+ "kapitel": {
+  "1": "geschichte/kapitel_1.webp",
+  "2": "geschichte/kapitel_2.webp",
+  "3": "geschichte/kapitel_3.webp",
+  "4": "geschichte/kapitel_4.webp",
+  "5": "geschichte/kapitel_5.webp"
+ },
  "karte": "geschichte/karte.webp",
  "orte": {
   "bach": "orte/bach.webp",
@@ -88,6 +95,20 @@
     ],
     "loop": true
    },
+   "segeln": {
+    "fps": 12,
+    "frames": [
+     "ronja_segeln_00",
+     "ronja_segeln_01",
+     "ronja_segeln_02",
+     "ronja_segeln_03",
+     "ronja_segeln_04",
+     "ronja_segeln_05",
+     "ronja_segeln_06",
+     "ronja_segeln_07"
+    ],
+    "loop": true
+   },
    "sitz": {
     "fps": 10,
     "frames": [
@@ -125,10 +146,21 @@
      "ronja_treffer_03"
     ],
     "loop": false
+   },
+   "wand": {
+    "fps": 10,
+    "frames": [
+     "ronja_wand_00",
+     "ronja_wand_01",
+     "ronja_wand_02",
+     "ronja_wand_03"
+    ],
+    "loop": true
    }
   },
   "atlas": [
-   "ronja_0.json"
+   "ronja_0.json",
+   "ronja_1.json"
   ],
   "frameSize": 256
  },
@@ -212,6 +244,20 @@
     ],
     "loop": true
    },
+   "segeln": {
+    "fps": 12,
+    "frames": [
+     "ronjaWeste_segeln_00",
+     "ronjaWeste_segeln_01",
+     "ronjaWeste_segeln_02",
+     "ronjaWeste_segeln_03",
+     "ronjaWeste_segeln_04",
+     "ronjaWeste_segeln_05",
+     "ronjaWeste_segeln_06",
+     "ronjaWeste_segeln_07"
+    ],
+    "loop": true
+   },
    "sitz": {
     "fps": 10,
     "frames": [
@@ -249,10 +295,21 @@
      "ronjaWeste_treffer_03"
     ],
     "loop": false
+   },
+   "wand": {
+    "fps": 10,
+    "frames": [
+     "ronjaWeste_wand_00",
+     "ronjaWeste_wand_01",
+     "ronjaWeste_wand_02",
+     "ronjaWeste_wand_03"
+    ],
+    "loop": true
    }
   },
   "atlas": [
-   "ronjaWeste_0.json"
+   "ronjaWeste_0.json",
+   "ronjaWeste_1.json"
   ],
   "frameSize": 256
  },
@@ -878,6 +935,32 @@
     "plattform_berge_5"
    ]
   },
+  "schneeball": {
+   "atlas": "schneeball_0.json",
+   "fps": 10,
+   "frames": [
+    "schneeball_0",
+    "schneeball_1",
+    "schneeball_2",
+    "schneeball_3",
+    "schneeball_4",
+    "schneeball_5",
+    "schneeball_6",
+    "schneeball_7"
+   ]
+  },
+  "schneeball_ko": {
+   "atlas": "schneeball_0.json",
+   "fps": 10,
+   "frames": [
+    "schneeball_ko_0",
+    "schneeball_ko_1",
+    "schneeball_ko_2",
+    "schneeball_ko_3",
+    "schneeball_ko_4",
+    "schneeball_ko_5"
+   ]
+  },
   "sofa": {
    "atlas": "objekte_0.json",
    "fps": 1,
@@ -1088,6 +1171,8 @@
     "rand_links_tief": "boden/bach_rand_links_tief.webp",
     "rand_rechts": "boden/bach_rand_rechts.webp",
     "rand_rechts_tief": "boden/bach_rand_rechts_tief.webp",
+    "strom_vor": "boden/bach_strom_vor.webp",
+    "strom_zurueck": "boden/bach_strom_zurueck.webp",
     "wasser": "boden/wasser.webp"
    }
   },

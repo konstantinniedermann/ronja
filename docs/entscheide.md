@@ -110,6 +110,13 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Die Leistung wird getrennt von den übrigen Browsertests gemessen, die Grenze bleibt bei 8 ms.
 - Gegen eine fremde Adresse (`RONJA_URL`) laufen nur die Tests, die etwas über diese Adresse aussagen: Menüs, Levels, Weggehen nach dem Ziel, CSP, Aussetzer beim Laden, Ladegrösse, Leistung. Die übrigen nennt `npm run e2e` am Schluss als übersprungen.
 
+## Ausbau: Grafik
+- Neue Bewegungen von Ronja liegen auf einer eigenen Atlasseite (`ronja_1`, `ronjaWeste_1`), damit die früheren Bilder Byte für Byte gleich bleiben. Der Schneeball hat einen eigenen Atlas, weil ihn nur die Berge brauchen.
+- Beim Segeln sind die Ohren leicht gestreckt und der Kopf stärker zur Kamera gedreht, damit beide Ohren als Flügel zu sehen sind.
+- In `wand` liegen die Pfoten 30 px rechts der Mitte an, dort endet Ronjas Trefferfläche.
+- Der Schneeball dreht sich, sein Gesicht bleibt aufrecht: So ist es im Rollen lesbar.
+- Im Kapitelbild am Bach trägt Yuki ihre eigene Schwimmweste und bringt Ronja eine zweite, wie im Level.
+
 ## Letzte Bildrunde
 - Senken und Wasser haben eine helle Rückwand, Abgründe bleiben dunkel.
 - Steht Ronja oder ein nahes Kissen vor der Anzeige oben, scheint diese durch und liegt dahinter. Der Pause-Knopf bleibt immer deutlich. Punktetexte bleiben unter der Anzeige, auch wenn sie dann kurz vor Ronja stehen.

@@ -16,12 +16,14 @@ WELTEN = ("haus", "garten", "wald", "bach", "dorf", "berge")
 SPRITES = (
     "waschmaschine tumbler geschirrspueler backofen waschmaschine_ko tumbler_ko geschirrspueler_ko backofen_ko "
     "backofen_warnung backofen_aktiv geschirrspueler_aktiv knochen kissen checkpoint checkpoint_umarmt ziel ziel_umarmt "
-    "sofa sofa_garten plattform plattform_bach decke"
+    "sofa sofa_garten plattform plattform_bach decke schneeball schneeball_ko"
 ).split()
 UI = "herz herz_leer knochen kissen kissen_leer stern stern_leer pause ton_an ton_aus".split()
 KACHELN = "boden boden_oben einweg wasser eis rand_links rand_rechts rand_links_tief rand_rechts_tief".split()
+STROM = ("strom_vor", "strom_zurueck")  # nur am Bach
 BUDGET_WELT = 8 * 1024 * 1024
 BUDGET_TITEL = 1 * 1024 * 1024  # Titelhintergrund, Ronja darauf, erstes Geschichtsbild, Garten-Ebenen und Symbole
+BUDGET_AUSBAU = 3_000_000  # alles, was der Ausbau «Ronja lernt dazu» an Dateien mitbringt
 LUECKEN = ("haus", "garten", "wald", "dorf", "berge")  # Welten mit Bodenlücken ohne Wasser
 
 fehler = []
@@ -181,6 +183,43 @@ def aufstellung(name, bild, kanten, groesse):
     pruefe(h - 4 <= oben <= h + hoch, f"{bild}: {oben:.0f} px hoch, SIZE {h}")
 
 
+def neue_bewegungen():
+    """Segeln und Wandsprung in beiden Ronja-Atlanten. Gibt die Dateien ihrer eigenen Seiten zurück."""
+    m = json.loads((ASSETS / "teile" / "ronja.json").read_text())
+    dateien = set()
+    for hund in ("ronja", "ronjaWeste"):
+        def kanten(anim):
+            """Links, rechts, unten, oben jedes Bilds in Weltpixeln ab Bildmitte und Standlinie."""
+            aus = []
+            for f in m[hund]["anims"][anim]["frames"]:
+                seite = next((p for p in m[hund]["atlas"] if f in json.loads((ASSETS / p).read_text())["frames"]), None)
+                if seite is None:
+                    fehler.append(f"{hund}: {f} fehlt im Atlas")
+                    continue
+                if anim in ("segeln", "wand"):
+                    dateien.update((seite, seite.replace(".json", ".webp")))
+                d = json.loads((ASSETS / seite).read_text())["frames"][f]
+                q, g = d["spriteSourceSize"], d["sourceSize"]
+                pruefe(g == {"w": 256, "h": 256}, f"{f}: Grösse")
+                pruefe(q["x"] > 0 and q["y"] > 0 and q["x"] + q["w"] < 256 and q["y"] + q["h"] < 256, f"{f}: am Bildrand abgeschnitten")
+                aus.append(((q["x"] - 128) / 2, (q["x"] + q["w"] - 128) / 2, (240 - q["y"] - q["h"]) / 2, (240 - q["y"]) / 2))
+            return aus
+
+        for anim, n in (("segeln", 8), ("wand", 4)):
+            a = m[hund]["anims"].get(anim, {"frames": [], "loop": False})
+            pruefe(len(a["frames"]) == n and a["loop"], f"{hund}: {anim} braucht {n} Bilder in Schleife")
+        if not all(a in m[hund]["anims"] for a in ("segeln", "wand")):
+            continue
+        # Ausgestreckt: jedes Bild deutlich breiter und flacher als jedes Bild im Fall
+        segeln, fall = ([(r - l) / (o - u) for l, r, u, o in kanten(a)] for a in ("segeln", "fall"))
+        pruefe(min(segeln) > 1.35 * max(fall), f"{hund}: Umriss beim Segeln ({min(segeln):.2f}) zu nah am Fall ({max(fall):.2f})")
+        for l, r, u, o in kanten("wand"):
+            pruefe(27 <= r <= 33, f"{hund}: Pfoten bei {r:.0f} px, die Wand steht bei 30")
+            pruefe(-6 <= u <= 2, f"{hund}: hängt {u:.0f} px neben der Standlinie")
+        print(f"{hund:24} Breite zu Höhe: Segeln ab {min(segeln):.2f}, Fall bis {max(fall):.2f}")
+    return dateien
+
+
 def main():
     groesse = masse()
     m = json.loads((ASSETS / "teile" / "welt.json").read_text())
@@ -220,6 +259,10 @@ def main():
     dateien.update(ronja)
     for p in m["story"]:
         pruefe(oeffne(p).size == (1600, 900), f"{p}: Grösse")
+    kapitel = m.get("kapitel", {})
+    pruefe(sorted(kapitel) == list("12345"), "Kapitel: fünf Bilder für die Levels 1 bis 5")
+    for p in kapitel.values():
+        pruefe(oeffne(p).size == (1600, 900), f"{p}: Grösse")
     for welt in WELTEN:
         pruefe(oeffne(m["orte"][welt]).size == (384, 384), f"Vorschaubild {welt}: Grösse")
         w = m["worlds"][welt]
@@ -244,12 +287,23 @@ def main():
             else:
                 pruefe(im.size == (384, 96), f"{welt} {art}: Grösse")
                 nahtlos(w["tiles"][art], im)
+        for art in STROM:
+            pruefe((art in w["tiles"]) == (welt == "bach"), f"{welt}: Kachel {art} fehlt oder ist überflüssig")
+            if art in w["tiles"]:
+                im = oeffne(w["tiles"][art])
+                pruefe(im.size == (384, 96) and im.convert("RGBA").getchannel("A").getextrema()[0] == 255, f"{welt} {art}: Grösse oder Deckung")
+                nahtlos(w["tiles"][art], im)
         pruefe(len(w["deko"]) >= 6, f"{welt}: mindestens sechs Dekoteile")
         for d in w["deko"]:
             pruefe(d in m["sprites"], f"{welt}: {d} ohne Sprite")
 
     summe = sum((ASSETS / p).stat().st_size for p in dateien if (ASSETS / p).exists())
     titel = sum((ASSETS / p).stat().st_size for p in (m["titel"], *ronja, m["story"][0], *m["worlds"]["garten"]["layers"], *m["ui"].values()))
+    blatt = m["sprites"]["schneeball"]["atlas"]
+    neu = {*neue_bewegungen(), *kapitel.values(), blatt, blatt.replace(".json", ".webp"), *(m["worlds"]["bach"]["tiles"][a] for a in STROM)}
+    ausbau = sum((ASSETS / p).stat().st_size for p in neu)
+    pruefe(ausbau <= BUDGET_AUSBAU, f"Ausbau {ausbau / 1e6:.2f} MB, erlaubt sind 3 MB")
+    print(f"Ausbau                   {len(neu)} Dateien, {ausbau / 1e6:.2f} MB")
     pruefe(summe <= BUDGET_WELT, f"Weltbilder {summe / 1e6:.1f} MB, erlaubt sind 8 MB")
     pruefe(titel <= BUDGET_TITEL, f"Titelbild-Bestandteile {titel / 1e6:.1f} MB")
 

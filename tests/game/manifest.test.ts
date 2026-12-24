@@ -37,6 +37,7 @@ it('jede Bilddatei im Manifest existiert', () => {
     ...[m.titel, m.schlussGrund, m.karte].filter((d) => d !== undefined),
     ...Object.values(m.orte),
     ...m.story,
+    ...Object.values(m.kapitel ?? {}),
     ...Object.values(m.ui),
   ]
   expect(dateien.filter((d) => !existsSync(join(ORDNER, d)))).toEqual([])
@@ -51,6 +52,32 @@ it('jede Bildfolge steht in ihrem Atlas', () => {
 it.each(['ronja', 'ronjaWeste'] as const)('%s hat alle Bewegungen', (hund) => {
   for (const art of ['lauf', 'sprung', 'fall', 'pirouette', 'sitz', 'schmusen', 'treffer'] as const)
     expect(hatBilder(m[hund].atlas, m[hund].anims[art].frames), art).toBe(true)
+  for (const [art, bilder] of [
+    ['segeln', 8],
+    ['wand', 4],
+  ] as const) {
+    const a = m[hund].anims[art]
+    expect(a?.frames, art).toHaveLength(bilder)
+    expect(a!.loop, art).toBe(true)
+    expect(hatBilder(m[hund].atlas, a!.frames), art).toBe(true)
+  }
+})
+
+it('der Schneeball rollt in acht Bildern und zerplatzt', () => {
+  expect(m.sprites.schneeball?.frames).toHaveLength(8)
+  expect(m.sprites).toHaveProperty('schneeball_ko')
+})
+
+it('der Bach hat Kacheln für beide Strömungen, sonst keine Welt', () => {
+  for (const [name, welt] of Object.entries(m.worlds))
+    for (const art of ['strom_vor', 'strom_zurueck'] as const)
+      expect(Boolean(welt.tiles[art]), `${name} ${art}`).toBe(name === 'bach')
+  expect(m.worlds.bach.tiles.strom_vor).not.toBe(m.worlds.bach.tiles.strom_zurueck)
+})
+
+it('vor den Levels 1 bis 5 steht je ein eigenes Kapitelbild', () => {
+  expect(Object.keys(m.kapitel ?? {})).toEqual(['1', '2', '3', '4', '5'])
+  expect(new Set(Object.values(m.kapitel!)).size).toBe(5)
 })
 
 it('die Menüs haben Fensterbild, Gäste und alle Symbole', () => {
