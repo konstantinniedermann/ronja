@@ -34,6 +34,9 @@ function laufe(name, browser, weitere) {
       console.log(`${name}: ${code === 0 && kurz ? kurz : text}`)
       const weg = [...text.matchAll(/^ +- +\d+ (.*)$/gm)].map((m) => `  übersprungen: ${m[1]}`)
       if (code === 0 && weg.length) console.log(weg.join('\n'))
+      // Was die Leistungsprüfung gemessen hat, auch wenn sie bestanden ist.
+      const werte = code === 0 && text.match(/^(.*Median .*|Speicher: .*)$/gm)
+      if (werte) console.log(werte.map((w) => `  ${w}`).join('\n'))
       fertig(code === 0)
     }),
   )
