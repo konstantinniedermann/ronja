@@ -11,6 +11,8 @@ import { TINTE } from './stift'
 /** Sekunden */
 export const DAUER = 4.2
 const NACH_TIPP = 0.5
+/** So lange steht eine Meldung mindestens, sonst kommt sie nach dem Hinweis, der sie verdrängt, nochmals. */
+const GELESEN = 2.2
 const INNEN = 20
 const SCHRIFT = 25
 const KLEINSTE = 19
@@ -26,7 +28,11 @@ export class Hinweisleiste {
   private gezeigt = ''
   private gesehen = 0
   private rest = 0
+  /** Kommt, sobald die Leiste frei ist */
+  private nachher: string | null = null
   private auf = 0
+  /** Der gezeigte Text stammt aus `melde`. */
+  private gemeldet = false
 
   constructor(
     szene: Phaser.Scene,
@@ -66,13 +72,27 @@ export class Hinweisleiste {
     if (this.gezeigt) this.setze(this.gezeigt)
   }
 
+  /** Eine Meldung aus dem Spiel statt aus dem Level. Sie löst den Hinweis ab, der gerade steht. */
+  melde(textKey: string): void {
+    this.nachher = textKey
+    this.rest = 0
+  }
+
   zeichne(s: SimState, a: Ansicht, zeit: number, dt: number): void {
     // Nach Rückkehr zum Checkpoint kommen Hinweise nochmals.
     const n = s.hintsDone.length
-    if (n > this.gesehen) this.zeige(this.level.hints[s.hintsDone[n - 1]!]!.textKey)
+    if (n > this.gesehen) {
+      if (this.gemeldet && this.rest > DAUER - GELESEN) this.nachher = this.gezeigt
+      this.zeige(this.level.hints[s.hintsDone[n - 1]!]!.textKey)
+    }
     this.gesehen = n
     const hilfe = this.stau.hilfe
     if (hilfe && (this.gezeigt !== hilfe || this.rest <= 0)) this.zeige(hilfe)
+    if (this.nachher && this.rest <= 0 && s.status !== 'wartet') {
+      this.zeige(this.nachher)
+      this.nachher = null
+      this.gemeldet = true
+    }
 
     const wartet = s.status === 'wartet' || hilfe !== null
     if (wartet) this.rest = NACH_TIPP
@@ -114,6 +134,7 @@ export class Hinweisleiste {
     this.setze(textKey)
     this.rest = DAUER
     this.auf = 0
+    this.gemeldet = false
   }
 
   /** Text einpassen: höchstens zwei ähnlich lange Zeilen, sonst kleinere Schrift. */

@@ -27,6 +27,7 @@ const ZUSATZ: Partial<Record<EntityKind, readonly string[]>> = {
   backofen: ['_ko', '_warnung', '_aktiv'],
   checkpoint: ['_umarmt'],
   ziel: ['_umarmt'],
+  schneeball: ['_ko'],
 }
 export const HUD_BILDER = [
   'herz',
@@ -46,7 +47,10 @@ export function variante(sprites: ManifestTeil['sprites'], name: string, welt: W
 /** Alle Figuren und Dinge, die in diesem Level vorkommen. */
 export function spriteNamen(level: LevelDef): string[] {
   const namen = new Set<string>([`hund_${GAST[level.id]}`])
+  if (level.lehrer) namen.add(`hund_${level.lehrer.name}`)
   for (const e of level.entities) {
+    // Den Aufwind zeichnet aufwind.ts selbst.
+    if (e.kind === 'wind') continue
     namen.add(e.kind)
     for (const z of ZUSATZ[e.kind] ?? []) namen.add(e.kind + z)
   }

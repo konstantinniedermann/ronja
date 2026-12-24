@@ -22,6 +22,7 @@ export const HINWEISE: Record<string, string> = {
   gegenstrom: 'Gegen den Strom: Spring früher ab!',
   wandsprung: 'An der Wand tippen: Ronja stösst sich ab!',
   schneeball: 'Ein Schneeball! Nicht stehen bleiben!',
+  blase: 'Die Rettungsblase hilft dir bis zum nächsten Menschen!',
 }
 
 /** Anzeige während des Spiels. */

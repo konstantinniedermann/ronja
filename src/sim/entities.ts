@@ -248,7 +248,7 @@ export function pruefeBlase(n: SimState): void {
 }
 
 /** Nummer eines Kissens von links, ab 0. */
-const kissenNummer = (level: LevelDef, i: number): number => {
+export const kissenNummer = (level: LevelDef, i: number): number => {
   const { x } = level.entities[i]!
   return level.entities.filter((e, k) => e.kind === 'kissen' && (e.x < x || (e.x === x && k < i))).length
 }

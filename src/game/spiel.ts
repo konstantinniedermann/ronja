@@ -1,6 +1,7 @@
 // Spielszene: rechnet die Simulation in festen Schritten und zeichnet den Zustand dazwischen.
 import Phaser from 'phaser'
 import { TILE } from '../sim/constants'
+import { kachel } from '../sim/entities'
 import { continueRun, createSim, step, toResult } from '../sim/sim'
 import { PUNKTE } from '../shared/score'
 import { SPIEL } from '../ui/texte'
@@ -17,6 +18,7 @@ import { hudMasse, vorAnzeige, type HudMasse, type Notch } from './masse'
 import type { Messung } from './messung'
 import { FERN, naehe, type Naehe } from './naehe'
 import { Objekte } from './objekte'
+import { Rettungsblase } from './rettungsblase'
 import { RonjaBild } from './ronja'
 import { SCHRIFT, schriftAnlegen } from './schrift'
 import { Stau } from './stau'
@@ -30,6 +32,8 @@ export interface Auftrag {
   lade: () => Promise<LevelDef>
   /** Test: feste Tastenfolge statt Eingabe */
   band: boolean[] | null
+  /** Kissen früherer Läufe, 0 bis 2 von links */
+  gefunden: readonly number[]
 }
 
 /** Was die Szene von aussen braucht und mit main.ts teilt. */
@@ -68,6 +72,8 @@ const RONJA_HOCH = 100
 const NAH_HOCH = 105
 const BUNT = [0xff5d73, 0xffd93d, 0x5ec8f2, 0x7ed36a, 0xc58bf2]
 const GOLD = 0xffd93d
+/** Abstand der Spritzer und Staubwolken unter den Pfoten in Sekunden */
+const SPUR_TAKT = 0.09
 
 export class SpielSzene extends Phaser.Scene {
   private phase: Phase = 'laden'
@@ -93,6 +99,9 @@ export class SpielSzene extends Phaser.Scene {
   private herzTakt = 0
   private gehuepft = false
   private amZiel = false
+  /** Die Rettungsblase wird in jedem Lauf nur einmal erklärt. */
+  private blaseErklaert = false
+  private spurTakt = 0
 
   private a: Ansicht = berechneAnsicht(844, 390, 1)
   private readonly kam: Kamera
@@ -105,6 +114,7 @@ export class SpielSzene extends Phaser.Scene {
   private welt!: Welt
   private objekte!: Objekte
   private ronja!: RonjaBild
+  private huelle!: Rettungsblase
   private fx!: Effekte
   private hud!: Hud
   private masse!: HudMasse
@@ -129,7 +139,7 @@ export class SpielSzene extends Phaser.Scene {
     this.phase = 'laden'
     this.pausiert = false
     this.danach = null
-    this.amZiel = false
+    this.amZiel = this.blaseErklaert = false
     this.vorneKam = null
     this.nah = FERN
     this.seitZiel = -1
@@ -180,9 +190,10 @@ export class SpielSzene extends Phaser.Scene {
   private stelleAuf(): void {
     const { level, kunst } = this
     this.fx = new Effekte(this)
-    this.welt = new Welt(this, level, kunst, !this.u.ruhig())
-    this.objekte = new Objekte(this, level, kunst, this.fx, this.u.ruhig())
-    this.ronja = new RonjaBild(this, level, kunst)
+    this.welt = new Welt(this, level, kunst, this.u.ruhig())
+    this.objekte = new Objekte(this, level, kunst, this.fx, this.u.ruhig(), this.auftrag!.gefunden)
+    this.ronja = new RonjaBild(this, level, kunst, this.u.ruhig())
+    this.huelle = new Rettungsblase(this, this.u.ruhig())
     this.hud = new Hud(this, kunst)
     this.countdown = this.add
       .bitmapText(0, 0, SCHRIFT, '', 150)
@@ -283,6 +294,8 @@ export class SpielSzene extends Phaser.Scene {
     this.erscheine()
     this.setzeFort()
     this.anlauf = 0
+    // Beim dritten verlorenen Herz bringt schon der Neubeginn die Rettungsblase mit.
+    for (const e of this.neu.events) this.melde(e, 0)
   }
   groesseGeaendert(): void {
     this.neueGroesse = true
@@ -418,8 +431,7 @@ export class SpielSzene extends Phaser.Scene {
     for (const e of s.events) if (e.type === 'ko') kos++
     for (const e of s.events) {
       if (e.type === 'ko') kos--
-      this.zeigeEreignis(e, s.chain - kos)
-      this.u.cb.onEvent(e)
+      this.melde(e, s.chain - kos)
       // Ab der Berührung ändert sich nichts mehr am Resultat; wer jetzt geht, behält es.
       if (e.type === 'ziel') this.u.cb.onZiel(toResult(s, this.level))
     }
@@ -434,6 +446,11 @@ export class SpielSzene extends Phaser.Scene {
       this.danach = s
       this.neu = this.alt
     }
+  }
+
+  private melde(e: SimEvent, kette: number): void {
+    this.zeigeEreignis(e, kette)
+    this.u.cb.onEvent(e)
   }
 
   private beende(): void {
@@ -543,20 +560,26 @@ export class SpielSzene extends Phaser.Scene {
         break
       case 'treffer':
         ronja.stosse(-0.3)
-        ronja.blinke(true)
+        // In der Rettungsblase kostet es kein Herz: Sie wackelt, sonst erschrickt niemand.
+        ronja.blinke(!this.alt.blase)
+        if (this.alt.blase) this.huelle.stosse(-0.3)
         fx.streue(F.stern, 7, e.x + 16, e.y - 30, {
           tempo: 230,
           dauer: 0.5,
           gross: 0.36,
           farben: [0xffffff, 0xff9a8a],
         })
-        this.schreck.setAlpha(0.85)
-        this.kam.wackle(9)
+        if (!this.alt.blase) this.schreck.setAlpha(0.85)
+        this.kam.wackle(this.alt.blase ? 4 : 9)
         this.halt = HALT_TREFFER
         break
       case 'checkpoint':
       case 'ziel':
         ronja.blinke(false)
+        if (this.alt.blase) {
+          this.huelle.platze()
+          fx.streue(F.tropfen, 12, e.x, e.y - 34, { tempo: 300, g: 500, dauer: 0.55, gross: 0.32, um: 40 })
+        }
         // Alles Weitere erst, wenn sie in den Armen ist: zeigeKontakt.
         hud.unterwegs.herzen = this.neu.hearts - this.alt.hearts
         break
@@ -587,6 +610,52 @@ export class SpielSzene extends Phaser.Scene {
           this.phase = 'sturz'
           this.blende.schliesse(ZU)
         }
+        break
+      }
+      case 'segeln':
+        ronja.stosse(-0.14)
+        fx.streue(F.staub, 5, e.x, e.y - 8, {
+          winkel: Math.PI / 2,
+          weite: 2,
+          tempo: 130,
+          dauer: 0.4,
+          gross: 0.3,
+        })
+        break
+      case 'wandsprung': {
+        this.gehuepft = true
+        ronja.stosse(0.22)
+        // Der neue Zustand schaut schon weg, die Wand war davor.
+        const seite = this.alt.richtung
+        fx.staub(e.x + seite * 28, e.y - 14, 6, seite > 0 ? Math.PI : 0, 150)
+        break
+      }
+      case 'schneeball':
+        fx.streue(F.schnee, 8, x - 20, y - 10, { tempo: 190, g: 500, dauer: 0.6, gross: 0.45, um: 24 })
+        this.kam.wackle(4)
+        break
+      case 'blase':
+        this.huelle.stosse(0.3)
+        fx.streue(F.funke, 10, e.x, e.y - 34, { tempo: 170, dauer: 0.7, gross: 0.5 })
+        // Die Blase schützt und ist gut zu sehen, da braucht Ronja nicht zu blinken.
+        ronja.blinke(false)
+        if (!this.blaseErklaert) this.hinweise.melde('blase')
+        this.blaseErklaert = true
+        break
+      case 'gerettet': {
+        // Kein Sturz: keine Blende, kein Schreck. Sie schnellt in der Blase wieder hoch.
+        const nass = this.nass(e.x)
+        this.huelle.stosse(0.34)
+        ronja.stosse(0.2)
+        const oben = nass ?? this.kam.y + this.a.hoehe - 16
+        fx.streue(nass === null ? F.funke : F.tropfen, 12, e.x, oben, {
+          weite: 1.4,
+          tempo: 380,
+          g: 900,
+          dauer: 0.7,
+          gross: 0.4,
+          um: 20,
+        })
         break
       }
       case 'leer':
@@ -648,8 +717,11 @@ export class SpielSzene extends Phaser.Scene {
     this.fahreHeran(dt)
 
     this.welt.zeichne(a, kam, this.nah.k, this.zeit, dt)
-    this.objekte.zeichne(alt, neu, t, kam.x, a, this.zeit, dt)
+    this.objekte.zeichne(alt, neu, t, kam.x, this.masse.anzeige.links, a, this.zeit, dt)
     this.ronja.zeichne(neu, x, y, t, this.zeit, dt)
+    const imLauf = this.phase === 'laeuft' && (neu.status === 'laeuft' || neu.status === 'wartet')
+    this.huelle.zeichne(neu.blase && imLauf, x, y, this.zeit, dt)
+    if (imLauf) this.streueSpur(x, y, dt)
     const { nah } = this
     const oben = kam.y + nah.y + this.masse.anzeige.unten / nah.k
     this.fx.bewege(dt, { x, oben: y - RONJA_HOCH }, oben)
@@ -662,6 +734,29 @@ export class SpielSzene extends Phaser.Scene {
     const rot = this.schreck
     rot.setVisible(rot.alpha > 0.02)
     if (rot.visible) rot.alpha *= Math.exp(-dt * 4)
+  }
+
+  /** Spritzer beim Lauf durch die Strömung, Staub beim Rutschen an der Wand. */
+  private streueSpur(x: number, y: number, dt: number): void {
+    this.spurTakt -= dt
+    if (this.spurTakt > 0) return
+    this.spurTakt = SPUR_TAKT
+    const { player, wand, richtung } = this.neu
+    if (wand) this.fx.staub(x + richtung * 29, y - 44, 1, -Math.PI / 2, 60)
+    else if (player.onGround && player.vx !== 0 && this.inStroemung(x, y))
+      this.fx.streue(F.tropfen, 2, x - 14, y, {
+        winkel: -Math.PI / 2 - 0.4,
+        weite: 1.2,
+        tempo: 190,
+        g: 700,
+        dauer: 0.4,
+        gross: 0.2,
+        um: 16,
+      })
+  }
+  private inStroemung(x: number, y: number): boolean {
+    const k = kachel(this.level, Math.round(y / TILE), Math.floor(x / TILE))
+    return k === 'strom_vor' || k === 'strom_zurueck'
   }
 
   private stehtVorAnzeige(x: number, y: number): boolean {

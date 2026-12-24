@@ -14,7 +14,11 @@ export const F = {
   blatt: '6',
   schnee: '7',
   dampf: '8',
+  flocke: '9',
 } as const
+
+/** Feinheit des Bogens über Ronja */
+export const SEGEL_STUFEN = 25
 
 const FX_ZEICHNER: ((s: Stift) => void)[] = [
   (s) => oval(s, 32, 32, 24, 22, '#fff8ea', 4, 0),
@@ -62,6 +66,17 @@ const FX_ZEICHNER: ((s: Stift) => void)[] = [
     s.arc(40, 34, 15, 0, 7)
     s.arc(31, 22, 14, 0, 7)
     s.fill()
+  },
+  // Blauer Rand, damit sie auch vor Schnee zu sehen ist.
+  (s) => {
+    for (const [breite, farbe] of [
+      [15, '#5b8fc4'],
+      [7, '#ffffff'],
+    ] as const)
+      for (let i = 0; i < 3; i++) {
+        const [c, d] = [Math.cos((i * Math.PI) / 3) * 22, Math.sin((i * Math.PI) / 3) * 22]
+        strich(s, [32 - c, 32 - d, 32 + c, 32 + d], breite, farbe)
+      }
   },
 ]
 
@@ -170,6 +185,177 @@ export function zeichenAnlegen(t: Phaser.Textures.TextureManager): void {
     s.fillRect(0, 0, 32, 96)
     s.fillStyle = TINTE
     s.fillRect(0, 0, 5, 96)
+  })
+  // Aufwind: Säule mit weichen Seiten, oben verweht. Die Seiten sind je 60 breit, die Mitte lässt sich dehnen.
+  bogen(t, 'aufwind', 180, 576, 1, (s) => {
+    const hoch = s.createLinearGradient(0, 0, 0, 576)
+    hoch.addColorStop(0, 'rgba(255,255,255,0)')
+    hoch.addColorStop(0.3, 'rgba(240,250,255,.42)')
+    hoch.addColorStop(1, 'rgba(225,244,255,.66)')
+    s.fillStyle = hoch
+    s.fillRect(0, 0, 180, 576)
+    s.globalCompositeOperation = 'destination-in'
+    const quer = s.createLinearGradient(0, 0, 180, 0)
+    quer.addColorStop(0, 'rgba(0,0,0,0)')
+    quer.addColorStop(0.3, 'rgba(0,0,0,1)')
+    quer.addColorStop(0.7, 'rgba(0,0,0,1)')
+    quer.addColorStop(1, 'rgba(0,0,0,0)')
+    s.fillStyle = quer
+    s.fillRect(0, 0, 180, 576)
+  })
+  // Geschwungener Pfeil nach oben, wie die Pfeile in den Strömungskacheln
+  bogen(t, 'windpfeil', 64, 128, 1, (s) => {
+    const pfad = () => {
+      s.beginPath()
+      s.moveTo(30, 118)
+      s.bezierCurveTo(14, 92, 46, 76, 32, 46)
+    }
+    pfad()
+    s.lineWidth = 17
+    s.strokeStyle = TINTE
+    s.stroke()
+    s.beginPath()
+    s.moveTo(32, 8)
+    s.lineTo(54, 48)
+    s.lineTo(10, 48)
+    s.closePath()
+    fuelle(s, '#fff', 6)
+    pfad()
+    s.lineWidth = 9
+    s.strokeStyle = '#fff'
+    s.stroke()
+  })
+  // Glanz auf der Strömung, waagrecht nahtlos
+  bogen(t, 'stromglanz', 384, 48, 1, (s) => {
+    for (const [x, y, b, a] of [
+      [18, 12, 54, 0.95],
+      [120, 30, 38, 0.8],
+      [206, 10, 64, 0.95],
+      [306, 26, 46, 0.8],
+    ] as const) {
+      s.beginPath()
+      s.moveTo(x, y)
+      s.quadraticCurveTo(x + b / 2, y - 7, x + b, y)
+      s.lineWidth = 5
+      s.strokeStyle = `rgba(255,255,255,${a})`
+      s.stroke()
+    }
+  })
+  // 0: Kiesufer, Land links, Kachelkante bei x = 32. Farben und Kiesel wie in den Bodenkacheln am Bach.
+  // 1: Gischt, wo zwei Strömungen aufeinandertreffen.
+  bogen(t, 'stromufer', 128, 96, 2, (s, _t, i) => {
+    if (i === 0) {
+      const rand = '#291c19'
+      const boeschung = () => {
+        s.moveTo(50, 2)
+        s.bezierCurveTo(64, 6, 62, 24, 78, 34)
+        s.bezierCurveTo(88, 41, 96, 47, 108, 50)
+      }
+      // Schaum am Wasser, nur bis zum Grund
+      s.save()
+      s.beginPath()
+      s.rect(32, 3, 96, 41)
+      s.clip()
+      s.beginPath()
+      boeschung()
+      s.lineWidth = 15
+      s.strokeStyle = '#fff'
+      s.stroke()
+      s.restore()
+      s.beginPath()
+      boeschung()
+      s.lineTo(100, 57)
+      s.lineTo(32, 57)
+      s.lineTo(32, 2)
+      s.closePath()
+      s.fillStyle = '#b79e74'
+      s.fill()
+      // Heller Sand oben läuft zum Wasser hin aus.
+      s.beginPath()
+      s.moveTo(32, 3)
+      s.lineTo(50, 3)
+      s.quadraticCurveTo(60, 7, 62, 18)
+      s.lineTo(52, 25)
+      s.lineTo(44, 21)
+      s.lineTo(32, 24)
+      s.closePath()
+      s.fillStyle = '#e4dfc6'
+      s.fill()
+      strich(s, [32, 24, 44, 21, 52, 25, 62, 18], 3, rand)
+      strich(s, [32, 1, 50, 1], 3, rand)
+      s.beginPath()
+      boeschung()
+      s.lineWidth = 4
+      s.strokeStyle = rand
+      s.stroke()
+      // Kiesel. Die am linken Rand verdecken Steine, die an der Kachelkante abgeschnitten sind.
+      for (const [x, y, rx, ry, farbe] of [
+        [30, 15, 12, 8, '#9aa298'],
+        [52, 15, 9, 7, '#f4eddd'],
+        [66, 31, 9, 6, '#8d8485'],
+        [84, 45, 8, 5, '#e0d8c4'],
+        [22, 58, 18, 12, '#9aa298'],
+        [42, 66, 19, 13, '#8d8485'],
+        [24, 76, 12, 8, '#e0d8c4'],
+      ] as const) {
+        s.beginPath()
+        s.ellipse(x, y, rx, ry, -0.15, 0, 7)
+        fuelle(s, farbe, 2, rand)
+      }
+      return
+    }
+    for (const [linie, mehr] of [
+      [5, 0],
+      [0, -1],
+    ] as const)
+      for (const [x, y, r] of [
+        [46, 27, 13],
+        [64, 17, 14],
+        [82, 27, 13],
+        [64, 34, 14],
+      ] as const)
+        oval(s, x, y, r + mehr, r + mehr, '#fff', linie)
+  })
+  bogen(t, 'rettungsblase', 304, 304, 1, (s) => {
+    const g = s.createRadialGradient(152, 152, 60, 152, 152, 142)
+    g.addColorStop(0, 'rgba(190,235,255,.08)')
+    g.addColorStop(0.75, 'rgba(170,225,255,.24)')
+    g.addColorStop(1, 'rgba(255,190,225,.6)')
+    s.beginPath()
+    s.arc(152, 152, 140, 0, 7)
+    s.fillStyle = g
+    s.fill()
+    s.lineWidth = 12
+    s.strokeStyle = '#3f78a8'
+    s.stroke()
+    s.lineWidth = 6
+    s.strokeStyle = '#fff'
+    s.stroke()
+    for (const [von, bis, breite] of [
+      [3.45, 4.2, 15],
+      [4.36, 4.48, 15],
+      [0.5, 0.95, 9],
+    ] as const) {
+      s.beginPath()
+      s.arc(152, 152, 116, von, bis)
+      s.lineWidth = breite
+      s.strokeStyle = 'rgba(255,255,255,.92)'
+      s.stroke()
+    }
+  })
+  // Restliche Segelzeit: Bild 0 leer, das letzte voll. Der Bogen nimmt von rechts nach links ab.
+  bogen(t, 'segelbogen', 160, 80, SEGEL_STUFEN + 1, (s, _t, i) => {
+    const [von, bis] = [Math.PI * 1.2, Math.PI * 1.8]
+    const linie = (ende: number, breite: number, farbe: string) => {
+      s.beginPath()
+      s.arc(80, 100, 76, von, ende)
+      s.lineWidth = breite
+      s.strokeStyle = farbe
+      s.stroke()
+    }
+    linie(bis, 23, TINTE)
+    linie(bis, 13, '#fffdf6')
+    if (i > 0) linie(von + ((bis - von) * i) / SEGEL_STUFEN, 13, '#3fb4ee')
   })
   // Wellenkamm, waagrecht nahtlos
   bogen(t, 'welle', 192, 32, 1, (s) => {

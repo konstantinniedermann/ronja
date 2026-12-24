@@ -8,6 +8,7 @@ import {
   WASCHMASCHINE_FLUG,
   WASCHMASCHINE_TAKT,
 } from '../sim/constants'
+import { kissenNummer } from '../sim/entities'
 import { GAST, LETZTES_LEVEL, type EntityState, type LevelDef, type SimState } from '../shared/types'
 import type { Ansicht } from './ansicht'
 import { EBENE, type Effekte } from './effekte'
@@ -24,6 +25,16 @@ const RUETTELN = 26
 const DECKE = { start: -112, x: -20, hoch: 250, y: -32 }
 const KLAPPE_WARNT = 20
 const RAND = 320
+/** Schon in einem früheren Lauf gefunden: blass, aber weiter zu holen. */
+const BLASS = 0.45
+/** So weit rollt der Schneeball je Umdrehung. */
+const UMFANG = Math.PI * SIZE.schneeball[0]
+/** Das Warnschild vor dem Schneeball bleibt so weit vom linken Rand weg im Bild. */
+const SCHILD_RAND = 34
+/** Sekunden, die ein zerplatzter Schneeball liegen bleibt */
+const LIEGT = 1.3
+/** So nah freut sich der Lehrerhund über Ronja. */
+const LEHRER_NAH = 170
 
 interface Figur {
   i: number
@@ -45,6 +56,11 @@ interface Folgen {
   umarmt: Bildfolge
 }
 
+/** Der Aufwind hat kein Bild, ihn zeichnet aufwind.ts. */
+const LEERES_BILD: Bildfolge = { key: [FX], frame: [F.funke], fps: 1, loop: true }
+const LEER: Folgen = { ruhe: LEERES_BILD, aktiv: LEERES_BILD, warnung: LEERES_BILD, umarmt: LEERES_BILD }
+const SCHNEESPUR = { winkel: -2.5, weite: 1, tempo: 130, g: 420, dauer: 0.5, gross: 0.34, um: 8 }
+
 const TIEFE: Partial<Record<EntityState['kind'], number>> = {
   checkpoint: EBENE.mensch,
   ziel: EBENE.mensch,
@@ -52,7 +68,7 @@ const TIEFE: Partial<Record<EntityState['kind'], number>> = {
   plattform: EBENE.kachel + 0.5,
 }
 const GERAETE = new Set<string>(['waschmaschine', 'tumbler', 'geschirrspueler', 'backofen'])
-const MIT_SCHATTEN = new Set<string>([...GERAETE, 'checkpoint'])
+const MIT_SCHATTEN = new Set<string>([...GERAETE, 'checkpoint', 'schneeball'])
 
 export class Objekte {
   private readonly frei: Figur[] = []
@@ -68,17 +84,29 @@ export class Objekte {
   private puff = 0
   /** Sekunden seit Beginn der Flucht im letzten Level, -1 davor */
   private flucht = -1
+  /** Kissen aus früheren Läufen, Stelle in `level.entities` */
+  private readonly blass = new Set<number>()
+  private readonly lehrer: Phaser.GameObjects.Image | null = null
+  private readonly lehrerSchatten: Phaser.GameObjects.Image | null = null
+  private readonly lehrerFolge: Bildfolge | null = null
+  private readonly haufen: Phaser.GameObjects.Image
+  private haufenSeit = LIEGT
+  /** Linke Grenze für das Warnschild */
+  private links = 0
 
   constructor(
     private readonly szene: Phaser.Scene,
     private readonly level: LevelDef,
-    kunst: Kunst,
+    private readonly kunst: Kunst,
     private readonly fx: Effekte,
     /** Das Gerät wünscht wenig Bewegung: Im Finale blendet alles über, nichts hüpft oder pendelt. */
     private readonly ruhig: boolean,
+    /** Nummern der Kissen, die dieser Spieler schon hat */
+    gefunden: readonly number[],
   ) {
     this.belegt = level.entities.map(() => null)
     this.folgen = level.entities.map(({ kind }) => {
+      if (kind === 'wind') return LEER
       const ruhe = kunst.sprite(kind)
       const mensch = kind === 'checkpoint' || kind === 'ziel'
       return {
@@ -91,6 +119,20 @@ export class Objekte {
     this.ziel = level.entities.find((e) => e.kind === 'ziel') ?? { x: -9999, y: 0 }
     this.gastFolge = kunst.sprite(`hund_${GAST[level.id]}`)
     this.gast = szene.add.image(0, 0, FX).setDepth(EBENE.mensch + 0.5)
+    level.entities.forEach((e, i) => {
+      if (e.kind === 'kissen' && gefunden.includes(kissenNummer(level, i))) this.blass.add(i)
+    })
+    this.haufen = szene.add.image(0, 0, FX).setDepth(EBENE.objekt).setScale(S).setVisible(false)
+    if (level.lehrer) {
+      const { name, x, y } = level.lehrer
+      this.lehrerFolge = kunst.sprite(`hund_${name}`)
+      this.lehrerSchatten = szene.add.image(0, 0, 'schatten', '0').setDepth(EBENE.schatten)
+      legeSchatten(this.lehrerSchatten, flaecheUnter(level, [], x, y, 30, 60), x, 0.62, 0.45)
+      this.lehrer = szene.add
+        .image(x, y, FX)
+        .setDepth(EBENE.mensch + 0.5)
+        .setScale(S)
+    }
     if (level.id === LETZTES_LEVEL) {
       this.decke = szene.add.image(this.ziel.x + DECKE.start, this.ziel.y, FX).setDepth(EBENE.mensch + 0.6)
       this.deckeFolge = kunst.sprite('decke')
@@ -109,7 +151,18 @@ export class Objekte {
     if (this.decke) this.flucht = 0
   }
 
-  zeichne(alt: SimState, neu: SimState, anteil: number, x: number, a: Ansicht, zeit: number, dt: number) {
+  /** `x`: linke Bildkante in der Welt, `frei`: so viel davon verdecken Notch oder Rand */
+  zeichne(
+    alt: SimState,
+    neu: SimState,
+    anteil: number,
+    x: number,
+    frei: number,
+    a: Ansicht,
+    zeit: number,
+    dt: number,
+  ) {
+    this.links = x + frei + SCHILD_RAND
     const mitte = x + a.breite / 2
     const weit = a.breite / 2 + RAND
     this.puff += dt
@@ -118,7 +171,9 @@ export class Objekte {
     if (puffen) this.puff = 0
     for (let i = 0; i < neu.entities.length; i++) {
       const e = neu.entities[i]!
+      if (e.kind === 'wind') continue
       let f = this.belegt[i]!
+      if (f && !e.alive && e.kind === 'schneeball') this.zerplatze(e)
       if (!e.alive || Math.abs(e.x - mitte) > weit) {
         if (f) this.gibFrei(i, f)
         continue
@@ -138,6 +193,43 @@ export class Objekte {
       this.stelle(f, e, ex, ey, neu, anteil, zeit + i * 0.37, puffen)
     }
     this.zeichneGast(mitte, weit, zeit, dt)
+    this.zeichneLehrer(mitte, weit, neu.player.x, zeit)
+    this.zeichneHaufen(dt)
+  }
+
+  /** Getroffen oder am Ende seiner Bahn: Der Ball fällt zu einem Häufchen zusammen. */
+  private zerplatze(e: EntityState): void {
+    this.haufenSeit = 0
+    this.haufen.setPosition(e.x, e.y).setVisible(true)
+    const schnee = { tempo: 300, g: 700, dauer: 0.7, um: 30 }
+    this.fx.streue(F.schnee, 14, e.x, e.y - 48, { ...schnee, gross: 0.55 })
+    this.fx.streue(F.staub, 3, e.x, e.y - 50, { tempo: 170, dauer: 0.4, gross: 0.5, um: 30 })
+  }
+
+  private zeichneHaufen(dt: number): void {
+    const b = this.haufen
+    if (!b.visible) return
+    this.haufenSeit += dt
+    const t = this.haufenSeit
+    if (t >= LIEGT) return void b.setVisible(false)
+    const f = this.kunst.sprite('schneeball_ko')
+    zeigeBild(b, f, bildNummer(f, t))
+    const platsch = Math.cos(t * 22) * Math.exp(-t * 9) * 0.3
+    b.setScale(S * (1 + platsch), S * (1 - platsch)).setAlpha(Math.min(1, (LIEGT - t) * 4))
+  }
+
+  private zeichneLehrer(mitte: number, weit: number, ronjaX: number, zeit: number): void {
+    const b = this.lehrer
+    if (!b) return
+    const { x, y } = this.level.lehrer!
+    const da = Math.abs(x - mitte) < weit
+    b.setVisible(da)
+    this.lehrerSchatten!.setVisible(da)
+    if (!da) return
+    const huepft = !this.ruhig && Math.abs(ronjaX - x) < LEHRER_NAH
+    zeigeBild(b, this.lehrerFolge!, bildNummer(this.lehrerFolge!, zeit * (huepft ? 1.7 : 1)))
+    // Er schaut Ronja entgegen und dann nach.
+    b.setY(y - (huepft ? Math.abs(Math.sin(zeit * 8)) * 16 : 0)).setFlipX(ronjaX < x)
   }
 
   private nimm(i: number, e: EntityState): Figur {
@@ -160,7 +252,8 @@ export class Objekte {
     f.seit = 9
     f.wucht = 0
     const tiefe = TIEFE[e.kind] ?? EBENE.objekt
-    f.bild.setDepth(tiefe).setVisible(true).setAlpha(1).setRotation(0).setScale(S)
+    const alpha = this.blass.has(i) ? BLASS : 1
+    f.bild.setDepth(tiefe).setVisible(true).setAlpha(alpha).setRotation(0).setScale(S)
     f.ueber.setDepth(tiefe + 0.1).setVisible(false)
     f.schatten.setVisible(false)
     if (MIT_SCHATTEN.has(e.kind)) this.lege(f, e, e.x)
@@ -171,7 +264,9 @@ export class Objekte {
 
   private lege(f: Figur, e: EntityState, x: number): void {
     const breite = SIZE[e.kind][0]
-    const flaeche = flaecheUnter(this.level, [], x, this.level.entities[f.i]!.y, breite / 2, breite)
+    // Nur der Schneeball wechselt die Höhe, ohne zu hüpfen.
+    const boden = e.kind === 'schneeball' ? e.y : this.level.entities[f.i]!.y
+    const flaeche = flaecheUnter(this.level, [], x, boden, breite / 2, breite)
     legeSchatten(f.schatten, flaeche, x, (breite + 14) / 128, 0.45)
   }
 
@@ -221,6 +316,8 @@ export class Objekte {
     let dx = 0
     let dy = 0
     let warnt = 0
+    /** Bild der Folge; null: nach der Zeit */
+    let nr: number | null = null
 
     switch (e.kind) {
       case 'waschmaschine': {
@@ -281,9 +378,19 @@ export class Objekte {
       case 'kissen':
         dy = -6 + Math.sin(zeit * 2.6) * 5
         dreh = Math.sin(zeit * 1.7) * 0.08
-        if (puffen && Math.random() < 0.3)
+        if (puffen && !this.blass.has(f.i) && Math.random() < 0.3)
           this.fx.streue(F.funke, 1, x, y - 18, { tempo: 26, um: 24, dauer: 0.7, gross: 0.3 })
         break
+      case 'schneeball': {
+        const n = folge.frame.length
+        const weg = x - this.level.entities[f.i]!.x
+        nr = Math.floor((weg / UMFANG) * n) % n
+        if (e.phase !== 'aktiv') break
+        warnt = 1
+        dy = -Math.abs(Math.sin(weg * 0.035)) * 3
+        if (puffen) this.fx.streue(F.schnee, 2, x - 30, y - 6, SCHNEESPUR)
+        break
+      }
       case 'sofa': {
         const w = Math.sin(f.wucht * 14) * f.wucht * 0.2
         sy = 1 - w
@@ -318,7 +425,7 @@ export class Objekte {
     }
 
     const bild = folge === folgen.ruhe ? zeit : f.seit
-    zeigeBild(b, folge, folge.frame.length > 1 ? bildNummer(folge, bild) : 0)
+    zeigeBild(b, folge, nr ?? (folge.frame.length > 1 ? bildNummer(folge, bild) : 0))
     b.setPosition(x + dx, y + dy)
       .setScale(S * sx, S * sy)
       .setRotation(dreh)
@@ -329,7 +436,10 @@ export class Objekte {
       if (f.schild.texture.key !== 'achtung') f.schild.setTexture('achtung', '0')
       const h = SIZE[e.kind][1]
       f.schild
-        .setPosition(x + dx, y + dy - h * sy - 26 - Math.abs(Math.sin(zeit * 12)) * 5)
+        .setPosition(
+          e.kind === 'schneeball' ? Math.max(x, this.links) : x + dx,
+          y + dy - h * sy - 26 - Math.abs(Math.sin(zeit * 12)) * 5,
+        )
         .setScale(0.36 + 0.06 * Math.sin(zeit * 18))
     }
   }
