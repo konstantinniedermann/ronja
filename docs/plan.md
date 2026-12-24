@@ -15,7 +15,7 @@
 - Alle Pfade relativ (`base: './'`), das Spiel läuft unter `/ronja-jr/`.
 - `src/sim/`, `src/shared/`, `src/levels/` ohne Phaser, DOM, `Date`, `Math.random`.
 - Texte Hochdeutsch mit «ss», nur in `src/ui/texte.ts` und für den gemeinsamen Baustein in `src/gemeinsam/texte.ts`. Keine Emojis im Spiel.
-- `fotos/` nie committen, ausliefern oder hochladen. Zum Ansehen HEIC mit `sips -s format jpeg -Z 1400` ins Scratchpad umwandeln (braucht einen Lauf ohne Sandbox). Worktrees enthalten den Ordner nicht: `~/projekte/hobby/ronja/fotos/` direkt lesen.
+- `fotos/` nie committen, ausliefern oder hochladen. Zum Ansehen HEIC mit `sips -s format jpeg -Z 1400` ins Scratchpad umwandeln (braucht einen Lauf ohne Sandbox). Worktrees enthalten den Ordner nicht: `~/projekte/hobby/ronja-jr/fotos/` direkt lesen.
 - Titelbild ≤ 4 MB, gesamt ≤ 15 MB. Texturen höchstens 2048 × 2048.
 - Commit-Präfixe `feat:` `fix:` `docs:` `refactor:` `test:`. Push und Veröffentlichung erst in Task 10, dort freigegeben.
 - Langsame Prüfungen in unabhängige Teile zerlegen und gleichzeitig laufen lassen.
