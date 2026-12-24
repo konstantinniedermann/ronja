@@ -118,16 +118,25 @@ export interface SimState {
   kissen: number[]
   /** So viele Ticks kann Ronja in diesem Flug noch segeln. */
   segelRest: number
+  /** In diesem Flug schon gesegelt; das Ereignis kommt nur einmal. */
+  gesegelt: boolean
   /** Laufrichtung, nur nach einem Wandsprung -1 */
   richtung: 1 | -1
   /** Rutscht gerade an einer Wand. */
   wand: boolean
+  /** So viele Ticks lang geht der Wandsprung noch, nachdem Ronja unten von der Wand gerutscht ist. */
+  wandRest: number
+  /** Mit Rettungsblase: weiteste Wand, die sie nach links zurückwarf, und wie oft seither. */
+  wurfX: number
+  wuerfe: number
   /** Tempofaktor aus der Strömung, sonst 1 */
   schub: number
   /** Verlorene Herzen seit dem letzten Menschen */
   patzer: number
   /** Rettungsblase bis zum nächsten Menschen */
   blase: boolean
+  /** So viele Ticks lang meldet eine weitere Rettung nichts. */
+  rettungStill: number
 }
 export interface RunResult {
   level: LevelId

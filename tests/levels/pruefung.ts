@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { LEVELS } from '../../src/levels'
 import type { EntityKind, LevelDef, LevelId } from '../../src/shared/types'
-import { amCheckpoint, loese, solve, spieleBand, type BotTipp } from '../../src/sim/bot'
+import { amCheckpoint, loese, solve, spieleBand, vollesBand, type BotTipp } from '../../src/sim/bot'
 import { LEVEL_VORGABEN, ROWS, SIZE, TILE } from '../../src/sim/constants'
+import { fest, kachel } from '../../src/sim/entities'
 import { createSim, step } from '../../src/sim/sim'
 import { HINWEISE } from '../../src/ui/texte'
 
 /** Reichlich, weil GitHub-Rechner und ausgelastete Rechner einige Male langsamer sind. */
 const LANGE = 400_000
-const fest = (l: LevelDef, r: number, c: number) => l.tiles[r]![c] === 'boden' || l.tiles[r]![c] === 'eis'
 /** Zeile der obersten festen Kachel, ROWS bei einem Abgrund. */
 const oben = (l: LevelDef, c: number) => {
-  for (let r = 0; r < ROWS; r++) if (fest(l, r, c)) return r
+  for (let r = 0; r < ROWS; r++) if (fest(kachel(l, r, c))) return r
   return ROWS
 }
 
@@ -21,6 +21,8 @@ const oben = (l: LevelDef, c: number) => {
  */
 export function pruefeLevel(id: LevelId, teil: 'alles' | 'start' | 'abschnitte' = 'alles'): void {
   const level = LEVELS[id]
+  /** Der Pflichtweg muss ohne Fähigkeiten zu schaffen sein. */
+  const pflicht: LevelDef = { ...level, kann: [] }
   const vorgabe = LEVEL_VORGABEN[id]!
   const slack = id < 2 ? 4 : 2
   const alle = (...arten: EntityKind[]) => level.entities.filter((e) => arten.includes(e.kind))
@@ -104,11 +106,21 @@ export function pruefeLevel(id: LevelId, teil: 'alles' | 'start' | 'abschnitte' 
       it(
         'ist fehlerfrei zu schaffen',
         () => {
-          const loesung = loese(level, { noHit: true, slack })
+          const loesung = loese(pflicht, { noHit: true, slack })
           expect(loesung).not.toBeNull()
           pruefeVersatz(loesung!.tipps)
-          const ende = spieleBand(level, loesung!.band)
+          const ende = spieleBand(pflicht, loesung!.band)
           expect([ende.status, ende.noHit, ende.hearts]).toEqual(['ziel', true, 3])
+        },
+        LANGE,
+      )
+
+      // Dieses Band spielt der E2E-Lauf im Browser ab.
+      it.runIf(level.kann.length > 0)(
+        'hat auch mit seinen Fähigkeiten ein fehlerfreies Band',
+        () => {
+          const ende = spieleBand(level, vollesBand(level))
+          expect([ende.status, ende.noHit]).toEqual(['ziel', true])
         },
         LANGE,
       )
@@ -119,10 +131,10 @@ export function pruefeLevel(id: LevelId, teil: 'alles' | 'start' | 'abschnitte' 
       it.each(checkpoints.map((c, i) => [i + 1, c.id]))(
         'ist ab Checkpoint %i fehlerfrei zu schaffen',
         (_, fromCheckpoint) => {
-          const loesung = loese(level, { noHit: true, slack, fromCheckpoint })
+          const loesung = loese(pflicht, { noHit: true, slack, fromCheckpoint })
           expect(loesung).not.toBeNull()
           pruefeVersatz(loesung!.tipps)
-          const ende = spieleBand(level, loesung!.band, amCheckpoint(level, fromCheckpoint))
+          const ende = spieleBand(pflicht, loesung!.band, amCheckpoint(pflicht, fromCheckpoint))
           expect([ende.status, ende.noHit]).toEqual(['ziel', true])
         },
         LANGE,

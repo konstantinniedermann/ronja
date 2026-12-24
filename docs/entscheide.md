@@ -29,6 +29,18 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Nach einem Sturz kommen Hinweise hinter dem Checkpoint nochmals. Ein wartender Hinweis in der Luft gibt die Pirouette frei.
 - Vor einer Wand und beim Warten am Boden zeigt Ronja `sitz`; nach einem Treffer 20 Ticks `treffer`.
 - Links und rechts ausserhalb des Levels steht eine Wand.
+- Auch ein neuer Tipp nach der Pirouette segelt, solange er gehalten wird, aber erst nach den 6 Ticks, in denen er als nächster Sprung zählt. Loslassen und neu Ansetzen teilt die Segelzeit auf.
+- Im Aufwind gelten die 1800 px/s² als Zuwachs nach oben, ohne Schwerkraft; schnelles Fallen bremst er sofort auf das Segeltempo.
+- Mit der Rettungsblase geht jeder Sprung auf volle Höhe. Sonst hinge an Stufen von 2 Kacheln fest, wer nur kurz tippt.
+- Strömung zählt nur, wenn Ronja ausschliesslich auf Kacheln derselben Art steht; zwischen Strom und Gegenstrom gilt das normale Tempo. Ein Abprall in der Luft behält das Tempo.
+- An der Wand rutscht Ronja im Fallen; abstossen kann sie sich auch im Steigen, ausser sie steigt schon schneller als 760 px/s. Loslassen kappt den Wandsprung nicht.
+- Rutscht sie, verbraucht Halten keine Segelzeit; im Aufwind segelt sie auch an der Wand.
+- Die Nachsicht an der Wand gilt nur, wenn sie unten wegrutscht. Kommt sie oben darüber, ist der nächste Tipp eine Pirouette. Ein gemerkter Tipp löst an der Wand den Wandsprung aus.
+- «Gerade hinauf und darüber» gilt nur im Lauf nach rechts. An einer linken Wand stösst sie sich immer nach rechts ab, sonst führte der letzte Sprung aus dem Schacht zurück statt weiter.
+- Mit der Rettungsblase wirft dieselbe Stelle Ronja höchstens dreimal nach links; danach verhalten sich alle Wände bis dorthin wie ohne Wandsprung. So pendelt auch blindes Tippen nie endlos, und drei Runden reichen für jeden Schacht.
+- Der ruhende Schneeball ist Kulisse. Rollend zerplatzt er bei jeder Berührung, auch an einer unverwundbaren Ronja, damit er nie zweimal trifft. An Stufen steigt und sinkt er 15 px je Tick statt zu springen. Ein verbrauchter kommt nach einem Sturz nicht wieder.
+- Kommt die Blase erst nach «Nochmal!», trägt der Zustand aus `continueRun` das Ereignis `blase`.
+- Die Rettung beendet die Serie und wird höchstens alle 20 Ticks gemeldet. Ein Treffer mit Blase meldet weiterhin `treffer`.
 
 ## Darstellung und Eingabe
 - Ein Tipp rechnet sofort einen Tick und borgt sich dessen Zeit; das Tempo bleibt gleich.
@@ -78,10 +90,13 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Ein Sturz macht eine Botlösung immer ungültig, auch mit `noHit: false`.
 - Nach einem Wartepunkt gilt der Versatz von `slack` neu ab dem Tipp, sonst wäre er dort wirkungslos.
 - Der Bot versucht zuerst Breite 24, dann 120; bei Kissen 120, dann 480.
+- Der Bot sucht zuerst ohne Segeln und Wandsprung und lässt sie erst zu, wenn das scheitert: Der Pflichtweg braucht sie nie, und die Suche bleibt schnell.
+- Den Versatz von `slack` misst der Bot in Ticks Laufzeit: in der Strömung mit dem Tempo jedes Wegstücks, an derselben Wand an Steigen oder Rutschen statt am Ort.
 - Knochenbögen lassen die obersten drei Zeilen frei, bei sehr hohen Sprüngen fehlt darum der Scheitel.
 - Je ein Tumbler, Geschirrspüler und Backofen steht zuerst gefahrlos unter einer Brücke. Oben ist man sicher, darum sind diese Geräte auf dem normalen Weg nicht zu holen.
 - Vor der Pirouette wartet das Tutorial zusätzlich beim Absprung («Spring los!»), damit die Lehrstelle immer gelingt.
 - In Level 4 liegen zwei Kissen im selben Abschnitt.
+- Den Pflichtweg prüfen die Leveltests mit `kann: []`. Dessen Band gilt nur dort, weil gehaltene Tasten mit Fähigkeiten anders wirken; das Band fürs echte Spiel (`vollesBand`) sucht der Bot darum im unveränderten Level, und ein eigener Test spielt es ab.
 
 ## Hunde
 - `hund_yuki` trägt im Atlas die Schwimmweste, weil sie nur am Bach vorkommt; als Modul standardmässig das schwarz-pinke Geschirr.

@@ -80,14 +80,22 @@ export const STROM_ZURUECK = 0.7
 export const WAND_FALL = 140
 export const WAND_VY = -760
 export const WAND_NACHSICHT = 6
+/** Bis so hoch über den Füssen hüpft sie gerade hinauf, statt sich abzustossen. */
+export const WAND_STUFE = 2 * TILE
+/** Mit der Rettungsblase wirft dieselbe Stelle Ronja höchstens so oft nach links zurück. */
+export const WAND_WUERFE = 3
 
 export const SCHNEEBALL_ABSTAND = 240
 export const SCHNEEBALL_TEMPO = 0.97
 export const SCHNEEBALL_WEG = 28 * TILE
+/** So viele px je Tick steigt oder sinkt er an Stufen. */
+export const SCHNEEBALL_STEIGT = 15
 
 /** Beim so vielten Herzverlust im selben Abschnitt kommt die Rettungsblase. */
 export const BLASE_AB = 3
 export const RETTUNG_VY = -1250
+/** Unter einer niedrigen Decke federt die Blase oft; gemeldet wird höchstens so selten. */
+export const RETTUNG_MELDET = 20
 
 /** Auf Eis gibt es keine Nachsicht nach der Kante. */
 export const COYOTE_EIS = 0
