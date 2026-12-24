@@ -19,7 +19,9 @@ export interface Audio {
   unlock(): void
   play(e: SimEvent['type']): void
   music(w: WorldId | null): void
-  setEnabled(on: boolean): void
+  /** Musik und Geräusche sind getrennt schaltbar. */
+  setMusik(an: boolean): void
+  setGeraeusche(an: boolean): void
 }
 
 interface Buehne {
@@ -118,7 +120,8 @@ function achtel(lied: Lied, schritt: number, t: number): Ton[] {
 export function erzeugeAudio(neuerKontext: () => AudioContext = webAudio): Audio {
   let buehne: Buehne | null = null
   let ohne = false
-  let an = true
+  let musikAn = true
+  let geraeuscheAn = true
   let weckt = false
   /** Ein resume() ist unterwegs. Es darf für immer hängen. */
   let offen = false
@@ -180,7 +183,7 @@ export function erzeugeAudio(neuerKontext: () => AudioContext = webAudio): Audio
 
   /** Bringt die laufende Musik mit Wunsch und Schalter in Einklang. */
   function abgleichen() {
-    const soll = an ? wunsch : null
+    const soll = musikAn ? wunsch : null
     if (!buehne || (laeuft?.welt ?? null) === soll) return
     ausblenden()
     if (!soll) return
@@ -222,7 +225,7 @@ export function erzeugeAudio(neuerKontext: () => AudioContext = webAudio): Audio
     },
 
     play(e) {
-      if (!an || !buehne) return
+      if (!geraeuscheAn || !buehne) return
       const { ctx, stimmen, ausgang } = buehne
       // Schläft der Kontext, würde sich alles stauen und beim Aufwachen auf einmal erklingen.
       if (ctx.state !== 'running' && !weckt) return
@@ -238,13 +241,14 @@ export function erzeugeAudio(neuerKontext: () => AudioContext = webAudio): Audio
       abgleichen()
     },
 
-    setEnabled(on) {
-      an = on
-      if (!on && buehne) {
-        ausblenden()
-        buehne.stimmen.stoppeAlle(buehne.ctx.currentTime)
-      }
+    setMusik(an) {
+      musikAn = an
       abgleichen()
+    },
+
+    setGeraeusche(an) {
+      geraeuscheAn = an
+      if (!an && buehne) buehne.stimmen.stoppeGeraeusche(buehne.ctx.currentTime)
     },
   }
 }

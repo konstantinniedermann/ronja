@@ -112,7 +112,7 @@ const installationVorbei = (page: Page) =>
 const mitStand = (page: Page) =>
   page.addInitScript(() => {
     if (localStorage.getItem('ronja')) return
-    const profil = { nick: 'Mia', unlocked: 5, stars: {}, best: {} }
+    const profil = { nick: 'Mia', unlocked: 5, stars: {}, best: {}, wertung: 2, kapitel: [1, 2, 3, 4, 5] }
     localStorage.setItem(
       'ronja',
       JSON.stringify({ version: 1, aktiv: 0, sound: true, storySeen: true, profile: [profil] }),

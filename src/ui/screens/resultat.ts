@@ -12,6 +12,8 @@ export interface ResultatDaten {
   score: number
   neuerBestwert: boolean
   bestwert: number | undefined
+  /** Kissen dieses Levels aus allen Läufen */
+  kissen: readonly number[]
 }
 
 const ZEILEN: Record<PunkteArt, SymbolName> = {
@@ -37,9 +39,9 @@ export function resultat(o: {
   bestenliste(): void
   levels(): void
 }): HTMLElement {
-  const { lauf, level, score, neuerBestwert, bestwert } = o.daten
+  const { lauf, level, score, neuerBestwert, bestwert, kissen } = o.daten
   const gewertet = lauf.level > 0
-  const erreicht = stars(lauf)
+  const erreicht = stars(lauf, kissen)
   const alle = erreicht.fehlerfrei && erreicht.kissen
   const { im } = MENUE.orte[level.world]
   const gast = GAST[lauf.level]
@@ -52,7 +54,9 @@ export function resultat(o: {
         'li',
         { class: `ergebnis-stern ${an ? 'geholt' : ''}` },
         h('span', { class: 'stern-platz' }, symbol('stern_leer'), an && symbol('stern', 'stern-voll')),
-        h('span', {}, MENUE.stern[art]),
+        art === 'kissen' && !an
+          ? h('span', { class: 'kissen-stand' }, MENUE.kissenGefunden(kissen.length))
+          : h('span', {}, MENUE.stern[art]),
       ),
     }
   })

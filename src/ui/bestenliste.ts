@@ -1,5 +1,5 @@
 // Bestenliste auf dem Gerät: Resultate eintragen, Rangliste und Spitznamen. Ohne DOM und Speicher.
-import { computeScore, stars } from '../shared/score'
+import { alleKissen, computeScore, stars } from '../shared/score'
 import { LETZTES_LEVEL, type LevelDef, type LevelId, type RunResult } from '../shared/types'
 import type { Profil, Save } from './storage'
 
@@ -7,11 +7,11 @@ export const NICK_MIN = 2
 export const NICK_MAX = 12
 const PLAETZE = 10
 /** Das Tutorial (0) zählt nicht. */
-const GEWERTET: readonly LevelId[] = [1, 2, 3, 4, 5]
+export const GEWERTET: readonly LevelId[] = [1, 2, 3, 4, 5]
 const ERLAUBT = /^[\p{L}\p{M}\p{N} ._'’-]+$/u
 
 export function neuesProfil(nick = ''): Profil {
-  return { nick, unlocked: 0, stars: {}, best: {} }
+  return { nick, unlocked: 0, stars: {}, best: {}, kissen: {}, kapitel: [], wertung: 2 }
 }
 
 export function saeubereNick(nick: string): string {
@@ -59,7 +59,8 @@ export function eintragen(
   const alt = p.best[r.level]
   const neuerBestwert = GEWERTET.includes(r.level) && (!alt || score > alt.score)
   const bisher = p.stars[r.level]
-  const jetzt = stars(r)
+  const kissen = alleKissen(r, p.kissen[r.level])
+  const jetzt = stars(r, kissen)
   const profil: Profil = {
     ...p,
     unlocked: Math.max(p.unlocked, Math.min(LETZTES_LEVEL, r.level + 1)) as LevelId,
@@ -71,6 +72,7 @@ export function eintragen(
         jetzt.kissen || (bisher?.[2] ?? false),
       ],
     },
+    kissen: kissen.length > 0 ? { ...p.kissen, [r.level]: kissen } : p.kissen,
     best: neuerBestwert ? { ...p.best, [r.level]: { score, at: now } } : p.best,
   }
   return { profil, score, neuerBestwert }

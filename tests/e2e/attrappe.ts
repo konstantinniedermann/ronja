@@ -7,7 +7,7 @@ import { LEVEL_VORGABEN } from '../../src/sim/constants'
 
 declare global {
   interface Window {
-    __attrappe?: { cb: GameCallbacks; aufrufe: string[]; lade(anteil: number): void }
+    __attrappe?: { cb: GameCallbacks; aufrufe: string[]; gefunden: number[][]; lade(anteil: number): void }
     /** Vor dem Start gesetzt: Das Level lädt erst fertig, wenn der Test `lade(1)` ruft. */
     __traege?: boolean
   }
@@ -24,8 +24,10 @@ export async function mitAttrappe(page: Page): Promise<void> {
   await page.addInitScript((levels) => {
     const startGame: StartGame = (parent, cb, optionen): GameHandle => {
       const aufrufe = (window.__attrappe?.aufrufe ?? []) as string[]
+      /** Je `play` die übergebenen Kissen */
+      const gefunden = window.__attrappe?.gefunden ?? []
       const lade = (anteil: number) => optionen?.onLaden?.(anteil)
-      window.__attrappe = { cb, aufrufe, lade }
+      window.__attrappe = { cb, aufrufe, gefunden, lade }
       const flaeche = document.createElement('div')
       flaeche.dataset.testid = 'attrappe'
       flaeche.style.cssText = 'position:absolute;inset:0;background:linear-gradient(#8fd6f5 70%,#74c25a 70%)'
@@ -34,8 +36,9 @@ export async function mitAttrappe(page: Page): Promise<void> {
       window.addEventListener('keydown', (e) => e.key === 'Escape' && cb.onPause('knopf'))
       parent.append(flaeche)
       return {
-        play: (id) => {
+        play: (id, optionen) => {
           aufrufe.push(`play ${id}`)
+          gefunden.push([...(optionen?.gefunden ?? [])])
           if (!window.__traege) setTimeout(() => lade(1))
         },
         pause: () => aufrufe.push('pause'),

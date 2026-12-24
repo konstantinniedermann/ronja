@@ -28,6 +28,21 @@ export function computeScore(r: RunResult, level: LevelDef): number {
   return Object.values(punkteTeile(r, level)).reduce((summe, p) => summe + p, 0)
 }
 
-export function stars(r: RunResult): { ziel: true; fehlerfrei: boolean; kissen: boolean } {
-  return { ziel: true, fehlerfrei: r.noHit && !r.helped, kissen: r.pillows >= 3 }
+export const KISSEN_JE_LEVEL = 3
+
+/** Nummern aller Kissen aus diesem Lauf und den früheren, aufsteigend und je einmal. */
+export function alleKissen(r: RunResult, gefunden: readonly number[] = []): number[] {
+  return [...new Set([...gefunden, ...r.kissen])].sort((a, b) => a - b)
+}
+
+/** `gefunden`: Kissen früherer Läufe. Der Kissen-Stern zählt alle Läufe zusammen. */
+export function stars(
+  r: RunResult,
+  gefunden: readonly number[] = [],
+): { ziel: true; fehlerfrei: boolean; kissen: boolean } {
+  return {
+    ziel: true,
+    fehlerfrei: r.noHit && !r.helped,
+    kissen: alleKissen(r, gefunden).length >= KISSEN_JE_LEVEL,
+  }
 }

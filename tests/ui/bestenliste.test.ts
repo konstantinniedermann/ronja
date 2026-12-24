@@ -23,7 +23,8 @@ const save = (profile: Profil[], aktiv = 0): Save => ({
   version: 1,
   profile,
   aktiv,
-  sound: true,
+  musik: true,
+  geraeusche: true,
   storySeen: false,
 })
 const profil = (nick: string, best: Profil['best'] = {}): Profil => ({ ...neuesProfil(nick), best })
@@ -60,10 +61,24 @@ describe('eintragen', () => {
   it('sammelt Sterne über mehrere Läufe', () => {
     const a = eintragen(neuesProfil('Mia'), lauf({ noHit: true }), level(1), 1)
     expect(a.profil.stars[1]).toEqual([true, true, false])
-    const b = eintragen(a.profil, lauf({ pillows: 3 }), level(1), 2)
+    const b = eintragen(a.profil, lauf({ pillows: 3, kissen: [0, 1, 2] }), level(1), 2)
     expect(b.profil.stars[1]).toEqual([true, true, true])
     const c = eintragen(b.profil, lauf(), level(1), 3)
     expect(c.profil.stars[1]).toEqual([true, true, true])
+  })
+
+  it('merkt sich Kissen über mehrere Läufe und gibt den Stern, sobald alle drei da sind', () => {
+    const a = eintragen(neuesProfil('Mia'), lauf({ pillows: 2, kissen: [2, 0] }), level(1), 1).profil
+    expect([a.kissen, a.stars[1]]).toEqual([{ 1: [0, 2] }, [true, false, false]])
+    const b = eintragen(a, lauf({ pillows: 1, kissen: [2] }), level(1), 2).profil
+    expect([b.kissen, b.stars[1]]).toEqual([{ 1: [0, 2] }, [true, false, false]])
+    const c = eintragen(b, lauf({ pillows: 1, kissen: [1] }), level(1), 3).profil
+    expect([c.kissen, c.stars[1]]).toEqual([{ 1: [0, 1, 2] }, [true, false, true]])
+    // Andere Levels sammeln für sich.
+    expect(eintragen(c, lauf({ level: 2, kissen: [1] }), level(2), 4).profil.kissen).toEqual({
+      1: [0, 1, 2],
+      2: [1],
+    })
   })
 
   it('schaltet höchstens Level 5 frei und nie zurück', () => {

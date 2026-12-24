@@ -25,7 +25,7 @@ for (const id of IDS)
     await expect(resultat).toBeVisible({ timeout: 120_000 })
     await expect(resultat).toHaveClass(/fertig/, { timeout: 15_000 })
     await expect(resultat.locator('.ergebnis-stern.geholt')).toHaveCount(
-      1 + Number(lauf.noHit && !lauf.helped) + Number(lauf.pillows >= 3),
+      1 + Number(lauf.noHit && !lauf.helped) + Number(lauf.kissen.length === 3),
     )
 
     const profil = await page.evaluate(() => JSON.parse(localStorage.getItem('ronja')!).profile[0])
