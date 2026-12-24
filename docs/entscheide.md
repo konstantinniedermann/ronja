@@ -177,10 +177,11 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Das App-Symbol bleibt ohne Schriftzug: Tag mit Himmel und Wiese hier, Abendrot mit Fabrik beim Nachfolger, auch klein und in Graustufen klar verschieden.
 
 ## Gemeinsamer Baustein mit ronja-td
-- `src/gemeinsam/` ist in beiden Spielen Byte für Byte gleich, Quelle ist ronja-jr. Kopiert statt als Paket: Zwei kleine Repos ohne gemeinsamen Bau brauchen keine Abhängigkeit. Eine Prüfsumme im schnellen Test meldet, wenn jemand die Kopie ändert.
+- `src/gemeinsam/` ist in beiden Spielen Byte für Byte gleich, Quelle ist ronja-jr. Kopiert statt als Paket: Zwei kleine Repos ohne gemeinsamen Bau brauchen keine Abhängigkeit. Eine Prüfsumme im schnellen Test meldet, wenn jemand die Kopie ändert; `make gemeinsam VERGLEICHE=…` meldet, wenn eine Seite hinterherhinkt.
 - Er bringt seine Texte selbst mit, sonst gäbe es sie zweimal. Was nur ein Spiel betrifft (Name, Dank, Nachbarspiel), kommt als Parameter aus `src/ui/texte.ts`.
 - Die Anleitung gilt erst als gesehen (`ronja-anleitung`), wenn jemand sie schliesst oder installiert hat. Wer zwischendurch weggeht, sieht sie wieder. Der alte Schlüssel `ronja-tipp` zählt nicht mehr.
 - Safari hat «Teilen» je nach Fassung woanders: bis 18 direkt in der Leiste, ab 26 hinter drei Punkten, ab 27 hinter drei Strichen. Erkannt wird das an `Version/`, denn die Systemnummer im User-Agent bleibt stehen.
-- iPads und grosse Android-Tablets melden sich als Computer; Touch verrät sie.
+- iPads und grosse Android-Tablets melden sich als Computer; Touch verrät sie. Ein iPhone mit «Desktop-Website» meldet sich gleich wie ein iPad, darum entscheidet die kurze Bildschirmseite.
+- Die von selbst gezeigte Anleitung legt erst nach dem ersten Tipp einen Eintrag im Verlauf an, weil Browser Einträge ohne Tipp überspringen. Bis dahin verlässt Zurück die Seite, wie auf dem Titelbild.
 - Das App-Symbol des Nachbarspiels liegt als Kopie in `public/icons/`, damit es ohne Netz und mit der CSP geht. `make gemeinsam NACH=…` erneuert es auf beiden Seiten.
 - Nach Level 5 führt «Weiter» immer auf «Das Spiel ist zu Ende!», auch beim zweiten Mal: Die drei Wege gelten dann genauso.

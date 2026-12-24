@@ -28,8 +28,8 @@ lint: ## Typen, ESLint und Formatierung prüfen
 format: ## Code formatieren
 	npm run format
 
-gemeinsam: ## Prüfsummen von src/gemeinsam neu schreiben; NACH=<Ordner von ronja-td> kopiert ihn auch dorthin
-	node tools/gemeinsam.mjs $(if $(NACH),--nach $(NACH))
+gemeinsam: ## src/gemeinsam in ronja-td angleichen (NACH=<Ordner>) oder nur vergleichen (VERGLEICHE=<Ordner>)
+	node tools/gemeinsam.mjs $(if $(VERGLEICHE),--vergleiche $(VERGLEICHE),$(if $(NACH),--nach $(NACH)))
 
 grafik: ## Alle Bilder neu rendern und packen (dauert, ohne Bash-Sandbox)
 	$(BLENDER) grafik/hund.py alle

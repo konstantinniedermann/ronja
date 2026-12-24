@@ -1,6 +1,8 @@
 // Der gemeinsame Baustein von ronja-jr und ronja-td. Quelle ist ronja-jr.
-// node tools/gemeinsam.mjs                  schreibt src/gemeinsam/pruefsumme.json neu
-// node tools/gemeinsam.mjs --nach <Ordner>  kopiert ihn danach samt Tests in das andere Repo und tauscht die App-Symbole
+// node tools/gemeinsam.mjs --nach <Ordner>        schreibt die Prüfsummen neu, kopiert ihn samt Tests in das andere Repo
+//                                                und tauscht die App-Symbole
+// node tools/gemeinsam.mjs --vergleiche <Ordner>  meldet Unterschiede zum anderen Repo, ändert nichts
+// node tools/gemeinsam.mjs                        schreibt nur die Prüfsummen neu
 import { createHash } from 'node:crypto'
 import { copyFileSync, cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -16,13 +18,30 @@ function abbruch(text) {
 }
 
 const [schalter, ordner] = process.argv.slice(2)
-if (schalter && (schalter !== '--nach' || !ordner))
-  abbruch('Aufruf: node tools/gemeinsam.mjs [--nach <Ordner>]')
+if (schalter && (!['--nach', '--vergleiche'].includes(schalter) || !ordner))
+  abbruch('Aufruf: node tools/gemeinsam.mjs [--nach <Ordner> | --vergleiche <Ordner>]')
 const ziel = ordner && resolve(ordner)
 if (ziel) {
   if (ziel === resolve('.')) abbruch('Das Ziel ist dieses Repo.')
   for (const datei of ['package.json', SYMBOL])
     if (!existsSync(join(ziel, datei))) abbruch(`${ordner} ist nicht das andere Spiel (${datei} fehlt).`)
+}
+
+if (schalter === '--vergleiche') {
+  const inhalt = (repo, teil) => {
+    const pfad = join(repo, teil)
+    const namen = existsSync(pfad) ? readdirSync(pfad).filter((d) => !d.startsWith('.')) : []
+    return new Map(namen.map((d) => [`${teil}/${d}`, readFileSync(join(pfad, d), 'latin1')]))
+  }
+  const alle = (repo) => new Map([BAUSTEIN, TESTS].flatMap((teil) => [...inhalt(repo, teil)]))
+  const [hier, dort] = [alle('.'), alle(ziel)]
+  const anders = [...new Set([...hier.keys(), ...dort.keys()])].filter((d) => hier.get(d) !== dort.get(d))
+  if (anders.length)
+    abbruch(
+      `${anders.length} Unterschiede zu ${ordner}\n- ${anders.join('\n- ')}\nAngleichen: make gemeinsam NACH=${ordner}`,
+    )
+  console.log(`gemeinsam: gleich wie in ${ordner}`)
+  process.exit(0)
 }
 
 const dateien = readdirSync(BAUSTEIN)
@@ -48,4 +67,7 @@ if (ziel) {
   copyFileSync(SYMBOL, join(ziel, 'public/icons', `${name('.')}.png`))
   copyFileSync(join(ziel, SYMBOL), join('public/icons', `${name(ziel)}.png`))
   console.log(`gemeinsam: nach ${ziel} kopiert, App-Symbole getauscht`)
-}
+} else
+  console.warn(
+    'gemeinsam: ACHTUNG, das andere Spiel hat noch die alte Fassung. Mitziehen: make gemeinsam NACH=<Ordner von ronja-td>',
+  )

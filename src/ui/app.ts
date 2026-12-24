@@ -219,7 +219,12 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
         spielen: () => (storySeen ? zeigeLevels() : ersterStart()),
         bestenliste: () => zeigeBestenliste(zeigeTitel),
         geschichte: storySeen ? zeigeRueckblick : undefined,
-        installieren: anleitungMoeglich() ? oeffneAnleitung : undefined,
+        installieren: anleitungMoeglich()
+          ? () => {
+              oeffneAnleitung()
+              sichereZurueck()
+            }
+          : undefined,
       }),
     )
   }
@@ -236,7 +241,6 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
         if (schirm) sperreTipps(schirm, TIPPSPERRE_MS)
       },
     })
-    sichereZurueck()
   }
 
   /** Alles, was dieses Profil von der Geschichte schon kennt. */
@@ -658,7 +662,11 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
 
   hoereAufInstallation()
   zeigeTitel()
-  if (anleitungFaellig('ronja')) oeffneAnleitung()
+  if (anleitungFaellig('ronja')) {
+    oeffneAnleitung()
+    // Browser überspringen Einträge im Verlauf, die ohne Tipp entstanden sind. Vorher verlässt Zurück die Seite.
+    root.addEventListener('click', sichereZurueck, { once: true })
+  }
   // Scheitert es hier, meldet es der erste Levelstart.
   if (anschluesse.sofort) holeSpiel().catch(() => {})
 }

@@ -7,7 +7,7 @@ import { expect, it } from 'vitest'
 const ORDNER = 'src/gemeinsam'
 const SUMMEN = 'pruefsumme.json'
 
-it('der gemeinsame Baustein ist unverändert (sonst in ronja-jr: make gemeinsam)', () => {
+it('der gemeinsame Baustein ist unverändert (sonst in ronja-jr: make gemeinsam NACH=…)', () => {
   const dateien = readdirSync(ORDNER).filter((d) => d !== SUMMEN && !d.startsWith('.'))
   const ist = Object.fromEntries(
     dateien.map((d) => [

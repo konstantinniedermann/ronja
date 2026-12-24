@@ -10,9 +10,10 @@ type DreiSchritte = readonly [Schritt, Schritt, Schritt]
 const HINZUFUEGEN: readonly [Schritt, Schritt] = [
   {
     text: 'Tippe auf {kasten} «Zum Home-Bildschirm».',
-    hilfe: 'Nicht da? Wische nach unten oder tippe auf «Mehr anzeigen».',
+    hilfe:
+      'Oder «Zu Home-Bildschirm hinzufügen». Nicht da? Schau weiter unten in der Liste oder tippe auf «Mehr anzeigen».',
   },
-  { text: 'Tippe oben auf «Hinzufügen».', hilfe: '«Als Web-App öffnen» bleibt an.' },
+  { text: 'Tippe oben auf «Hinzufügen».', hilfe: 'Siehst du «Als Web-App öffnen»? Lass es an.' },
 ]
 const apple = (text: string, hilfe?: string): DreiSchritte => [{ text, hilfe }, ...HINZUFUEGEN]
 const SCHON_DA = 'Siehst du {teilen} schon? Dann tippe gleich darauf.'

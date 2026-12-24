@@ -6,6 +6,8 @@ export interface Merkmale {
   touch: number
   /** Der Finger ist das Hauptzeigegerät. */
   grob: boolean
+  /** Kürzere Seite des Bildschirms in CSS-Pixeln */
+  kurz: number
   /** Läuft vom Startbildschirm. */
   installiert: boolean
 }
@@ -23,10 +25,14 @@ const EINGEBAUT =
   /Instagram|FBAN|FBAV|FB_IAB|Messenger|Snapchat|TikTok|musical_ly|Bytedance|Pinterest|LinkedInApp|Twitter|WhatsApp|Telegram|\bLine\/|GSA\/|; wv\)/i
 const ANDERE_IOS = /FxiOS|EdgiOS|OPT\/|OPiOS|DuckDuckGo|YaBrowser/
 
-function artVon({ userAgent, touch, grob }: Merkmale): Geraet['art'] {
+/** Das grösste iPhone misst 440, das kleinste iPad 744. */
+const IPAD_AB = 600
+
+function artVon({ userAgent, touch, grob, kurz }: Merkmale): Geraet['art'] {
   if (/iPhone|iPod/.test(userAgent)) return 'iphone'
-  // iPads melden sich als Mac. Einen Mac mit Touch gibt es nicht.
-  if (/iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && touch > 1)) return 'ipad'
+  if (/iPad/.test(userAgent)) return 'ipad'
+  // iPads melden sich als Mac, iPhones mit «Desktop-Website» auch. Einen Mac mit Touch gibt es nicht.
+  if (/Macintosh/.test(userAgent) && touch > 1) return kurz < IPAD_AB ? 'iphone' : 'ipad'
   if (/Android/.test(userAgent)) return 'android'
   // Chrome und Samsung Internet geben sich auf grossen Tablets als Linux-Computer aus.
   if (/X11; Linux/.test(userAgent) && touch > 1 && grob) return 'android'
@@ -53,6 +59,7 @@ export function diesesGeraet(): Geraet {
     userAgent: navigator.userAgent,
     touch: navigator.maxTouchPoints,
     grob: matchMedia('(pointer: coarse)').matches,
+    kurz: Math.min(screen.width, screen.height),
     installiert:
       matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ||
       (navigator as { standalone?: boolean }).standalone === true,

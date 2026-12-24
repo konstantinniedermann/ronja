@@ -19,7 +19,9 @@
   touch-action: pan-y;
   color: var(--auf-grund);
   font-family: var(--gb-schrift, system-ui, sans-serif);
-  font-size: clamp(14px, min(4.3vw, 2.4vh), 25px);
+  font-size: clamp(13px, min(4.3vw, 2.3vh), 25px);
+  /* Sichtbare Höhe: In Safari sind beim Öffnen die Leisten da, `vh` rechnet ohne sie. */
+  font-size: clamp(13px, min(4.3vw, 2.3dvh), 25px);
   font-weight: var(--gb-dicke, 700);
   line-height: 1.25;
   text-align: left;
@@ -58,7 +60,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 1.1em;
+  gap: 0.85em;
   max-width: 30em;
   min-height: 100%;
   margin: 0 auto;
@@ -106,7 +108,7 @@
 .gb-schritte {
   counter-reset: schritt;
   display: grid;
-  gap: 0.55em;
+  gap: 0.5em;
 }
 .gb-schritte li {
   counter-increment: schritt;
@@ -114,7 +116,7 @@
   grid-template-columns: auto 1fr;
   align-items: center;
   gap: 0.8em;
-  padding: 0.65em 0.8em;
+  padding: 0.5em 0.8em;
   border: 2px solid var(--rand);
   border-radius: var(--ecke);
   background: var(--tafel);
@@ -189,9 +191,8 @@
   cursor: default;
 }
 .gb-knopf.gb-still {
-  border-color: currentColor;
-  background: transparent;
-  color: var(--auf-grund);
+  background: var(--tafel);
+  color: var(--tinte);
 }
 .gb-direkt {
   display: grid;
@@ -207,7 +208,19 @@
   color: var(--tinte);
   font-size: 1.15em;
 }
+.gb-vorlesen {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Auf sehr niedrigen Bildschirmen haftet der Knopf unten, die Schritte scrollen dahinter. */
 .gb-fuss {
+  position: sticky;
+  bottom: max(0.6em, env(safe-area-inset-bottom));
   text-align: center;
 }
 
@@ -272,7 +285,8 @@
 
 @media (orientation: landscape) {
   .gb {
-    font-size: clamp(13px, min(2.3vw, 4.1vh), 25px);
+    font-size: clamp(13px, min(2.3vw, 3.85vh), 25px);
+    font-size: clamp(13px, min(2.3vw, 3.85dvh), 25px);
   }
   .gb-innen {
     max-width: 52em;
@@ -310,5 +324,11 @@
   }
   .gb-karte-spiel .gb-karte-titel {
     padding-right: 0;
+  }
+}
+/* Der Fuss kann nur in seiner Zeile haften: Sie beginnt hier gleich unter dem Kopf. */
+@media (orientation: landscape) and (max-height: 330px) {
+  .gb-anleitung .gb-innen {
+    grid-template-rows: auto 1fr;
   }
 }

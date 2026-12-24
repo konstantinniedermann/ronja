@@ -98,7 +98,13 @@ export function zeigeAnleitung(wurzel: HTMLElement, o: AnleitungOptionen): () =>
 
   const installieren = knopf('gb-knopf gb-haupt', frageBrowser, o.tipp, ANLEITUNG.installieren)
   const direkt = el('div', { class: 'gb-weg gb-direkt' }, installieren)
-  const geschafft = el('div', { class: 'gb-weg gb-direkt gb-geschafft', role: 'status' })
+  const geschafft = el(
+    'div',
+    { class: 'gb-weg gb-direkt gb-geschafft' },
+    el('p', {}, ANLEITUNG.geschafft(o.spiel)),
+  )
+  /** Steht von Anfang an leer da: Vorleser melden nur, was sich in einem bekannten Bereich ändert. */
+  const meldung = el('p', { class: 'gb-vorlesen', role: 'status' })
   const weiter = knopf('gb-knopf gb-still', schliesse, o.tipp, ANLEITUNG.ohne)
 
   const ebene = el(
@@ -130,6 +136,7 @@ export function zeigeAnleitung(wurzel: HTMLElement, o: AnleitungOptionen): () =>
       el('div', { class: 'gb-wege' }, schritte, direkt, geschafft),
       el('footer', { class: 'gb-fuss' }, weiter),
     ),
+    meldung,
   )
 
   function zeichne() {
@@ -138,10 +145,13 @@ export function zeigeAnleitung(wurzel: HTMLElement, o: AnleitungOptionen): () =>
       weg.classList.toggle('gb-weg-zu', weg !== dran)
       weg.inert = weg !== dran
     }
-    if (!installiert || geschafft.firstChild) return
-    geschafft.append(el('p', {}, ANLEITUNG.geschafft(o.spiel)))
+    if (!installiert || weiter.textContent === ANLEITUNG.weiter) return
     weiter.textContent = ANLEITUNG.weiter
     merke(o.praefix)
+    if (!ebene.isConnected) return
+    weiter.focus({ preventScroll: true })
+    // Nach dem Fokus, sonst schneidet dessen Ansage die Meldung ab.
+    setTimeout(() => (meldung.textContent = ANLEITUNG.geschafft(o.spiel)), 300)
   }
 
   async function frageBrowser() {
@@ -163,7 +173,7 @@ export function zeigeAnleitung(wurzel: HTMLElement, o: AnleitungOptionen): () =>
     }
     installieren.disabled = false
     zeichne()
-    if (ebene.isConnected) ebene.focus({ preventScroll: true })
+    if (ebene.isConnected && !installiert) ebene.focus({ preventScroll: true })
   }
 
   const vorher = document.activeElement as HTMLElement | null

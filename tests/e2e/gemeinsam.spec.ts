@@ -80,6 +80,19 @@ test.describe('Anleitung', () => {
     await expect(anleitung(page)).toHaveCount(0)
   })
 
+  test('hinterlässt erst nach einem Tipp einen Eintrag im Verlauf; dann schliesst Zurück sie', async ({
+    page,
+  }) => {
+    await page.goto('./?test')
+    await expect(anleitung(page)).toBeVisible()
+    expect(await page.evaluate(() => history.state)).toBeNull()
+    await anleitung(page).getByRole('listitem').first().tap()
+    await expect.poll(() => page.evaluate(() => history.state?.ronja)).toBe(true)
+    await page.goBack()
+    await expect(anleitung(page)).toHaveCount(0)
+    await expect(knopf(page, 'Spielen')).toBeVisible()
+  })
+
   test('lässt sich im Titelbild wieder öffnen; Escape und Zurück schliessen sie', async ({ page }) => {
     await page.goto('./?test')
     await page.keyboard.press('Escape')
@@ -132,6 +145,47 @@ test.describe('Anleitung', () => {
         })
     })
 
+  /**
+   * Safari mit sichtbaren Leisten: `dvh` misst die sichtbare Höhe, `vh` die grössere ohne Leisten.
+   * Die Testbrowser kennen keine Leisten, darum rechnet der Test beide Einheiten im Stylesheet um.
+   */
+  async function mitLeisten(page: Page, sichtbar: number, gesamt: number) {
+    await page.route('**/*.css', async (route) => {
+      const antwort = await route.fetch()
+      const css = (await antwort.text()).replace(
+        /([\d.]+)(d?vh)\b/g,
+        (_, n, einheit) => `${(Number(n) * (einheit === 'dvh' ? sichtbar : gesamt)) / 100}px`,
+      )
+      await route.fulfill({ response: antwort, body: css })
+    })
+  }
+  for (const [name, userAgent] of Object.entries(GERAETE))
+    test.describe(`${name} mit Leisten`, () => {
+      test.use({ userAgent })
+      test('375 × 548 passt ohne Scrollen', async ({ page }) => {
+        await mitLeisten(page, 548, 647)
+        await page.setViewportSize({ width: 375, height: 548 })
+        await page.goto('./?test')
+        await expect(anleitung(page)).toBeVisible()
+        await passt(page, '.gb-anleitung')
+      })
+      for (const [width, height, gesamt] of [
+        [320, 454, 553],
+        [568, 232, 320],
+      ] as const)
+        test(`${width} × ${height}: Der Knopf bleibt im Bild, oben und unten`, async ({ page }) => {
+          await mitLeisten(page, height, gesamt)
+          await page.setViewportSize({ width, height })
+          await page.goto('./?test')
+          const ohne = knopf(page, 'Ohne Installieren spielen')
+          await expect(ohne).toBeInViewport({ ratio: 1 })
+          await anleitung(page).evaluate((el) => el.scrollTo(0, el.scrollHeight))
+          await expect(ohne).toBeInViewport({ ratio: 1 })
+          await ohne.tap()
+          await expect(anleitung(page)).toHaveCount(0)
+        })
+    })
+
   test.describe('Android', () => {
     test.use({ userAgent: GERAETE.android })
 
@@ -141,6 +195,8 @@ test.describe('Anleitung', () => {
       await expect(anleitung(page)).not.toContainText('Spielstand')
       const lage = () => knopf(page, 'Ohne Installieren spielen').boundingBox()
       const vorher = await lage()
+      // Der Bereich für die Meldung steht schon leer da: Nur so lesen ihn alle Vorleser zuverlässig vor.
+      await expect(anleitung(page).getByRole('status')).toHaveText('')
       await biete(page, 'accepted')
       await expect(anleitung(page).getByRole('listitem')).toHaveCount(0)
       expect(await lage()).toEqual(vorher)
@@ -151,6 +207,7 @@ test.describe('Anleitung', () => {
       await expect(page.getByRole('status').filter({ hasText: 'Geschafft!' })).toHaveText(
         'Geschafft! Öffne Ronja J&R jetzt vom Startbildschirm.',
       )
+      await expect(knopf(page, 'Hier weiterspielen')).toBeFocused()
       await knopf(page, 'Hier weiterspielen').tap()
       await expect(knopf(page, 'Spielen')).toBeVisible()
       expect(await gemerkt(page)).toBe('1')

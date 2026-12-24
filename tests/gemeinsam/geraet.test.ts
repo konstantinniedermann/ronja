@@ -86,6 +86,12 @@ const faelle: [name: string, userAgent: string, soll: Partial<Geraet>, mehr?: Pa
     'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
     { art: 'android', browser: 'chrome' },
   ],
+  [
+    'iPhone mit «Desktop-Website»',
+    `${MAC} Version/26.1 Safari/605.1.15`,
+    { art: 'iphone', browser: 'safari', fassung: 26 },
+    { kurz: 390 },
+  ],
   ['Mac Safari', `${MAC} Version/26.1 Safari/605.1.15`, { art: 'computer' }, { touch: 0, grob: false }],
   [
     'Windows mit Touch',
@@ -105,6 +111,7 @@ const merkmale = (userAgent: string, mehr?: Partial<Merkmale>): Merkmale => ({
   userAgent,
   touch: 5,
   grob: true,
+  kurz: 820,
   installiert: false,
   ...mehr,
 })
@@ -140,6 +147,11 @@ describe('Schritte', () => {
       expect(safari(v)).toContain('«Zum Home-Bildschirm»')
       expect(safari(v)).toContain('«Hinzufügen»')
     }
+  })
+  it('schicken im Teilen-Menü nicht mit einer Wischgeste weiter, die es schliesst', () => {
+    expect(safari('26.1')).not.toMatch(/[Ww]isch/)
+    expect(safari('26.1')).toContain('weiter unten in der Liste')
+    expect(safari('26.1')).toContain('«Zu Home-Bildschirm hinzufügen»')
   })
   it('nennen in Chrome am iPhone die Adressleiste', () => {
     expect(text(`${IPHONE} CriOS/143 Mobile/15E148 Safari/604.1`)).toContain('Adressleiste')
