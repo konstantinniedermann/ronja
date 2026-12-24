@@ -10,7 +10,7 @@ Stand 2026-12-22. «Vorgabe» stammt vom Auftraggeber, alles andere ist Entschei
 **Wäre ein Misserfolg:** Ronja sieht aus wie irgendein Hund. Tippen fühlt sich verzögert an. Kinder bleiben hängen.
 
 ## 2. Geschichte
-Ronja liegt auf dem Sofa und schaut aus dem Fenster. Da machen sich Waschmaschine, Tumbler, Geschirrspüler und Backofen mit ihrer Kuscheldecke davon. Ronja hinterher! Im letzten Level bekommt sie die Decke zurück. Erzählt wird mit 3 Bildern am Anfang und 1 am Schluss, je höchstens ein Satz, überspringbar.
+Ronja liegt auf dem Sofa und schaut aus dem Fenster. Da machen sich Waschmaschine, Tumbler, Geschirrspüler und Backofen mit ihrer Kuscheldecke davon. Ronja hinterher! Im letzten Level bekommt sie die Decke zurück. Erzählt wird mit 3 Bildern am Anfang, 1 Kapitelbild vor jedem der Levels 1 bis 5 (§13) und 1 am Schluss, je höchstens zwei kurze Sätze, überspringbar.
 
 ## 3. Steuerung und Bewegung
 **Vorgabe:** Querformat. Ronja läuft von selbst, Tippen = Springen, länger halten = höher.
@@ -58,17 +58,17 @@ Ronja liegt auf dem Sofa und schaut aus dem Fenster. Da machen sich Waschmaschin
 | Nr. | Ort | Tempo px/s | Länge Kacheln | Checkpoints | Neu |
 |---|---|---|---|---|---|
 | 0 | Haus (Tutorial) | 240 | 200 | 2 | Tippen, Halten, Pirouette, Mensch, Waschmaschine |
-| 1 | Garten | 260 | 244 | 2 | Lücken, Tumbler, Sofa |
-| 2 | Wald | 285 | 297 | 3 | Einweg-Plattformen, Geschirrspüler |
-| 3 | Bach | 310 | 355 | 3 | Wasser, bewegte Plattformen |
-| 4 | Dorf | 335 | 419 | 4 | Dächer, Backofen, Gerätekombinationen |
-| 5 | Berge im Schnee | 360 | 525 | 4 | Eis (hier: Absprung-Nachsicht 0), alles kombiniert |
+| 1 | Garten | 260 | 330 | 3 | Lücken, Tumbler, Sofa, Segeln |
+| 2 | Wald | 285 | 430 | 4 | Einweg-Plattformen, Geschirrspüler, Aufwind |
+| 3 | Bach | 310 | 540 | 5 | Wasser, bewegte Plattformen, Strömung |
+| 4 | Dorf | 335 | 660 | 6 | Dächer, Backofen, Gerätekombinationen, Wandsprung |
+| 5 | Berge im Schnee | 360 | 820 | 7 | Eis (hier: Absprung-Nachsicht 0), Schneeball, alles kombiniert |
 
 Neues kommt zuerst gefahrlos, dann mit Risiko, dann kombiniert. Level n+1 öffnet sich nach Abschluss von n. Das Tutorial ist überspringbar und erklärt mit kurzen Einblendungen; die erste Lücke wartet, bis getippt wird.
 
 ## 6. Punkte und Sterne
 `Knochen×10 + Kissen×250 + K.o.×50 + Serie×50 + Herzen×100 + (fehlerfrei ? 500 : 0) + max(0, round((Richtzeit − Zeit) × 20))`
-Serie = Summe von (n−1) über das n-te k.o. jeder Serie. Bei Gleichstand liegt das frühere Resultat vorn. Zeiten in Sekunden, Richtzeit = Länge × 48 / Tempo × 1.25. Sterne: 1 Ziel erreicht, 1 fehlerfrei, 1 alle Kissen. Das Tutorial zählt nicht für die Bestenliste.
+Serie = Summe von (n−1) über das n-te k.o. jeder Serie. Bei Gleichstand liegt das frühere Resultat vorn. Zeiten in Sekunden, Richtzeit = Länge × 48 / Tempo × 1.25. Sterne: 1 Ziel erreicht, 1 fehlerfrei, 1 alle Kissen (über mehrere Läufe gesammelt, §13). Das Tutorial zählt nicht für die Bestenliste.
 
 ## 7. Bestenliste auf dem Gerät
 **Vorgabe:** GitHub Pages ohne Server, darum keine gemeinsame Online-Bestenliste.
@@ -148,3 +148,39 @@ Kein Prototyp. Alle Punkte müssen belegt sein:
 - Jeder Bildschirm und jeder Levelabschnitt wurde als Bild angesehen und für gut befunden.
 - Die veröffentlichte Seite wurde nach dem Hochladen selbst durchgespielt, nicht nur der lokale Stand.
 - Was sich nur auf einem echten Handy zeigt (Bildrate, Ton, Gefühl beim Tippen), steht offen im Schlussbericht.
+
+## 13. Ausbau: Ronja lernt dazu
+**Vorgabe:** Mehr Spieltiefe, Komfort und Geschichte. Die Levels werden mit der Zeit schwerer, bleiben aber kindergerecht und machbar. Sie müssen nicht dichter werden, dürfen aber länger werden. Es bleibt bei einer Taste.
+
+### Fähigkeiten
+Welche gelten, steht im Level (`LevelDef.kann`). Der Pflichtweg kommt ohne sie aus; sie öffnen hohe Wege mit mehr Knochen und Kissen.
+- **Segeln** (ab Level 1, Hera zeigt es): Nach der Pirouette die Taste halten. Die Ohren tragen Ronja, sie fällt höchstens 110 px/s, zusammen 50 Ticks je Flug.
+- **Wandsprung** (ab Level 4, Tschiggi zeigt ihn): In der Luft an einer Wand rutscht Ronja langsam (höchstens 140 px/s). Ein Tipp stösst sie mit −760 px/s ab und dreht ihre Laufrichtung. Nach der Landung läuft sie wieder nach rechts. Endet die Wand höchstens 2 Kacheln über ihren Füssen, hüpft sie stattdessen gerade hinauf und darüber.
+
+### Ideen je Ort
+| Element | Ort | Verhalten |
+|---|---|---|
+| Aufwind | Wald, Berge | Säule 144 × 288 px. Wer darin segelt, steigt mit bis zu 300 px/s, und die Segelzeit füllt sich auf. Sonst wirkungslos |
+| Strömung | Bach | Seichter Boden: mit dem Strom × 1.4, dagegen × 0.7. Das Tempo beim Absprung gilt bis zur Landung |
+| Schneeball | Berge | rollt mit dem 0.97-fachen Tempo 240 px hinter Ronja her, 28 Kacheln weit. Holt er sie ein, kostet es ein Herz, und er zerplatzt |
+
+### Hilfe
+**Rettungsblase:** Wer im selben Abschnitt zum dritten Mal ein Herz verliert, bekommt bis zum nächsten Menschen eine Blase. Stürze federn mit −1250 px/s zurück nach oben, Treffer kosten kein Herz. Der Lauf zählt dann als «geholfen» (kein Herz- und Fehlerfrei-Bonus). So kommt jedes Kind durch.
+
+### Komfort
+- Gefundene Kissen bleiben je Spieler gemerkt; der Kissen-Stern zählt alle Läufe zusammen. Schon gefundene erscheinen im Level blass, geben aber weiter Punkte.
+- Musik und Geräusche getrennt schaltbar.
+- Weil sich die Levels ändern, beginnt die Bestenliste neu. Alte Bestwerte bleiben ungenutzt im Spielstand, Sterne und Freischaltungen gelten weiter.
+
+### Geschichte
+Ein Kapitelbild vor dem ersten Start jedes Levels je Spieler. Über «Geschichte» im Titel sind alle gesehenen Bilder wieder zu sehen.
+
+| Level | Bild | Text |
+|---|---|---|
+| 1 | Hera und Ronja am Zaun, die Geräte klettern mit der Decke hinüber | Im Garten wartet Hera: «Halt die Ohren in den Wind, dann segelst du!» |
+| 2 | Gaius und Ronja im Herbstwald, Blätter wirbeln aufwärts, hinten die Geräte | Im Wald kennt Gaius den Aufwind: «Er trägt dich hoch hinaus!» |
+| 3 | Yuki hält Ronja die Schwimmweste hin, die Geräte treiben auf einem Surfbrett davon | Platsch! Yuki bringt die Schwimmweste: «Lauf mit der Strömung!» |
+| 4 | Tschiggi springt zwischen zwei Hauswänden hoch, Ronja schaut zu, die Geräte auf dem Dach | Über die Dächer! Tschiggi zeigt, wie man von Wand zu Wand springt. |
+| 5 | Ivy und Ronja am verschneiten Hang, ein grosser Schneeball rollt los, oben die Geräte mit der Decke | Fast eingeholt! Ivy ruft: «Lauf, der Schneeball kommt!» |
+
+**Fertig heisst** §12, auch für den Ausbau. Veröffentlicht wird erst nach Freigabe des Auftraggebers.
