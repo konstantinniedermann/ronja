@@ -20,7 +20,7 @@ const ERLAUBT = new Set([
   'https://phaser.io',
   'https://phaser.io/',
 ])
-const EIGENE_SEITE = /^https:\/\/konstantinniedermann\.github\.io\/ronja\//
+const EIGENE_SEITE = /^https:\/\/konstantinniedermann\.github\.io\/ronja-jr\//
 const fremd = (ziel) => nichtRelativ(ziel) && !ERLAUBT.has(ziel) && !EIGENE_SEITE.test(ziel)
 
 const HTML_ATTRIBUT =

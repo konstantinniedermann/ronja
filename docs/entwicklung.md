@@ -10,7 +10,7 @@
 Gliederung nach arc42, nur mit den Kapiteln, die etwas aussagen. Die Wahl der Technik begründet [ADR 0001](adr/0001-techstack.md).
 
 ### Randbedingungen
-- Rein statisch auf GitHub Pages unter `/ronja/`, darum sind alle Pfade relativ.
+- Rein statisch auf GitHub Pages unter `/ronja-jr/`, darum sind alle Pfade relativ.
 - Kein Server, keine Anfragen an Dritte; Spielstand im `localStorage`.
 - iOS Safari ab 17 und Chrome für Android.
 
@@ -49,7 +49,7 @@ Die Leistungsprüfung (`tests/e2e/leistung.spec.ts`, nur Chromium) bremst den Pr
 - Im Entwicklungsserver gibt es keinen Service Worker. Im Build meldet `src/main.ts` ihn kurz nach dem Laden an; er holt dann im Hintergrund das ganze Spiel.
 - Jede Version hat einen eigenen Cache. Unveränderte Dateien kommen aus dem vorherigen, nur Geändertes aus dem Netz. Passt eine Datei auch nach Wiederholungen nicht zu ihrem Hash, bleibt die bisherige Version. Fehlt später eine Datei im Cache, wird sie nachgeholt. Fehler im Cache verhindern nie eine Antwort.
 - Eine neue Version gilt ab dem nächsten Laden. Offene Seiten behalten ihre Dateien und werden nie von selbst neu geladen.
-- Gelöscht werden nur Caches mit dem Präfix `ronja-offline-`, denn andere Projekte teilen sich die Domain.
+- Gelöscht werden nur Caches mit dem Präfix `ronja-jr-offline-`, denn andere Projekte teilen sich die Domain.
 
 ## Sicherheitsregel für Inhalte (CSP)
 `tools/csp-plugin.ts` schreibt beim Bauen eine Content-Security-Policy als Meta-Tag ins `index.html`: nur eigene Dateien, keine eingebetteten Skripte. Der Entwicklungsserver läuft ohne. Stile setzt der Code deshalb über `style.cssText`, nie als HTML-Attribut. `tests/e2e/csp.spec.ts` prüft ein ganzes Level in beiden Browsern.

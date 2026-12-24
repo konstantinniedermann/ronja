@@ -27,7 +27,7 @@ export function schreibeServiceWorker(ordner: string, vorlage: string): void {
 export function offline(): Plugin {
   let config: ResolvedConfig
   return {
-    name: 'ronja-offline',
+    name: 'ronja-jr-offline',
     apply: 'build',
     configResolved(c) {
       config = c

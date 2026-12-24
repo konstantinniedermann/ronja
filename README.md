@@ -1,8 +1,8 @@
-# Ronja und die geklaute Kuscheldecke
+# Ronja J&R: Die geklaute Kuscheldecke
 
 Ein Jump'n'Run fürs Handy: Waschmaschine, Tumbler, Geschirrspüler und Backofen machen sich mit der Kuscheldecke der Hündin Ronja davon. Ronja hinterher! Ein Tutorial und fünf Levels, vom Haus bis in die verschneiten Berge.
 
-**Spielen:** https://konstantinniedermann.github.io/ronja/
+**Spielen:** https://konstantinniedermann.github.io/ronja-jr/
 
 ## Steuerung
 Handy quer halten. Ronja läuft von selbst, der ganze Bildschirm ist die Taste.

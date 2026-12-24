@@ -11,18 +11,32 @@ const BUCHSTABEN = [
   { x: 356, y: 28, dreh: 4, d: 'M48 2v66q0 32-26 32-20 0-24-20' },
   { x: 440, y: 34, dreh: -3, d: 'M0 100 36 4l38 96M14 68h46' },
 ]
-const zug = (klasse: string, dy = 0) =>
-  BUCHSTABEN.map(
-    (b) =>
-      `<path class="${klasse}" transform="translate(${b.x} ${b.y + dy}) rotate(${b.dreh} 36 50)" d="${b.d}"/>`,
-  ).join('')
+/** «J&R» im selben Zug, klein neben dem Namen. */
+const KUERZEL = [
+  { x: 0, y: 0, dreh: -5, d: 'M44 2v66q0 32-24 32-18 0-22-18' },
+  {
+    x: 88,
+    y: 0,
+    dreh: 3,
+    d: 'M80 100 20 34C10 16 20 0 37 0s26 20 10 32L18 52C-8 72 4 100 32 100c24 0 40-18 46-44',
+  },
+  { x: 212, y: 0, dreh: -3, d: 'M0 100V4h30a27 27 0 0 1 0 54H0M30 58l32 42' },
+]
+const zug = (klasse: string, dy = 0, buchstaben = BUCHSTABEN) =>
+  buchstaben
+    .map(
+      (b) =>
+        `<path class="${klasse}" transform="translate(${b.x} ${b.y + dy}) rotate(${b.dreh} 36 50)" d="${b.d}"/>`,
+    )
+    .join('')
 
 export const LOGO = svg(
-  '-8 0 548 172',
+  '-8 0 688 172',
   `<defs><linearGradient id="logo" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="110">
     <stop offset=".62" stop-color="#ffcf45"/><stop offset=".62" stop-color="#f59d23"/></linearGradient></defs>
   ${zug('logo-tief', 12)}${zug('logo-rand')}${zug('logo-weiss')}${zug('logo-farbe')}
-  <path class="logo-glanz" d="M27 58v26M137 60q3-16 16-22M257 60v22M404 48v24M464 74l6-16"/>`,
+  <path class="logo-glanz" d="M27 58v26M137 60q3-16 16-22M257 60v22M404 48v24M464 74l6-16"/>
+  <g transform="translate(546 74) scale(.49)">${zug('logo-tief', 14, KUERZEL)}${zug('logo-rand', 0, KUERZEL)}${zug('logo-weiss', 0, KUERZEL)}${zug('logo-farbe', 0, KUERZEL)}</g>`,
   '',
 )
 

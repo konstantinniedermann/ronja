@@ -13,8 +13,8 @@ let server
 if (!url) {
   if (spawnSync('npm', ['run', 'build', '--silent'], { stdio: 'inherit' }).status !== 0) process.exit(1)
   const port = Number(process.env.RONJA_PORT ?? 4173)
-  server = await preview({ base: '/ronja/', logLevel: 'error', preview: { port, strictPort: true } })
-  url = `http://localhost:${port}/ronja/`
+  server = await preview({ base: '/ronja-jr/', logLevel: 'error', preview: { port, strictPort: true } })
+  url = `http://localhost:${port}/ronja-jr/`
 }
 
 const eigene = process.argv.slice(2)
