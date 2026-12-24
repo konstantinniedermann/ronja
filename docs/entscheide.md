@@ -137,6 +137,18 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Der Schneeball dreht sich, sein Gesicht bleibt aufrecht: So ist es im Rollen lesbar.
 - Im Kapitelbild am Bach trägt Yuki ihre eigene Schwimmweste und bringt Ronja eine zweite, wie im Level.
 
+## Ausbau: Darstellung
+- Läuft Ronja nach links, wartet das Bild 140 Weltpixel lang und zieht dann weich nach. Im Schacht steht es so still.
+- Aufwinde nebeneinander auf gleicher Höhe werden als eine Säule gezeichnet. Pfeile zeigen nach oben, damit sie auch im Stillstand zu verstehen ist.
+- Mit reduzierter Bewegung stehen Blätter, Pfeile und Wasserglanz still, bleiben aber sichtbar.
+- Das Kiesufer neben der Strömung und die Gischt zwischen zwei Strömen zeichnet das Spiel selbst, die Bodenkacheln bleiben unverändert. Vor einer Wand und am Abgrund gibt es kein Ufer.
+- Strömung wird nur mit eigener Kachel gezeichnet, die gibt es nur am Bach.
+- Der Segelbogen erscheint mit dem ersten Segeln und bleibt bis zur Landung, auch wenn man kurz loslässt.
+- Das Warnzeichen steht über dem Schneeball, aber nie links ausserhalb des Bildes. Trifft er oder prallt er auf, zerfällt er gleich.
+- Die Rettungsblase wird einmal je Levelstart erklärt. In der Blase blinkt Ronja nicht, und ein Treffer oder Sturz zeigt weder Schreck noch Blende.
+- Schon gefundene Kissen sind blass, zählen im Lauf aber wie sonst.
+- Der Lehrerhund sitzt neben der Lehrstelle und schaut Ronja nach; dort steht keine Zierde.
+
 ## Letzte Bildrunde
 - Senken und Wasser haben eine helle Rückwand, Abgründe bleiben dunkel.
 - Steht Ronja oder ein nahes Kissen vor der Anzeige oben, scheint diese durch und liegt dahinter. Der Pause-Knopf bleibt immer deutlich. Punktetexte bleiben unter der Anzeige, auch wenn sie dann kurz vor Ronja stehen.
