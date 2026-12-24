@@ -69,6 +69,7 @@ export function createSim(level: LevelDef): SimState {
     schub: 1,
     patzer: 0,
     blase: false,
+    rettungStill: 0,
   }
 }
 
@@ -162,6 +163,7 @@ export function step(s: SimState, level: LevelDef, input: Input): SimState {
   }
 
   n.timeMs += TICK_MS
+  if (n.rettungStill > 0) n.rettungStill--
   n.entities = bewegeObjekte(s.entities, level, s.player.x)
   const segelt = bewegeRonja(n, s, level, input, hatGewartet)
 

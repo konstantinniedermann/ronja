@@ -170,11 +170,14 @@ function eingabe(
   if (!input.down && !n.blase && n.ownJump && p.vy >= KAPPEN_AB && p.vy < JUMP_CUT_VY) p.vy = JUMP_CUT_VY
 }
 
-/** Nach der Pirouette trägt die gehaltene Taste. Ersetzt dann die Schwerkraft und liefert true. */
+/**
+ * Nach der Pirouette trägt die gehaltene Taste. Ersetzt dann die Schwerkraft und liefert true.
+ * Ein gemerkter Tipp geht vor: Er meint den nächsten Sprung, und Segeln verzögerte die Landung, bis er verfällt.
+ */
 function segle(n: SimState, level: LevelDef, input: Input): boolean {
   const p = n.player
-  if (!input.down || !n.spinUsed || n.spinTicks > 0 || p.onGround || !level.kann.includes('segeln'))
-    return false
+  if (!input.down || n.buffer > 0 || !n.spinUsed || n.spinTicks > 0 || p.onGround) return false
+  if (!level.kann.includes('segeln')) return false
   if (n.entities.some((e) => e.kind === 'wind' && beruehrt(p, e))) {
     n.segelRest = SEGEL_TICKS
     p.vy =

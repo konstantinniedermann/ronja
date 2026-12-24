@@ -29,11 +29,11 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Nach einem Sturz kommen Hinweise hinter dem Checkpoint nochmals. Ein wartender Hinweis in der Luft gibt die Pirouette frei.
 - Vor einer Wand und beim Warten am Boden zeigt Ronja `sitz`; nach einem Treffer 20 Ticks `treffer`.
 - Links und rechts ausserhalb des Levels steht eine Wand.
-- Auch ein neuer Tipp nach der Pirouette segelt, solange er gehalten wird. Loslassen und neu Ansetzen teilt die Segelzeit auf.
+- Auch ein neuer Tipp nach der Pirouette segelt, solange er gehalten wird, aber erst nach den 6 Ticks, in denen er als nächster Sprung zählt. Loslassen und neu Ansetzen teilt die Segelzeit auf.
 - Im Aufwind gelten die 1800 px/s² als Zuwachs nach oben, ohne Schwerkraft; schnelles Fallen bremst er sofort auf das Segeltempo.
 - Mit der Rettungsblase geht jeder Sprung auf volle Höhe. Sonst hinge an Stufen von 2 Kacheln fest, wer nur kurz tippt.
 - Kommt die Blase erst nach «Nochmal!», trägt der Zustand aus `continueRun` das Ereignis `blase`.
-- Die Rettung beendet die Serie. Ein Treffer mit Blase meldet weiterhin `treffer`.
+- Die Rettung beendet die Serie und wird höchstens alle 20 Ticks gemeldet. Ein Treffer mit Blase meldet weiterhin `treffer`.
 
 ## Darstellung und Eingabe
 - Ein Tipp rechnet sofort einen Tick und borgt sich dessen Zeit; das Tempo bleibt gleich.
@@ -83,6 +83,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Je ein Tumbler, Geschirrspüler und Backofen steht zuerst gefahrlos unter einer Brücke. Oben ist man sicher, darum sind diese Geräte auf dem normalen Weg nicht zu holen.
 - Vor der Pirouette wartet das Tutorial zusätzlich beim Absprung («Spring los!»), damit die Lehrstelle immer gelingt.
 - In Level 4 liegen zwei Kissen im selben Abschnitt.
+- Den Pflichtweg prüfen die Leveltests mit `kann: []`. Dessen Band gilt nur dort, weil gehaltene Tasten mit Fähigkeiten anders wirken; das Band fürs echte Spiel (`vollesBand`) sucht der Bot darum im unveränderten Level, und ein eigener Test spielt es ab.
 
 ## Hunde
 - `hund_yuki` trägt im Atlas die Schwimmweste, weil sie nur am Bach vorkommt; als Modul standardmässig das schwarz-pinke Geschirr.

@@ -123,6 +123,21 @@ describe('Mit Rettungsblase', () => {
     expect(hoehe(BLASE)).toBeGreaterThanOrEqual(145)
     expect(hoehe({})).toBeLessThan(80)
   })
+  it('meldet unter einer niedrigen Decke höchstens alle 20 Ticks eine Rettung', () => {
+    const kachel = (r: number, c: number) =>
+      c >= 8 && c < 20 ? (r >= 9 ? ('wasser' as const) : r === 7 ? ('boden' as const) : undefined) : undefined
+    const l = new Lauf(bau({ kachel }), BLASE)
+    const ticks: number[] = []
+    let federn = 0
+    l.bis((s) => {
+      if (s.events.some((e) => e.type === 'gerettet')) ticks.push(s.tick)
+      if (s.player.vy === RETTUNG_VY) federn++
+      return s.player.x > 21 * 48
+    })
+    expect(ticks.length).toBeGreaterThan(1)
+    expect(federn).toBeGreaterThan(ticks.length)
+    for (let i = 1; i < ticks.length; i++) expect(ticks[i]! - ticks[i - 1]!).toBeGreaterThanOrEqual(20)
+  })
   it('Treffer kosten kein Herz, machen aber unverwundbar', () => {
     const l = new Lauf(bau({ objekte: [['backofen', 500]] }), { ...BLASE, hearts: 1 })
     l.bis((s) => s.events.some((e) => e.type === 'treffer'))

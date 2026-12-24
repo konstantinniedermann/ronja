@@ -130,6 +130,8 @@ export interface SimState {
   patzer: number
   /** Rettungsblase bis zum nächsten Menschen */
   blase: boolean
+  /** So viele Ticks lang meldet eine weitere Rettung nichts. */
+  rettungStill: number
 }
 export interface RunResult {
   level: LevelId

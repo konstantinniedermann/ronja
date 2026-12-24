@@ -29,6 +29,7 @@ import {
   OFEN_WARNUNG,
   PLATTFORM_TAKT,
   PLATTFORM_WEG,
+  RETTUNG_MELDET,
   RETTUNG_VY,
   ROWS,
   SEGEL_TICKS,
@@ -265,7 +266,10 @@ function pralltAb(n: SimState, level: LevelDef, oben: number, vy: number): void 
 
 /** Die Rettungsblase federt Ronja aus Abgrund oder Wasser zurück. */
 export function rette(n: SimState): void {
-  melde(n, 'gerettet')
+  if (n.rettungStill === 0) {
+    melde(n, 'gerettet')
+    n.rettungStill = RETTUNG_MELDET
+  }
   // Unter der letzten Zeile gibt es keine Wände: Dort liefe sie unter den Boden und käme nie mehr hoch.
   n.player.y = Math.min(n.player.y, ROWS * TILE + RH - 1)
   n.player.vy = RETTUNG_VY

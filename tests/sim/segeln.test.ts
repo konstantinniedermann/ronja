@@ -3,7 +3,7 @@ import { solve, spieleBand } from '../../src/sim/bot'
 import { SEGEL_FALL, SEGEL_TICKS, SIZE, SPIN_TICKS, TILE, WIND_STEIGT } from '../../src/sim/constants'
 import { createSim, step } from '../../src/sim/sim'
 import { AUS, BODEN, HALT, Lauf, TIPP, bau, fallend } from './hilfen'
-import type { LevelDef, SimState } from '../../src/shared/types'
+import type { EntityKind, LevelDef, SimState } from '../../src/shared/types'
 
 const KANN = ['segeln'] as const
 /** Kein Boden, damit der Flug lange dauert. */
@@ -81,6 +81,36 @@ describe('Segeln', () => {
   })
 })
 
+describe('Ein Tipp kurz vor der Landung bleibt ein Sprung', () => {
+  /** Sprung, Pirouette, dann ein Tipp `vor` Ticks vor der Landung. */
+  const sprung = (level: LevelDef, vor: number, halten: number) => {
+    const bisPirouette = () => new Lauf(level).tick(TIPP).tick(HALT, 6).tick(TIPP)
+    const frei = bisPirouette().bis((s) => s.player.onGround)
+    const l = bisPirouette()
+    l.tick(AUS, frei.s.tick - l.s.tick - vor)
+    l.tick(TIPP)
+      .tick(HALT, halten - 1)
+      .tick(AUS, 12)
+    return [l.anzahl('sprung'), l.anzahl('segeln')]
+  }
+  const wind = [200, 400, 600].map((x): [EntityKind, number] => ['wind', x])
+  for (const [ort, objekte] of [
+    ['ohne Wind', []],
+    ['im Aufwind', wind],
+  ] as const)
+    for (const halten of [2, 4, 10])
+      it.each([1, 2, 3, 4, 5, 6])(`${ort}, ${halten} Ticks gehalten, %i Ticks davor`, (vor) => {
+        expect(sprung(bau({ kann: KANN, objekte: [...objekte] }), vor, halten)).toEqual([2, 0])
+      })
+  it('hoch in der Luft segelt ein neuer Tipp, sobald er nicht mehr als Sprung zählt', () => {
+    const l = new Lauf(bau({ kann: KANN, kachel: luft }), nachPirouette(50)).tick(TIPP)
+    l.tick(HALT, 6)
+    expect(l.s.player.vy).toBeGreaterThan(300)
+    l.tick(HALT)
+    expect(l.s.player.vy).toBe(110)
+  })
+})
+
 describe('Aufwind', () => {
   const level = bau({ kann: KANN, kachel: luft, objekte: [['wind', 440, 400]] })
 
@@ -136,7 +166,7 @@ describe('Bot', () => {
   it('segelt über eine Lücke, die ohne Segeln zu breit ist', () => {
     const level = bau({
       kann: KANN,
-      kachel: (r, c) => (r >= 9 && c >= 20 && c < 31 ? 'leer' : undefined),
+      kachel: (r, c) => (r >= 9 && c >= 20 && c < 30 ? 'leer' : undefined),
       objekte: [['ziel', 45 * TILE]],
     })
     expect(solve(ohne(level), { noHit: true, slack: 0 })).toBeNull()

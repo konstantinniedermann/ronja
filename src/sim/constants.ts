@@ -88,6 +88,8 @@ export const SCHNEEBALL_WEG = 28 * TILE
 /** Beim so vielten Herzverlust im selben Abschnitt kommt die Rettungsblase. */
 export const BLASE_AB = 3
 export const RETTUNG_VY = -1250
+/** Unter einer niedrigen Decke federt die Blase oft; gemeldet wird höchstens so selten. */
+export const RETTUNG_MELDET = 20
 
 /** Auf Eis gibt es keine Nachsicht nach der Kante. */
 export const COYOTE_EIS = 0
