@@ -88,7 +88,8 @@ test('Ronja segelt, hängt an der Wand und schaut nach dem Wandsprung nach links
   const muster = `${RONJA}|segelbogen`
   const alle = await nimmAuf(page, muster, v.tick('wandsprung') - 15)
   // An der Wand hängt sie nur wenige Ticks; langsamer gespielt reicht das auch auf einem beschäftigten Rechner.
-  await page.evaluate(() => window.__ronja!.tempo(0.15))
+  // Unter 0.2 stünde das Spiel still, siehe takt.ts.
+  await page.evaluate(() => window.__ronja!.tempo(0.2))
   alle.push(...(await nimmAuf(page, muster, v.tick('wandsprung', 2) + 30)))
   const ronja = (b: Bild) => b.bilder.find((x) => new RegExp(RONJA).test(x.key))
   const segelnd = alle.filter((b) => b.anim === 'segeln')
