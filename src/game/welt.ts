@@ -101,7 +101,7 @@ export class Welt {
   private readonly wetter: Flocke[]
   private readonly art: Record<TileArt | 'strom_vor' | 'strom_zurueck', string>
   private readonly aufwind: Aufwind
-  private readonly stroemung: Stroemung | null
+  readonly stroemung: Stroemung | null
   private readonly rand: Record<RandArt, string | null>
   /** Spalten ohne Boden: Dort wird es nach unten dunkel, damit keine Lücke wie ein Weg aussieht. */
   private readonly abgruende: Luecke[]

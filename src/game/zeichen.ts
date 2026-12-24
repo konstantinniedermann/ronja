@@ -225,21 +225,96 @@ export function zeichenAnlegen(t: Phaser.Textures.TextureManager): void {
     s.strokeStyle = '#fff'
     s.stroke()
   })
-  // Glanz auf der Strömung, waagrecht nahtlos
-  bogen(t, 'stromglanz', 384, 48, 1, (s) => {
-    for (const [x, y, b, a] of [
-      [18, 12, 54, 0.95],
-      [120, 30, 38, 0.8],
-      [206, 10, 64, 0.95],
-      [306, 26, 46, 0.8],
-    ] as const) {
-      s.beginPath()
-      s.moveTo(x, y)
-      s.quadraticCurveTo(x + b / 2, y - 7, x + b, y)
-      s.lineWidth = 5
-      s.strokeStyle = `rgba(255,255,255,${a})`
-      s.stroke()
+  // Strombett: deckt die kleinen Pfeile der Kachel ab und reicht etwas tiefer. Waagrecht nahtlos, beginnt 11 unter der
+  // Oberkante, darüber bleibt der Schaum der Kachel.
+  bogen(t, 'strombett', 384, 55, 1, (s) => {
+    const grund = () => {
+      s.moveTo(-4, 47)
+      for (let x = 0; x < 384; x += 96) s.bezierCurveTo(x + 28, 41, x + 60, 53, x + 96, 47)
+      s.lineTo(392, 47)
     }
+    s.beginPath()
+    grund()
+    s.lineTo(392, 0)
+    s.lineTo(-4, 0)
+    s.closePath()
+    const g = s.createLinearGradient(0, 0, 0, 46)
+    g.addColorStop(0, '#58bfe1')
+    g.addColorStop(1, '#3fa3cf')
+    s.fillStyle = g
+    s.fill()
+    s.beginPath()
+    grund()
+    s.lineWidth = 4
+    s.strokeStyle = '#291c19'
+    s.stroke()
+  })
+  // Schaumkeile, die mit dem Wasser ziehen: zwei hintereinander, der vordere kräftig. Blau gerandet statt mit Tinte,
+  // damit sie zum Wasser gehören und nicht nach einem Ding aussehen.
+  for (const [key, richtung] of [
+    ['stromkeil_vor', 1],
+    ['stromkeil_zurueck', -1],
+  ] as const)
+    bogen(t, key, 192, 58, 1, (s) => {
+      if (richtung < 0) {
+        s.translate(192, 0)
+        s.scale(-1, 1)
+      }
+      const keil = (x: number, farbe: string, rand: string) => {
+        s.beginPath()
+        s.moveTo(x, 4)
+        s.quadraticCurveTo(x + 34, 14, x + 54, 29)
+        s.quadraticCurveTo(x + 34, 44, x, 54)
+        s.quadraticCurveTo(x + 18, 40, x + 24, 29)
+        s.quadraticCurveTo(x + 18, 18, x, 4)
+        s.closePath()
+        fuelle(s, farbe, 4, rand)
+      }
+      keil(28, '#b5e6f6', '#3f9cc8')
+      keil(76, '#ffffff', '#2b7fae')
+    })
+  // Spur an Ronjas Pfoten. 0: mit dem Strom, lange Streifen nach hinten (Pfoten am rechten Rand).
+  // 1: gegen den Strom, Bugwelle vor den Pfoten (Pfoten am linken Rand).
+  bogen(t, 'stromspur', 208, 72, 2, (s, _t, i) => {
+    const rand = '#2b7fae'
+    if (i === 0) {
+      for (const [y, lang, dick, hub] of [
+        [60, 190, 13, 0],
+        [42, 130, 10, 6],
+      ] as const) {
+        s.beginPath()
+        s.moveTo(202, y + 4)
+        s.quadraticCurveTo(202 - lang / 2, y - dick, 202 - lang, y - hub)
+        s.quadraticCurveTo(202 - lang / 2, y + dick, 202, y + 4)
+        s.closePath()
+        fuelle(s, '#fff', 2, rand)
+      }
+      return
+    }
+    // Runder, flacher Schaum, nichts Spitzes: Sonst sähe er aus wie etwas, das im Weg liegt.
+    const schaum = (mehr: number, farbe: string) => {
+      s.fillStyle = farbe
+      for (const [x, y, r] of [
+        [18, 60, 10],
+        [36, 52, 15],
+        [56, 54, 13],
+        [73, 60, 9],
+        [87, 65, 5],
+      ] as const) {
+        s.beginPath()
+        s.arc(x, y, r + mehr, 0, 7)
+        s.fill()
+      }
+    }
+    s.beginPath()
+    s.rect(0, 0, 208, 70)
+    s.clip()
+    schaum(2.5, rand)
+    schaum(0, '#fff')
+    s.fillStyle = '#b5e6f6'
+    s.beginPath()
+    s.ellipse(48, 68, 34, 8, 0, 0, 7)
+    s.fill()
   })
   // 0: Kiesufer, Land links, Kachelkante bei x = 32. Farben und Kiesel wie in den Bodenkacheln am Bach.
   // 1: Gischt, wo zwei Strömungen aufeinandertreffen.
@@ -248,13 +323,13 @@ export function zeichenAnlegen(t: Phaser.Textures.TextureManager): void {
       const rand = '#291c19'
       const boeschung = () => {
         s.moveTo(50, 2)
-        s.bezierCurveTo(64, 6, 62, 24, 78, 34)
-        s.bezierCurveTo(88, 41, 96, 47, 108, 50)
+        s.bezierCurveTo(64, 6, 62, 28, 78, 41)
+        s.bezierCurveTo(88, 50, 96, 56, 110, 58)
       }
       // Schaum am Wasser, nur bis zum Grund
       s.save()
       s.beginPath()
-      s.rect(32, 3, 96, 41)
+      s.rect(32, 3, 96, 50)
       s.clip()
       s.beginPath()
       boeschung()
@@ -264,8 +339,8 @@ export function zeichenAnlegen(t: Phaser.Textures.TextureManager): void {
       s.restore()
       s.beginPath()
       boeschung()
-      s.lineTo(100, 57)
-      s.lineTo(32, 57)
+      s.lineTo(104, 64)
+      s.lineTo(32, 64)
       s.lineTo(32, 2)
       s.closePath()
       s.fillStyle = '#b79e74'
@@ -292,8 +367,8 @@ export function zeichenAnlegen(t: Phaser.Textures.TextureManager): void {
       for (const [x, y, rx, ry, farbe] of [
         [30, 15, 12, 8, '#9aa298'],
         [52, 15, 9, 7, '#f4eddd'],
-        [66, 31, 9, 6, '#8d8485'],
-        [84, 45, 8, 5, '#e0d8c4'],
+        [64, 35, 9, 6, '#8d8485'],
+        [82, 53, 8, 5, '#e0d8c4'],
         [22, 58, 18, 12, '#9aa298'],
         [42, 66, 19, 13, '#8d8485'],
         [24, 76, 12, 8, '#e0d8c4'],

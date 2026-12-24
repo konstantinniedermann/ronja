@@ -140,9 +140,11 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 ## Ausbau: Darstellung
 - Läuft Ronja nach links, wartet das Bild 140 Weltpixel lang und zieht dann weich nach. Im Schacht steht es so still.
 - Aufwinde nebeneinander auf gleicher Höhe werden als eine Säule gezeichnet. Pfeile zeigen nach oben, damit sie auch im Stillstand zu verstehen ist.
-- Mit reduzierter Bewegung stehen Blätter, Pfeile und Wasserglanz still, bleiben aber sichtbar.
+- Mit reduzierter Bewegung stehen Blätter, Pfeile und Schaumkeile still, bleiben aber sichtbar.
 - Das Kiesufer neben der Strömung und die Gischt zwischen zwei Strömen zeichnet das Spiel selbst, die Bodenkacheln bleiben unverändert. Vor einer Wand und am Abgrund gibt es kein Ufer.
-- Strömung wird nur mit eigener Kachel gezeichnet, die gibt es nur am Bach.
+- Strömung wird nur mit eigener Kachel gezeichnet, die gibt es nur am Bach; `tests/levels/stroemung-ort.test.ts` wacht darüber.
+- Die Richtung der Strömung zeigen grosse Schaumkeile (rund 20 CSS-Pixel), die über den kleinen Pfeilen der Kachel liegen. Mit dem Strom zieht Ronja lange Streifen nach, dagegen schiebt sie eine runde Bugwelle. Keine Tinte am Rand, damit nichts wie ein Hindernis aussieht.
+- Kommt die Rettungsblase mit einem Sturz, erscheint und klingt sie erst, wenn Ronja am Checkpoint auftaucht.
 - Der Segelbogen erscheint mit dem ersten Segeln und bleibt bis zur Landung, auch wenn man kurz loslässt.
 - Das Warnzeichen steht über dem Schneeball, aber nie links ausserhalb des Bildes. Trifft er oder prallt er auf, zerfällt er gleich.
 - Die Rettungsblase wird einmal je Levelstart erklärt. In der Blase blinkt Ronja nicht, und ein Treffer oder Sturz zeigt weder Schreck noch Blende.

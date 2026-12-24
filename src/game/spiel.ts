@@ -74,6 +74,7 @@ const BUNT = [0xff5d73, 0xffd93d, 0x5ec8f2, 0x7ed36a, 0xc58bf2]
 const GOLD = 0xffd93d
 /** Abstand der Spritzer und Staubwolken unter den Pfoten in Sekunden */
 const SPUR_TAKT = 0.09
+const SPRITZER = { weite: 0.7, g: 800, dauer: 0.45, gross: 0.24, um: 8 }
 
 export class SpielSzene extends Phaser.Scene {
   private phase: Phase = 'laden'
@@ -381,7 +382,7 @@ export class SpielSzene extends Phaser.Scene {
         this.alt = this.neu = this.danach!
         this.danach = null
         this.erscheine()
-        this.phase = 'laeuft'
+        for (const e of this.neu.events) if (e.type === 'blase') this.melde(e, 0)
       }
       return false
     }
@@ -431,6 +432,8 @@ export class SpielSzene extends Phaser.Scene {
     for (const e of s.events) if (e.type === 'ko') kos++
     for (const e of s.events) {
       if (e.type === 'ko') kos--
+      // Nach einem Sturz ist Ronja noch nicht zu sehen; die Blase kommt mit ihr am Checkpoint, siehe laufe.
+      if (e.type === 'blase' && this.phase === 'sturz') continue
       this.melde(e, s.chain - kos)
       // Ab der Berührung ändert sich nichts mehr am Resultat; wer jetzt geht, behält es.
       if (e.type === 'ziel') this.u.cb.onZiel(toResult(s, this.level))
@@ -722,6 +725,7 @@ export class SpielSzene extends Phaser.Scene {
     const imLauf = this.phase === 'laeuft' && (neu.status === 'laeuft' || neu.status === 'wartet')
     this.huelle.zeichne(neu.blase && imLauf, x, y, this.zeit, dt)
     if (imLauf) this.streueSpur(x, y, dt)
+    else this.welt.stroemung?.zeichneSpur(0, x, y, this.zeit)
     const { nah } = this
     const oben = kam.y + nah.y + this.masse.anzeige.unten / nah.k
     this.fx.bewege(dt, { x, oben: y - RONJA_HOCH }, oben)
@@ -738,25 +742,27 @@ export class SpielSzene extends Phaser.Scene {
 
   /** Spritzer beim Lauf durch die Strömung, Staub beim Rutschen an der Wand. */
   private streueSpur(x: number, y: number, dt: number): void {
+    const { player, wand, richtung } = this.neu
+    const strom = player.onGround && player.vx > 0 ? this.stromBei(x, y) : 0
+    this.welt.stroemung?.zeichneSpur(strom, x, y, this.zeit)
     this.spurTakt -= dt
     if (this.spurTakt > 0) return
     this.spurTakt = SPUR_TAKT
-    const { player, wand, richtung } = this.neu
     if (wand) this.fx.staub(x + richtung * 29, y - 44, 1, -Math.PI / 2, 60)
-    else if (player.onGround && player.vx !== 0 && this.inStroemung(x, y))
-      this.fx.streue(F.tropfen, 2, x - 14, y, {
-        winkel: -Math.PI / 2 - 0.4,
-        weite: 1.2,
-        tempo: 190,
-        g: 700,
-        dauer: 0.4,
-        gross: 0.2,
-        um: 16,
+    // Mit dem Strom flach nach hinten, dagegen nach vorn: schneller als Ronja, sonst flögen sie ihr ins Gesicht.
+    else if (strom > 0)
+      this.fx.streue(F.tropfen, 1, x - 40, y - 8, { ...SPRITZER, winkel: Math.PI + 0.25, tempo: 230 })
+    else if (strom < 0)
+      this.fx.streue(F.tropfen, 2, x + 62, y - 12, {
+        ...SPRITZER,
+        winkel: -0.6,
+        tempo: player.vx * 1.6,
+        dauer: 0.3,
       })
   }
-  private inStroemung(x: number, y: number): boolean {
+  private stromBei(x: number, y: number): -1 | 0 | 1 {
     const k = kachel(this.level, Math.round(y / TILE), Math.floor(x / TILE))
-    return k === 'strom_vor' || k === 'strom_zurueck'
+    return k === 'strom_vor' ? 1 : k === 'strom_zurueck' ? -1 : 0
   }
 
   private stehtVorAnzeige(x: number, y: number): boolean {

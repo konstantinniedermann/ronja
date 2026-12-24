@@ -10,6 +10,8 @@ test.skip(...nurLokal)
 
 interface Bild {
   tick: number
+  /** Ronja in der Simulation */
+  x: number
   anim: string
   richtung: number
   blase: boolean
@@ -32,6 +34,7 @@ async function nimmAuf(page: Page, muster: string, bis: number): Promise<Bild[]>
           if (s)
             liste.push({
               tick: s.tick,
+              x: s.player.x,
               anim: s.player.anim,
               richtung: s.richtung,
               blase: s.blase,
@@ -81,7 +84,11 @@ test('Ronja segelt, hängt an der Wand und schaut nach dem Wandsprung nach links
   const level = ausbaulevel('wald')
   const v = fuehreVor(level, ALLES)
   await starte(page, level, v.band, 1.5)
-  const alle = await nimmAuf(page, `${RONJA}|segelbogen`, v.tick('wandsprung', 2) + 30)
+  const muster = `${RONJA}|segelbogen`
+  const alle = await nimmAuf(page, muster, v.tick('wandsprung') - 15)
+  // An der Wand hängt sie nur wenige Ticks; langsamer gespielt reicht das auch auf einem beschäftigten Rechner.
+  await page.evaluate(() => window.__ronja!.tempo(0.4))
+  alle.push(...(await nimmAuf(page, muster, v.tick('wandsprung', 2) + 30)))
   const ronja = (b: Bild) => b.bilder.find((x) => new RegExp(RONJA).test(x.key))
   const segelnd = alle.filter((b) => b.anim === 'segeln')
   expect(segelnd.length).toBeGreaterThan(5)
@@ -115,11 +122,18 @@ for (const ruhig of [false, true])
     await starte(page, level, v.band, 1.5)
     const alle = await nimmAuf(page, '^(aufwind|windpfeil|strom.*|boden/bach_strom.*)$', v.tick('segeln'))
     const am = alle.find((b) => b.tick > 20)!
+    const imWind = alle.at(-1)!
     expect(nur(am, 'boden/bach_strom_vor.webp').length).toBeGreaterThan(5)
     expect(nur(am, 'stromufer').length).toBeGreaterThan(1)
-    const glanz = alle.flatMap((b) => nur(b, 'stromglanz').filter((g) => g.x === 10 * 48))
+    const glanz = alle.flatMap((b) => nur(b, 'stromkeil_vor').filter((g) => g.x === 10 * 48))
     expect(new Set(glanz.map((g) => Math.round(g.lauf))).size > 3).toBe(!ruhig)
-    const imWind = alle.at(-1)!
+    expect(alle.some((b) => nur(b, 'stromkeil_zurueck').length > 0)).toBe(true)
+    // Mit dem Strom Streifen hinter Ronja, dagegen eine Bugwelle vor ihr, auf trockenem Boden nichts.
+    const spuren = alle.flatMap((b) =>
+      nur(b, 'stromspur').map((x) => `${x.frame} ${x.x < b.x ? 'hinten' : 'vorne'}`),
+    )
+    expect(new Set(spuren)).toEqual(new Set(['0 hinten', '1 vorne']))
+    expect(nur(imWind, 'stromspur')).toEqual([])
     expect(nur(imWind, 'aufwind').length).toBeGreaterThan(0)
     expect(nur(imWind, 'windpfeil').filter((p) => p.alpha > 0.5).length).toBeGreaterThan(1)
     const [pfeil] = nur(imWind, 'windpfeil')
@@ -219,4 +233,60 @@ test('«Nochmal!» bringt die Rettungsblase mit Ton und Hinweis, sie federt Ronj
   expect(e).toContain('gerettet')
   expect(e).not.toContain('sturz')
   expect(nur(alle.at(-1)!, 'rettungsblase')).toEqual([])
+})
+
+interface Meldung {
+  gemeldet: boolean
+  /** Ronja in der Simulation und im Bild */
+  x: number
+  ronja: number | null
+  funken: number[]
+}
+
+test('kommt die Rettungsblase mit einem Sturz, meldet sie sich erst, wenn Ronja am Checkpoint erscheint', async ({
+  page,
+  seite,
+}) => {
+  void seite
+  const level = rettungslevel('bach')
+  const v = fuehreVor(level, [])
+  await starte(page, level, v.band, 2)
+  await page.waitForFunction(() => window.__p.ereignisse.includes('checkpoint'))
+  const bilder = await page.evaluate(
+    () =>
+      new Promise<Meldung[]>((fertig) => {
+        // Im Spiel geht dem ein früheres «Nochmal!» voraus. Hier sind die ersten Patzer nur eingetragen,
+        // damit gleich der nächste Sturz die Blase bringt.
+        window.__ronja!.tempo(1)
+        const eintragen = () => {
+          const s = window.__ronja!.zustand()!
+          if (s.status !== 'laeuft') return void requestAnimationFrame(eintragen)
+          s.patzer = 2
+          bild()
+        }
+        const liste: Meldung[] = []
+        let danach = 0
+        const bild = () => {
+          const s = window.__ronja!.zustand()!
+          const gemeldet = window.__p.ereignisse.includes('blase')
+          const funken = window.__p.bilder().filter((b) => b.key === 'fx' && b.frame === '4')
+          // `zustand` kennt den Checkpoint schon während des Sturzes; was man sieht, sagt nur das gezeichnete Bild.
+          const ronja = window.__p.bilder().find((b) => /^ronja(Weste)?_/.test(b.key))
+          liste.push({ gemeldet, x: s.player.x, ronja: ronja?.x ?? null, funken: funken.map((f) => f.x) })
+          if (gemeldet && ++danach > 5) fertig(liste)
+          else requestAnimationFrame(bild)
+        }
+        eintragen()
+      }),
+  )
+  const e = await page.evaluate(() => window.__p.ereignisse)
+  expect(await page.evaluate(() => window.__p.leer)).toBe(0)
+  expect(e.filter((x) => x === 'blase')).toHaveLength(1)
+  expect(e.indexOf('blase')).toBeGreaterThan(e.indexOf('sturz'))
+  // Schon im ersten Bild mit der Meldung steht Ronja am Checkpoint, nicht mehr im Abgrund.
+  const erschienen = bilder.find((b) => b.gemeldet)!
+  expect(erschienen.ronja).not.toBeNull()
+  expect(Math.abs(erschienen.ronja! - erschienen.x)).toBeLessThan(20)
+  const nah = erschienen.funken.filter((x) => Math.abs(x - erschienen.x) < 120)
+  expect(nah.length).toBeGreaterThan(5)
 })
