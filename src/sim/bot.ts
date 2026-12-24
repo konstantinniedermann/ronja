@@ -125,6 +125,29 @@ function spiele(
   return s
 }
 
+/** Ticks, die ein Lauf von a bis b braucht, wenn unterwegs Strömung liegt. */
+export function laufzeit(level: LevelDef, a: SimState, b: SimState): number {
+  const proTick = level.speed / HZ
+  if (!a.player.onGround || !b.player.onGround) {
+    return (((b.player.x - a.player.x) / proTick) * a.richtung) / ((a.schub + b.schub) / 2)
+  }
+  const [von, bis] = a.player.x < b.player.x ? [a, b] : [b, a]
+  let x = von.player.x
+  let schub = von.schub
+  let ticks = 0
+  const oben = Math.min(a.player.y, b.player.y) / TILE
+  const unten = Math.max(a.player.y, b.player.y) / TILE
+  while (x < bis.player.x) {
+    const schritt = Math.min(proTick * schub, bis.player.x - x)
+    ticks += schritt / (proTick * schub)
+    x += schritt
+    // An einer Stufe liegt unter dem höheren Boden nur Füllung; der untere zählt erst, wo der obere fehlt.
+    const u = untergrund(level, x, oben)
+    schub = schubAuf(u === 'luft' ? untergrund(level, x, unten) : u)
+  }
+  return von === a ? ticks : -ticks
+}
+
 function suche(level: LevelDef, goal: BotZiel, { breite, knochen, mit = [] }: Versuch): BotLoesung | null {
   const { slack, noHit, pillowId } = goal
   const segeln = mit.includes('segeln')
@@ -149,23 +172,6 @@ function suche(level: LevelDef, goal: BotZiel, { breite, knochen, mit = [] }: Ve
   const mitStrom = level.tiles.some((zeile) => zeile.some((k) => k === 'strom_vor' || k === 'strom_zurueck'))
   const baelle = level.entities.flatMap((e, i) => (e.kind === 'schneeball' ? [i] : []))
 
-  /** Ticks, die ein Lauf von a bis b braucht, wenn unterwegs Strömung liegt. */
-  const laufzeit = (a: SimState, b: SimState): number => {
-    if (!a.player.onGround || !b.player.onGround) {
-      return (((b.player.x - a.player.x) / proTick) * a.richtung) / ((a.schub + b.schub) / 2)
-    }
-    const [von, bis] = a.player.x < b.player.x ? [a, b] : [b, a]
-    let x = von.player.x
-    let schub = von.schub
-    let ticks = 0
-    while (x < bis.player.x) {
-      const schritt = Math.min(proTick * schub, bis.player.x - x)
-      ticks += schritt / (proTick * schub)
-      x += schritt
-      schub = schubAuf(untergrund(level, x, von.player.y / TILE))
-    }
-    return von === a ? ticks : -ticks
-  }
   /** An derselben Wand zählt nicht der Ort, sondern wie weit der Lauf im Steigen oder Rutschen ist. */
   const anWand = (s: SimState) => !s.player.onGround && s.player.vx === 0 && s.status === 'laeuft'
   const wandzeit = (a: SimState, b: SimState): number =>
@@ -180,7 +186,7 @@ function suche(level: LevelDef, goal: BotZiel, { breite, knochen, mit = [] }: Ve
     return k.laeufe.map((b) => {
       if (a === b) return 0
       if (klettern && anWand(a) && anWand(b) && a.player.x === b.player.x) return wandzeit(a, b)
-      if (mitStrom) return laufzeit(a, b)
+      if (mitStrom) return laufzeit(level, a, b)
       return ((b.player.x - a.player.x) / proTick) * a.richtung
     })
   }
@@ -248,9 +254,14 @@ function suche(level: LevelDef, goal: BotZiel, { breite, knochen, mit = [] }: Ve
   const tippe = (k: Knoten): Knoten | null => {
     let bereit = k
     // Mehrmals, weil bewegte Plattformen die Läufe beim Warten verschieden weit tragen.
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       if (bereit.laeufe.some((s) => s.status !== 'laeuft')) return null
-      const fehlt = vorsprung(bereit).map((v, i) => warten[i]! - v)
+      const genau = bereit.laeufe.some((s) => s.schub !== 1)
+      const fehlt = vorsprung(bereit).map((v, i) => {
+        const f = warten[i]! - warten[0]! - v
+        // In der Strömung liegen die Läufe um Bruchteile eines Ticks daneben: lieber etwas weiter als zu knapp.
+        return !genau ? f : i === 1 ? Math.floor(f + 1e-6) : Math.ceil(f - 1e-6)
+      })
       const wenigste = Math.min(...fehlt)
       const extra = fehlt.map((v) => Math.round(v - wenigste))
       if (extra.every((n) => n === 0)) break
