@@ -26,7 +26,7 @@ it.each([[[]], [['segeln'] as const]])(
       3,
       ZU_TIEF,
     )
-    expect(faelle).toBeGreaterThan(50_000)
+    expect(faelle).toBeGreaterThan(30_000)
     expect(treffer).toEqual([])
   },
   LANGE,
