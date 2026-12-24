@@ -28,7 +28,7 @@ function fahreHinauf(kann: LevelDef['kann'], kacheln: number, spaeter: number): 
 }
 
 describe('Level 5, hohe Wege', () => {
-  it('trägt auf die Felswand, wer 4 bis 9 Kacheln vor der Spalte springt und segelt, sonst niemanden', () => {
+  it('trägt auf die Felswand, wer 4 bis 9 Kacheln vor dem Aufwind springt und segelt, sonst niemanden', () => {
     for (let kacheln = 4; kacheln <= 9; kacheln += 0.25)
       for (let spaeter = 6; spaeter <= 24; spaeter += 3) {
         const wie = `${kacheln} Kacheln, Pirouette nach ${spaeter} Ticks`
