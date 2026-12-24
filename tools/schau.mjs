@@ -4,12 +4,12 @@
 // die gibt es mit `bewegung`.
 // `ausbau` zeigt das Testlevel mit allen Elementen aus docs/spec.md §13, einzeln z. B. `ausbau-folge-wand`.
 // Je Gruppe entsteht ein Kontaktbogen `bogen-*.png`. RONJA_URL nimmt eine laufende Seite statt eines neuen Baus.
-import { spawn } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
 import { build, preview, runnerImport } from 'vite'
+import { rechneBaender } from './baender.mjs'
 
 const GROESSEN = [
   [667, 375],
@@ -26,11 +26,6 @@ const { LEVELS } = await lade('src/levels/index.ts')
 const { spieleBand } = await lade('src/sim/bot.ts')
 const { ALLES, ausbaulevel, fuehreVor, rettungslevel } = await lade('tests/fixtures/ausbau.ts')
 
-// Kindprozess: nur ein Band rechnen, damit die sechs Levels gleichzeitig laufen.
-if (process.argv[2] === '--band') {
-  bandFuer(Number(process.argv[3]))
-  process.exit(0)
-}
 const [ordner, ...filter] = process.argv.slice(2)
 if (!ordner) {
   console.error('Aufruf: node tools/schau.mjs <Zielordner> [Filter ...]')
@@ -40,15 +35,8 @@ const ziel = resolve(ordner)
 mkdirSync(ziel, { recursive: true })
 
 const start = Date.now()
-const baender = Promise.all(
-  // Das Testlevel des Ausbaus bringt seine Tastenfolge selbst mit.
-  (filter.some((f) => f.startsWith('ausbau')) ? [] : [0, 1, 2, 3, 4, 5]).map(
-    (id) =>
-      new Promise((ok) =>
-        spawn(process.execPath, [import.meta.filename, '--band', id], { stdio: 'inherit' }).on('close', ok),
-      ),
-  ),
-)
+// Das Testlevel des Ausbaus bringt seine Tastenfolge selbst mit.
+const baender = filter.some((f) => f.startsWith('ausbau')) ? undefined : rechneBaender()
 
 let url = process.env.RONJA_URL?.replace(/\/*$/, '/')
 let server

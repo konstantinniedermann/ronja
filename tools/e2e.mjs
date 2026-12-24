@@ -6,6 +6,7 @@
 // ansehen, überspringen sich dann selbst (`nurLokal` in tests/e2e/fremd.ts) und erscheinen als «skipped».
 import { spawn, spawnSync } from 'node:child_process'
 import { preview } from 'vite'
+import { rechneBaender } from './baender.mjs'
 
 // Ohne Schrägstrich am Ende führte «./» eine Ebene zu hoch.
 let url = process.env.RONJA_URL?.replace(/\/*$/, '/')
@@ -16,6 +17,8 @@ if (!url) {
   server = await preview({ base: '/ronja-jr/', logLevel: 'error', preview: { port, strictPort: true } })
   url = `http://localhost:${port}/ronja-jr/`
 }
+
+await rechneBaender()
 
 const eigene = process.argv.slice(2)
 const LEISTUNG = '@leistung'
