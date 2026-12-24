@@ -1,4 +1,4 @@
-# Ronja – Spezifikation
+# Ronja J&R – Spezifikation
 Stand 2026-12-22. «Vorgabe» stammt vom Auftraggeber, alles andere ist Entscheid des Planers.
 
 ## 1. Ziel
@@ -130,14 +130,14 @@ Symbole sind gerenderte Grafiken, keine Emojis. Tippflächen mindestens 48 CSS-P
 - Ziel iOS Safari ab 17 und Chrome Android der letzten zwei Jahre. 60 Bilder/s auf einem Mittelklasse-Handy.
 - Titelbild ≤ 4 MB, alles zusammen ≤ 15 MB. Zum Homescreen hinzufügbar, danach offline spielbar.
 - iPhone-Safari kennt kein echtes Vollbild und keine Drehsperre. Darum Dreh-Hinweis und Homescreen-Tipp.
-- Rein statisch auf GitHub Pages unter `/ronja/`, darum alle Pfade relativ. Nach dem Laden keine Anfragen an Dritte.
+- Rein statisch auf GitHub Pages unter `/ronja-jr/`, darum alle Pfade relativ. Nach dem Laden keine Anfragen an Dritte.
 - **Schaffbarkeit bewiesen:** Ein Bot beendet jedes Level fehlerfrei, und jedes Kissen ist erreichbar.
 
 ## 11. Freigaben (erteilt am 2026-12-22)
 1. **npm:** die Pakete in `package.json`, bereits installiert. Keine weiteren.
 2. **Grafikwerkzeuge, isoliert über `uv run --with`:** bpy 5.2.5, pillow.
 3. **Ohne Bash-Sandbox:** Skripte aus `grafik/`, Playwright-Tests, `sips` und `videobilder.swift`. Sie stürzen in der Sandbox ab. Alles andere läuft in der Sandbox.
-4. **Veröffentlichen ohne Rückfrage:** öffentliches Repo `konstantinniedermann/ronja` anlegen, pushen, GitHub Pages einschalten. Voraussetzung: alle Prüfungen aus §12 sind grün.
+4. **Veröffentlichen ohne Rückfrage:** öffentliches Repo `konstantinniedermann/ronja-jr` anlegen, pushen, GitHub Pages einschalten. Voraussetzung: alle Prüfungen aus §12 sind grün.
 
 ## 12. Fertig heisst
 Kein Prototyp. Alle Punkte müssen belegt sein:

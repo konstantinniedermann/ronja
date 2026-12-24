@@ -43,4 +43,4 @@ grafik: ## Alle Bilder neu rendern und packen (dauert, ohne Bash-Sandbox)
 
 handy: ## Spiel bauen und im WLAN zeigen (Adresse «Network» am Handy öffnen)
 	npm run build
-	npx vite preview --base /ronja/ --host
+	npx vite preview --base /ronja-jr/ --host

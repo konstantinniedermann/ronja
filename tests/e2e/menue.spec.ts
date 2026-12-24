@@ -353,7 +353,7 @@ test('Resultat teilen kopiert Text und Adresse, wenn es kein Teilen-Menü gibt',
   await knopf(page, 'Resultat teilen').click()
   await expect(page.getByText('Kopiert!')).toBeVisible()
   const text = await page.title()
-  expect(text).toMatch(/im Garten 2\D?406 Punkte und 3 von 3 Sternen/)
+  expect(text).toMatch(/^Ich habe mit Ronja J&R im Garten 2\D?406 Punkte und 3 von 3 Sternen/)
   expect(text.endsWith(` ${baseURL}`)).toBe(true)
 })
 
@@ -1094,6 +1094,8 @@ test('Homescreen-Tipp auf dem iPhone, einmal weggetippt bleibt er weg', async ({
   await expect(page.getByText('Zum Home-Bildschirm')).toBeVisible()
   await knopf(page, 'Schliessen').click()
   await expect(page.getByText('Zum Home-Bildschirm')).toHaveCount(0)
+  // Der Schlüssel bleibt trotz neuem Spielnamen, sonst käme der Tipp bei allen wieder.
+  expect(await page.evaluate(() => localStorage.getItem('ronja-tipp'))).toBe('1')
   await page.reload()
   await expect(knopf(page, 'Spielen')).toBeVisible()
   await expect(page.getByText('Zum Home-Bildschirm')).toHaveCount(0)
@@ -1107,6 +1109,6 @@ test('bietet der Browser die Installation an, öffnet der Tipp die Frage', async
     })
     window.dispatchEvent(e)
   })
-  await knopf(page, 'Ronja auf den Startbildschirm').click()
+  await knopf(page, 'Ronja J&R auf den Startbildschirm').click()
   expect(await page.title()).toBe('gefragt')
 })

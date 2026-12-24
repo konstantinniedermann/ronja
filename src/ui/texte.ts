@@ -36,7 +36,7 @@ export const SPIEL = {
 
 /** Menüs. */
 export const MENUE = {
-  titel: 'Ronja',
+  titel: 'Ronja J&R',
   untertitel: 'und die geklaute Kuscheldecke',
   spielen: 'Spielen',
   weiter: 'Weiter',
@@ -120,7 +120,7 @@ export const MENUE = {
   nochmalSpielen: 'Nochmal',
   teilen: 'Resultat teilen',
   teilenText: (im: string, punkte: string, sterne: number) =>
-    `Ich habe mit Ronja ${im} ${punkte} Punkte und ${sterne} von 3 Sternen geholt. Schaffst du mehr?`,
+    `Ich habe mit Ronja J&R ${im} ${punkte} Punkte und ${sterne} von 3 Sternen geholt. Schaffst du mehr?`,
   kopiert: 'Kopiert! Jetzt einfügen und verschicken.',
   teilenFehler: 'Teilen geht auf diesem Gerät leider nicht.',
 
@@ -148,5 +148,5 @@ export const MENUE = {
 
   tippIphone: 'Mehr Platz: Auf «Teilen» tippen, dann «Zum Home-Bildschirm».',
   tippAndroid: 'Mehr Platz: Im Browser-Menü «Zum Startbildschirm» wählen.',
-  tippInstallieren: 'Ronja auf den Startbildschirm',
+  tippInstallieren: 'Ronja J&R auf den Startbildschirm',
 }

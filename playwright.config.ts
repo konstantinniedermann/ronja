@@ -13,7 +13,7 @@ export default defineConfig({
   timeout: 45_000,
   reporter: [['list']],
   use: {
-    baseURL: extern ?? `http://localhost:${port}/ronja/`,
+    baseURL: extern ?? `http://localhost:${port}/ronja-jr/`,
     viewport,
     hasTouch: true,
     // Sonst liefe der Service Worker an `page.route` der Tests vorbei; offline.spec.ts lässt ihn zu.
@@ -29,8 +29,8 @@ export default defineConfig({
     extern || process.env.RONJA_SERVER
       ? undefined
       : {
-          command: `npx vite preview --base /ronja/ --port ${port} --strictPort`,
-          url: `http://localhost:${port}/ronja/`,
+          command: `npx vite preview --base /ronja-jr/ --port ${port} --strictPort`,
+          url: `http://localhost:${port}/ronja-jr/`,
           reuseExistingServer: false,
         },
 })

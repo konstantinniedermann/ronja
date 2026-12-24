@@ -121,7 +121,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Eine neue Version lädt im Hintergrund und gilt ab dem nächsten Öffnen. Offene Seiten behalten ihre Fassung, damit sich Alt und Neu nie mischen; von selbst neu geladen wird nie.
 - Jede Datei wird am Inhalts-Hash geprüft. Passt sie nach drei Versuchen nicht, bleibt die bisherige Version.
 - Kein Speicherfehler darf eine Antwort verhindern: Eine Antwort geht vor Versionstreue.
-- Das Webmanifest hat keine `id`, damit die Kennung unter `/ronja/` liegt und sich nicht mit anderen Projekten derselben Domain überschneidet.
+- Das Webmanifest hat keine `id`, damit die Kennung unter `/ronja-jr/` liegt und sich nicht mit anderen Projekten derselben Domain überschneidet.
 
 ## Zusammenbau
 - Spalten im Boden sind dunkle Abgründe, über Wasser bleibt das Wasser sichtbar: So ist die Gefahr sofort erkennbar.
@@ -155,3 +155,9 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Nach dem ersten Resultat bittet das Spiel den Browser einmal, den Spielstand dauerhaft zu behalten.
 - Bestwerte ohne Feld `wertung` stammen aus der ersten Fassung und wandern beim Lesen nach `bestAlt`. Gespeichert wird das erst mit der nächsten Änderung.
 - Ein noch offener Tab der ersten Fassung streicht beim Speichern die neuen Felder. Ein offener neuer Tab stellt Kissen, Kapitel und Bestwerte aus dem Gedächtnis wieder her; Sterne und Freischaltungen bleiben in jedem Fall. Für ihn schreibt das Spiel `sound` mit (an, wenn Musik oder Geräusche an sind): Ganz stumm bleibt stumm. War nur eines aus, ist danach beides an. Beim Lesen gehen `musik` und `geraeusche` vor.
+
+## Name
+- Das Spiel heisst sichtbar «Ronja J&R», damit es sich vom Nachfolger «Ronja TD» unterscheidet. Technische Kennung für Repo, Adresse und Paket ist `ronja-jr`, weil GitHub kein & erlaubt. Die Hündin heisst weiter Ronja.
+- Die Schlüssel `ronja` und `ronja-tipp` im `localStorage` bleiben: Die Domain ist dieselbe, der Spielstand der alten Adresse `/ronja/` gilt darum unter der neuen weiter. Ausnahme: Am iPhone hat jede Fassung auf dem Startbildschirm einen eigenen Speicher, wer sie neu hinzufügt, beginnt dort von vorn.
+- Der Offline-Cache heisst `ronja-jr-offline-…`. Keines der Präfixe `ronja-offline-` (alte Adresse), `ronja-jr-offline-` und `ronja-td-offline-` ist der Anfang eines anderen, darum löscht kein Spiel die Caches eines anderen.
+- Das App-Symbol bleibt ohne Schriftzug: Tag mit Himmel und Wiese hier, Abendrot mit Fabrik beim Nachfolger, auch klein und in Graustufen klar verschieden.

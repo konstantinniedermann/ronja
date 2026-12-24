@@ -52,8 +52,8 @@ let server
 if (!url) {
   await build({ logLevel: 'error' })
   const port = Number(process.env.RONJA_PORT ?? 4173)
-  server = await preview({ base: '/ronja/', logLevel: 'error', preview: { port, strictPort: true } })
-  url = `http://localhost:${port}/ronja/`
+  server = await preview({ base: '/ronja-jr/', logLevel: 'error', preview: { port, strictPort: true } })
+  url = `http://localhost:${port}/ronja-jr/`
 }
 
 await baender
