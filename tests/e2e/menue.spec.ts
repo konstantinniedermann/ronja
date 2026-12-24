@@ -402,7 +402,7 @@ test('doppelt gemeldetes Ziel zählt einmal, Weiter startet das nächste Level',
   await gestartet(page, 2)
 })
 
-test('nach Level 5 kommt das Schlussbild, dann das Resultat', async ({ page }) => {
+test('nach Level 5 kommt das Schlussbild, dann das Resultat und das Ende', async ({ page }) => {
   await mitStand(page, [{ nick: 'Mia', unlocked: 5 }])
   await imLevel(page, 5)
   await beende(page, { level: 5 })
@@ -410,7 +410,7 @@ test('nach Level 5 kommt das Schlussbild, dann das Resultat', async ({ page }) =
   await knopf(page, 'Weiter').click()
   await expect(page.getByRole('heading', { name: 'Decke gerettet!' })).toBeVisible()
   await knopf(page, 'Weiter').click()
-  await expect(page.getByRole('heading', { name: 'Wohin gehts?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Das Spiel ist zu Ende!' })).toBeVisible()
 })
 
 for (const da of [true, false])
@@ -1093,31 +1093,4 @@ test('Escape pausiert und spielt weiter', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect((await aufrufe(page)).at(-1)).toBe('resume')
-})
-
-test('Homescreen-Tipp auf dem iPhone, einmal weggetippt bleibt er weg', async ({ page }) => {
-  await page.addInitScript(() =>
-    Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)' }),
-  )
-  await page.goto('./?test')
-  await expect(page.getByText('Zum Home-Bildschirm')).toBeVisible()
-  await knopf(page, 'Schliessen').click()
-  await expect(page.getByText('Zum Home-Bildschirm')).toHaveCount(0)
-  // Der Schlüssel bleibt trotz neuem Spielnamen, sonst käme der Tipp bei allen wieder.
-  expect(await page.evaluate(() => localStorage.getItem('ronja-tipp'))).toBe('1')
-  await page.reload()
-  await expect(knopf(page, 'Spielen')).toBeVisible()
-  await expect(page.getByText('Zum Home-Bildschirm')).toHaveCount(0)
-})
-
-test('bietet der Browser die Installation an, öffnet der Tipp die Frage', async ({ page }) => {
-  await page.goto('./?test')
-  await page.evaluate(() => {
-    const e = Object.assign(new Event('beforeinstallprompt'), {
-      prompt: async () => void (document.title = 'gefragt'),
-    })
-    window.dispatchEvent(e)
-  })
-  await knopf(page, 'Ronja J&R auf den Startbildschirm').click()
-  expect(await page.title()).toBe('gefragt')
 })

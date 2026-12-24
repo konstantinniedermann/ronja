@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeScore } from '../../src/shared/score'
 import type { LevelDef, LevelId, RunResult } from '../../src/shared/types'
-import { benenne, eintragen, neuesProfil, pruefeNick, rangliste } from '../../src/ui/bestenliste'
+import { benenne, bilanz, eintragen, neuesProfil, pruefeNick, rangliste } from '../../src/ui/bestenliste'
 import type { Profil, Save } from '../../src/ui/storage'
 import { minilevel } from '../fixtures/minilevel'
 
@@ -187,5 +187,16 @@ describe('benenne', () => {
     expect(neu.aktiv).toBe(1)
     expect(neu.profile[1]).toEqual(neuesProfil('Ben'))
     expect(neu.profile[0]!.best).toEqual({ 1: { score: 1, at: 1 } })
+  })
+})
+
+describe('bilanz', () => {
+  it('zählt Sterne und Punkte der gewerteten Levels, das Tutorial nicht', () => {
+    const p: Profil = {
+      ...profil('Mia', { 1: { score: 1200, at: 1 }, 5: { score: 300, at: 2 } }),
+      stars: { 0: [true, true, true], 1: [true, false, true], 5: [true, true, true] },
+    }
+    expect(bilanz(p)).toEqual({ sterne: { hat: 5, von: 15 }, punkte: 1500 })
+    expect(bilanz(neuesProfil())).toEqual({ sterne: { hat: 0, von: 15 }, punkte: 0 })
   })
 })

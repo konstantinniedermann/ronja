@@ -31,8 +31,8 @@ const raus = (menue: string, browser: string): DreiSchritte => [
 
 export const SCHRITTE = {
   safari: apple('Tippe in der Leiste auf {teilen} «Teilen».'),
-  safariMehr: apple('Tippe unten auf {mehr} und dann auf {teilen} «Teilen».', SCHON_DA),
-  safariSeite: apple('Tippe auf {seite} und dann auf {teilen} «Teilen».', SCHON_DA),
+  safariMehr: apple('Tippe neben der Adresse auf {mehr} und dann auf {teilen} «Teilen».', SCHON_DA),
+  safariSeite: apple('Tippe neben der Adresse auf {seite} und dann auf {teilen} «Teilen».', SCHON_DA),
   ipad: apple('Tippe oben rechts auf {teilen} «Teilen».'),
   chromeApple: apple('Tippe rechts in der Adressleiste auf {teilen} «Teilen».'),
   andereApple: apple(
@@ -51,7 +51,7 @@ export const SCHRITTE = {
 } as const satisfies Record<string, DreiSchritte>
 
 export const ANLEITUNG = {
-  titel: (spiel: string) => `Hol dir ${spiel} auf den Startbildschirm!`,
+  titel: (spiel: string) => `Hol dir ${spiel.replaceAll(' ', '\u00a0')} auf den Startbildschirm!`,
   warum: 'Dann füllt es den ganzen Bildschirm und läuft auch ohne Internet.',
   warumApple: 'Mach es vor dem Spielen: Dein Spielstand zieht später nicht mit um.',
   eingebaut: 'Du bist noch in einer anderen App. Öffne das Spiel zuerst im Browser:',

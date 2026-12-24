@@ -1,6 +1,6 @@
+import { ANLEITUNG } from '../../gemeinsam/texte'
 import { titelBild, titelRonja } from '../bilder'
 import { h, knopf, zeichnung } from '../dom'
-import { homescreenTipp } from '../homescreen'
 import { LOGO, STUBE } from '../szenen'
 import { MENUE } from '../texte'
 
@@ -9,6 +9,8 @@ export function titel(o: {
   spielen(): void
   bestenliste(): void
   geschichte?: () => void
+  /** Öffnet die Anleitung für den Startbildschirm, wo es sie gibt. */
+  installieren?: () => void
 }): HTMLElement {
   const buehne = titelBild(() => zeichnung(STUBE))
   buehne.append(titelRonja('am-fenster'))
@@ -35,6 +37,7 @@ export function titel(o: {
       ),
     ),
     h('div', { class: 'ecke-rechts' }, o.ton),
-    homescreenTipp(),
+    o.installieren &&
+      knopf(ANLEITUNG.knopf, o.installieren, { symbol: 'handy', art: 'still', klasse: 'installieren' }),
   )
 }

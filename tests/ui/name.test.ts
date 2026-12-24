@@ -13,7 +13,6 @@ it('das Spiel heisst im Webmanifest, im Browser und im Menü gleich', () => {
   expect(html).toContain(`<title>${alsHtml}</title>`)
   expect(html).toContain(`name="apple-mobile-web-app-title" content="${alsHtml}"`)
   expect(MENUE.titel).toBe(NAME)
-  expect(MENUE.tippInstallieren).toContain(NAME)
 })
 
 it('der Text beim Teilen nennt das Spiel', () => {

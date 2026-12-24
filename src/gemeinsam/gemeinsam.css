@@ -17,13 +17,16 @@
   overflow: hidden auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  background: var(--grund);
   color: var(--auf-grund);
   font-family: var(--gb-schrift, system-ui, sans-serif);
   font-size: clamp(14px, min(4.3vw, 2.4vh), 25px);
   font-weight: var(--gb-dicke, 700);
   line-height: 1.25;
   text-align: left;
+}
+/* Doppelt genannt, damit ein Hintergrund aus dem Spiel nicht gewinnt. */
+.gb:is(.gb-anleitung, .gb-ende) {
+  background: var(--grund);
 }
 .gb.gb-anleitung {
   z-index: 100;
@@ -284,6 +287,9 @@
     grid-area: kopf;
     align-self: end;
   }
+  .gb-anleitung h1 {
+    font-size: 1.4em;
+  }
   .gb-wege {
     grid-area: wege;
     align-items: center;
@@ -301,5 +307,8 @@
     justify-content: flex-start;
     padding: 1em 0.8em;
     text-align: center;
+  }
+  .gb-karte-spiel .gb-karte-titel {
+    padding-right: 0;
   }
 }

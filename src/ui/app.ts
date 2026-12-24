@@ -1,13 +1,19 @@
 // Ablauf der Menüs: welcher Bildschirm wann kommt, wer spielt, was gespeichert wird.
 import { audio } from '../audio/audio'
+import {
+  anleitungFaellig,
+  anleitungMoeglich,
+  hoereAufInstallation,
+  zeigeAnleitung,
+} from '../gemeinsam/anleitung'
+import { spielende } from '../gemeinsam/spielende'
 import type { GameHandle, StartGame } from '../game/vertrag'
 import { stars } from '../shared/score'
 import { LETZTES_LEVEL, type LevelDef, type LevelId, type RunResult } from '../shared/types'
 import { LEVEL_VORGABEN } from '../sim/constants'
-import { benenne, eintragen, pruefeNick } from './bestenliste'
+import { benenne, bilanz, eintragen, pruefeNick } from './bestenliste'
 import { ladeKapitelBild, ladeSchluss, ladeVor, wenigBewegung } from './bilder'
 import { h, knopf, spaeter, zahl } from './dom'
-import { hoereAufInstallation } from './homescreen'
 import { bestenliste } from './screens/bestenliste'
 import { ANFANG, SCHLUSS, geschichte, kapitel } from './screens/geschichte'
 import { levelauswahl } from './screens/levelauswahl'
@@ -19,7 +25,7 @@ import { storage, type Profil } from './storage'
 import './style.css'
 import { symbol } from './symbole'
 import { teilen } from './teilen'
-import { MENUE } from './texte'
+import { MENUE, NACHBAR } from './texte'
 
 export type Levels = Record<LevelId, LevelDef>
 export interface Anschluesse {
@@ -84,6 +90,8 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   let schirmZurueck: (() => void) | undefined
   let dialogZurueck: (() => void) | undefined
   let dialogEscape: (() => void) | undefined
+  /** Schliesst die Anleitung für den Startbildschirm; sie liegt über allem. */
+  let anleitungZu: (() => void) | undefined
   /** Was vor dem Dialog den Fokus hatte. */
   let ausloeser: HTMLElement | null = null
 
@@ -145,7 +153,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     spaeter(el, ms, () => el.classList.remove('gesperrt'))
   }
 
-  const kannZurueck = () => dialogZurueck ?? schirmZurueck
+  const kannZurueck = () => anleitungZu ?? dialogZurueck ?? schirmZurueck
   /** Ein Eintrag im Verlauf fängt die Zurück-Taste ab; auf dem Titelbild führt sie hinaus. */
   function sichereZurueck() {
     if (kannZurueck() && history.state?.ronja !== true) history.pushState({ ronja: true }, '')
@@ -211,8 +219,24 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
         spielen: () => (storySeen ? zeigeLevels() : ersterStart()),
         bestenliste: () => zeigeBestenliste(zeigeTitel),
         geschichte: storySeen ? zeigeRueckblick : undefined,
+        installieren: anleitungMoeglich() ? oeffneAnleitung : undefined,
       }),
     )
+  }
+
+  const tippton = () => audio.play('landung')
+  function oeffneAnleitung() {
+    anleitungZu = zeigeAnleitung(root, {
+      spiel: MENUE.titel,
+      bild: 'icons/icon-192.png',
+      praefix: 'ronja',
+      tipp: tippton,
+      fertig: () => {
+        anleitungZu = undefined
+        if (schirm) sperreTipps(schirm, TIPPSPERRE_MS)
+      },
+    })
+    sichereZurueck()
   }
 
   /** Alles, was dieses Profil von der Geschichte schon kennt. */
@@ -574,7 +598,8 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
       daten,
       ruhig,
       weiter: mitName(() => {
-        if (lauf.level === 0 || lauf.level === LETZTES_LEVEL) zeigeLevels()
+        if (lauf.level === LETZTES_LEVEL) zeigeSpielende()
+        else if (lauf.level === 0) zeigeLevels()
         else beginne((lauf.level + 1) as LevelId)
       }),
       nochmal: mitName(() => void starte(lauf.level)),
@@ -592,6 +617,21 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     zeige(el, zeigeLevels, ruhig ? TIPPSPERRE_MS : TIPPSPERRE_NACH_LAUF_MS)
   }
 
+  function zeigeSpielende() {
+    const { sterne, punkte } = bilanz(aktiv())
+    const el = spielende({
+      dank: MENUE.dank,
+      sterne,
+      punkte: punkte ? zahl(punkte) : undefined,
+      anderes: NACHBAR,
+      zuLevels: zeigeLevels,
+      zurBestenliste: () => zeigeBestenliste(zeigeSpielende),
+      tipp: tippton,
+    })
+    el.classList.add('schirm')
+    zeige(el, zeigeLevels)
+  }
+
   // --- Eingabe auf der ganzen Seite ---------------------------------------------------------------
   // iOS gibt den Ton nur aus einer Berührung heraus frei, je nach Fassung beim Drücken oder Loslassen.
   for (const art of ['pointerdown', 'pointerup', 'click', 'keydown'])
@@ -603,7 +643,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     'keydown',
     (e) => {
       if (e.key !== 'Escape' || e.repeat) return
-      const zurueck = dialogEscape ?? kannZurueck()
+      const zurueck = anleitungZu ?? dialogEscape ?? kannZurueck()
       if (!zurueck) return
       // Das Spiel hört selbst auf Escape und würde sonst gleich wieder pausieren.
       e.stopPropagation()
@@ -618,6 +658,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
 
   hoereAufInstallation()
   zeigeTitel()
+  if (anleitungFaellig('ronja')) oeffneAnleitung()
   // Scheitert es hier, meldet es der erste Levelstart.
   if (anschluesse.sofort) holeSpiel().catch(() => {})
 }

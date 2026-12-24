@@ -129,7 +129,7 @@ Symbole sind gerenderte Grafiken, keine Emojis. Tippflächen mindestens 48 CSS-P
 - Begründung: `docs/adr/0001-techstack.md`.
 - Ziel iOS Safari ab 17 und Chrome Android der letzten zwei Jahre. 60 Bilder/s auf einem Mittelklasse-Handy.
 - Titelbild ≤ 4 MB, alles zusammen ≤ 15 MB. Zum Homescreen hinzufügbar, danach offline spielbar.
-- iPhone-Safari kennt kein echtes Vollbild und keine Drehsperre. Darum Dreh-Hinweis und Homescreen-Tipp.
+- iPhone-Safari kennt kein echtes Vollbild und keine Drehsperre. Darum Dreh-Hinweis und Anleitung für den Startbildschirm.
 - Rein statisch auf GitHub Pages unter `/ronja-jr/`, darum alle Pfade relativ. Nach dem Laden keine Anfragen an Dritte.
 - **Schaffbarkeit bewiesen:** Ein Bot beendet jedes Level fehlerfrei, und jedes Kissen ist erreichbar.
 

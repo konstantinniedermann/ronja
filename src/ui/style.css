@@ -20,6 +20,15 @@
     ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', 'Baloo 2', Nunito, 'Google Sans', Roboto,
     system-ui, sans-serif;
   --tipp: max(48px, 3rem);
+  /* Farben des gemeinsamen Bausteins (src/gemeinsam) */
+  --gb-grund: repeating-conic-gradient(#98d9f5 0 9deg, #7ccbef 9deg 18deg);
+  --gb-tinte: var(--tinte);
+  --gb-tafel: var(--creme);
+  --gb-rand: var(--tinte);
+  --gb-haupt: var(--gelb);
+  --gb-haupt-tinte: var(--tinte);
+  --gb-schrift: var(--schrift);
+  --gb-dicke: 800;
   --links: max(0.9rem, env(safe-area-inset-left));
   --rechts: max(0.9rem, env(safe-area-inset-right));
   --unten: max(0.7rem, env(safe-area-inset-bottom));
@@ -490,29 +499,11 @@ input {
     translate: 60px 0;
   }
 }
-.tipp {
+.installieren {
   position: absolute;
   right: var(--rechts);
   bottom: var(--unten);
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  max-width: 48%;
   font-size: 0.85rem;
-}
-.tipp:empty {
-  display: none;
-}
-.tipp:has(p) {
-  padding: 0.2rem 0.3rem 0.2rem 0.7rem;
-  border: 3px solid var(--tinte);
-  border-radius: 1.8rem;
-  background: var(--creme);
-}
-.tipp .rund {
-  border-color: transparent;
-  background: none;
-  box-shadow: none;
 }
 
 /* --- Geschichte --- */
