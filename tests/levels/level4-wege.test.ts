@@ -51,7 +51,9 @@ function luecken(): { ab: number; breite: number; stufe: number; anteil: number 
     // Flugzeit eines vollen Sprungs, bis Ronja auf der anderen Höhe aufsetzt.
     const zeit = (-JUMP_VY + Math.sqrt(JUMP_VY ** 2 - 2 * GRAVITY * stufe * TILE)) / GRAVITY
     const weg = (c - ab) * TILE - SIZE.ronja[0]
-    gefunden.push({ ab, breite: c - ab, stufe, anteil: weg / (level.speed * zeit) })
+    // Über die breite Lücke fährt ein Brett: Ob der Umstieg Zeit lässt, prüft level4-pflicht.
+    const brett = level.entities.some((e) => e.kind === 'plattform' && e.x > ab * TILE && e.x < c * TILE)
+    if (!brett) gefunden.push({ ab, breite: c - ab, stufe, anteil: weg / (level.speed * zeit) })
   }
   return gefunden
 }
