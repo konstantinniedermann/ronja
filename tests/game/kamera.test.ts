@@ -39,3 +39,33 @@ test('wackelt bei einem Treffer, aber nie bei gewünschter Ruhe', () => {
     else expect(weg).toBeGreaterThan(2)
   }
 })
+
+test('nach einem Wandsprung wartet das Bild, statt mit Ronja umzukehren', () => {
+  const k = neu()
+  const weg = (x: number) => {
+    k.folge(a, 9600, x, BODEN, BODEN, 1 / 60)
+    return k.x
+  }
+  const anfang = k.x
+  // Ein Schacht von 4 Kacheln: hin und zurück ohne jede Bewegung.
+  for (let x = 2000; x >= 1868; x -= 6) expect(weg(x)).toBe(anfang)
+  for (let x = 1868; x <= 2000; x += 6) expect(weg(x)).toBe(anfang)
+  expect(weg(2006)).toBeCloseTo(anfang + 6)
+})
+
+test('läuft Ronja weit zurück, zieht das Bild ohne Ruck nach und sie bleibt darin', () => {
+  const k = neu()
+  let vorher = k.x
+  let tempo = 0
+  for (let x = 2000; x >= 1200; x -= 6) {
+    k.folge(a, 9600, x, BODEN, BODEN, 1 / 60)
+    const jetzt = vorher - k.x
+    expect(jetzt).toBeGreaterThanOrEqual(0)
+    expect(jetzt - tempo).toBeLessThan(0.5)
+    expect(x - k.x).toBeGreaterThan(90)
+    ;[vorher, tempo] = [k.x, jetzt]
+  }
+  // Am Checkpoint steht sie wieder an ihrem Platz.
+  k.springe(a, 9600, 1200, BODEN)
+  expect(1200 - k.x).toBeCloseTo(a.breite * 0.3)
+})

@@ -6,6 +6,19 @@ const RONJA_BEI = 0.3
 /** So viel Platz bleibt über dem Boden, auf dem sie zuletzt stand, bzw. über ihren Füssen im Sprung. */
 const UEBER_BODEN = 290
 const UEBER_FUESSEN = 150
+/**
+ * Läuft Ronja nach einem Wandsprung zurück, wartet das Bild: So viele px darf sie sich entfernen, bis es langsam
+ * nachkommt, und ab so vielen zieht es ganz mit.
+ */
+const WARTET = 140
+const ZIEHT = 236
+
+/** Wie weit das Bild zurückgeht, wenn Ronja `zurueck` px hinter ihrem weitesten Punkt ist. Ohne Ruck. */
+function zug(zurueck: number): number {
+  if (zurueck <= WARTET) return 0
+  if (zurueck >= ZIEHT) return zurueck - (WARTET + ZIEHT) / 2
+  return (zurueck - WARTET) ** 2 / (2 * (ZIEHT - WARTET))
+}
 
 export class Kamera {
   /** linke und obere Kante des Bildes in der Welt, ohne Wackeln */
@@ -15,6 +28,8 @@ export class Kamera {
   ruhe = 0
   wackelX = 0
   wackelY = 0
+  /** So weit rechts war Ronja schon. */
+  private vorn = 0
   private staerke = 0
   private phase = 0
 
@@ -22,13 +37,15 @@ export class Kamera {
   constructor(private readonly ruhig: () => boolean = () => false) {}
 
   springe(a: Ansicht, breiteWelt: number, x: number, boden: number): void {
+    this.vorn = x
     this.x = this.zielX(a, breiteWelt, x)
     this.y = this.zielY(a, boden, boden)
     this.staerke = this.wackelX = this.wackelY = 0
   }
 
   folge(a: Ansicht, breiteWelt: number, x: number, y: number, boden: number, dt: number): void {
-    this.x = this.zielX(a, breiteWelt, x)
+    this.vorn = Math.max(this.vorn, x)
+    this.x = this.zielX(a, breiteWelt, this.vorn - zug(this.vorn - x))
     const ziel = this.zielY(a, y, boden)
     this.y += (ziel - this.y) * (1 - Math.exp(-dt * (ziel < this.y ? 6 : 3)))
     if (this.staerke > 0.2) {
