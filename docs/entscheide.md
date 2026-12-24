@@ -185,3 +185,14 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Die von selbst gezeigte Anleitung legt erst nach dem ersten Tipp einen Eintrag im Verlauf an, weil Browser Einträge ohne Tipp überspringen. Bis dahin verlässt Zurück die Seite, wie auf dem Titelbild.
 - Das App-Symbol des Nachbarspiels liegt als Kopie in `public/icons/`, damit es ohne Netz und mit der CSP geht. `make gemeinsam NACH=…` erneuert es auf beiden Seiten.
 - Nach Level 5 führt «Weiter» immer auf «Das Spiel ist zu Ende!», auch beim zweiten Mal: Die drei Wege gelten dann genauso.
+
+## Levels im Ausbau
+- Es bleibt bei drei Kissen je Level. Neue Kissen auf hohen Wegen ersetzen darum bisherige, dort liegen jetzt Knochen.
+- Segeln kommt in Level 1 ohne Risiko vor: Dort wird es gelernt.
+- Die 75 % der Sprungweite gelten für den Weg der Körpermitte (Lücke minus 1.25 Kacheln), weil Ronja beidseits überstehen darf.
+- Der Bot findet Wege mit Aufwind und manche Segelflüge nicht. Dass er nichts findet, beweist dort nichts; solche Kissen prüfen durchprobierte Tippfolgen.
+- Die Sofatreppe im Wald hatte zuerst Geräte. Ein Sprung hinauf kostete in 60 % der Fälle ein Herz, zu viel für Level 2.
+- Übungsstellen für die Strömung enden in einer trockenen Mulde: Wer zu kurz springt, verliert nichts.
+- Die Insel in «Kurz oder weit» (Bach) ist ganz Gegenstrom: Eine Grenze mitten im Landebereich liess denselben Sprung je nach Tick verschieden weit gehen.
+- Unter allen hängenden Wänden liegt durchgehend Boden, davor steht kein Gerät: Dort landet, wer zurückgeworfen wird.
+- Grosse Levels prüft Vitest in drei Dateien gleichzeitig (Start, Abschnitte, Kissen). Die Zeitgrenze von 120 s findet nur Hänger.

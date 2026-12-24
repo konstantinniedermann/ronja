@@ -183,4 +183,16 @@ Ein Kapitelbild vor dem ersten Start jedes Levels je Spieler. Über «Geschichte
 | 4 | Tschiggi springt zwischen zwei Hauswänden hoch, Ronja schaut zu, die Geräte auf dem Dach | Über die Dächer! Tschiggi zeigt, wie man von Wand zu Wand springt. |
 | 5 | Ivy und Ronja am verschneiten Hang, ein grosser Schneeball rollt los, oben die Geräte mit der Decke | Fast eingeholt! Ivy ruft: «Lauf, der Schneeball kommt!» |
 
-**Fertig heisst** §12, auch für den Ausbau. Veröffentlicht wird erst nach Freigabe des Auftraggebers.
+### Fair auf jedem Weg
+Gilt für alle Levels, Tests wachen darüber:
+- Pflichtlücken brauchen höchstens 75 % der vollen Sprungweite, gemessen am Weg der Körpermitte. Jedes Absprungfenster hat mindestens 8 Ticks, im Garten 12.
+- Von jedem hohen Weg endet «kein Tipp» und «ein Tipp» auf festem Boden: 60 Ticks kein Treffer, mindestens 30 Ticks bis zur nächsten Lücke.
+- Wer eine Kletterwand zu früh anspringt und zurückgeworfen wird, verliert kein Herz.
+- Kissen mit Fähigkeit gibt es nur mit ihr, jeder Tipp dorthin verträgt mindestens 5 Ticks.
+
+### Vor und nach dem Spiel
+- **Auf den Startbildschirm:** Wer den Link auf Handy oder Tablet im Browser öffnet, sieht zuerst die passende Anleitung für iPhone oder Android. «Ohne Installieren spielen» geht immer; danach öffnet sie ein kleiner Knopf im Titelbild.
+- **Spiel zu Ende:** Nach Level 5 zeigt «Weiter» drei Wege: mehr Sterne sammeln, Highscore verbessern, Ronja TD ausprobieren.
+- Beides ist ein gemeinsamer Baustein mit ronja-td (`src/gemeinsam/`).
+
+**Fertig heisst** §12, auch für den Ausbau.
