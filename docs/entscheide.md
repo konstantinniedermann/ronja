@@ -173,8 +173,8 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 ## Name
 - Das Spiel heisst sichtbar «Ronja J&R», damit es sich vom Nachfolger «Ronja TD» unterscheidet. Technische Kennung für Repo, Adresse und Paket ist `ronja-jr`, weil GitHub kein & erlaubt. Die Hündin heisst weiter Ronja.
 - Der Schlüssel `ronja` im `localStorage` bleibt: Die Domain ist dieselbe, der Spielstand der alten Adresse `/ronja/` gilt darum unter der neuen weiter. Ausnahme: Am iPhone hat jede Fassung auf dem Startbildschirm einen eigenen Speicher, wer sie neu hinzufügt, beginnt dort von vorn.
-- Der Offline-Cache heisst `ronja-jr-offline-…`. Keines der Präfixe `ronja-offline-`, `ronja-jr-offline-` und `ronja-td-offline-` ist der Anfang eines anderen, darum löscht kein Spiel die Caches eines anderen.
-- `ronja-offline-…` benutzten die alte Adresse `/ronja/` und die erste Fassung unter `/ronja-jr/`. Der Service Worker übernimmt daraus nur, was unter seiner eigenen Adresse liegt: Offene Seiten behalten ihre Fassung, Unverändertes wird nicht neu geladen, danach löscht er die eigenen Einträge. Was zu `/ronja/` gehört, bleibt.
+- Der Offline-Cache heisst `ronja-jr-offline-…`. Keines der Präfixe `ronja-offline-`, `ronja-jr-offline-` und `ronja-td-offline-` ist der Anfang eines anderen, darum löscht keine heutige Fassung die Caches eines anderen Spiels.
+- `ronja-offline-…` benutzten die alte Adresse `/ronja/` und die erste Fassung unter `/ronja-jr/`. Der Service Worker übernimmt daraus nur, was unter seiner eigenen Adresse liegt: Offene Seiten behalten ihre Fassung, Unverändertes wird nicht neu geladen, danach löscht er die eigenen Einträge. Was zu `/ronja/` gehört, bleibt. Umgekehrt kennt der alte Service Worker von `/ronja/` diese Trennung nicht: Öffnet jemand die alte Installation, kann er noch liegende `ronja-offline-`-Caches von `/ronja-jr/` löschen. Die neuen Caches trifft das nicht.
 - Das App-Symbol bleibt ohne Schriftzug: Tag mit Himmel und Wiese hier, Abendrot mit Fabrik beim Nachfolger, auch klein und in Graustufen klar verschieden.
 
 ## Gemeinsamer Baustein mit ronja-td
