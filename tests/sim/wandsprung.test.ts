@@ -216,7 +216,32 @@ it('ohne «wandsprung» in kann verhält sich eine Wand genau wie bisher', () =>
   expect(t.s.richtung).toBe(1)
 })
 
-describe('Mit Rettungsblase bleibt blindes Tippen nirgends hängen', () => {
+describe('Wurfgrenze', () => {
+  it.each([
+    [false, 5],
+    [true, 3],
+  ])(
+    'Blase %s: Dieselbe Stelle wirft sie %i-mal nach links, dann ist die Wand wie ohne Wandsprung',
+    (blase, grenze) => {
+      let s: SimState = { ...new Lauf(wand).s, blase }
+      for (let i = 1; i <= grenze + 2; i++) {
+        const l = new Lauf(wand, { ...s, ...anWand() }).tick(TIPP)
+        expect([l.anzahl('wandsprung'), l.s.richtung], `Wurf ${i}`).toEqual(i <= grenze ? [1, -1] : [0, 1])
+        s = l.bis((z) => z.player.onGround).s
+      }
+    },
+  )
+  it('weiter rechts und nach einem Sturz zählt sie neu', () => {
+    const voll = { wurfX: AN_WAND, wuerfe: 5 }
+    expect(new Lauf(wand, { ...voll, ...anWand() }).tick(TIPP).s.richtung).toBe(1)
+    expect(new Lauf(wand, { ...voll, wurfX: AN_WAND - 48, ...anWand() }).tick(TIPP).s.wuerfe).toBe(1)
+    const tief = bau({ kann: KANN, kachel: (r) => (r >= 9 ? 'leer' : undefined) })
+    const l = new Lauf(tief, { ...voll, ...fallend(500, 400) }).bis((s) => s.hearts === 2)
+    expect([l.s.wurfX, l.s.wuerfe]).toEqual([0, 0])
+  })
+})
+
+describe('Blindes Tippen bleibt nirgends hängen', () => {
   type Kachel = (r: number, c: number) => TileKind | undefined
   const leer = 'leer' as const
   const boden = 'boden' as const
@@ -227,6 +252,11 @@ describe('Mit Rettungsblase bleibt blindes Tippen nirgends hängen', () => {
         `Schacht ${b} breit, unten offen`,
         (r, c) => ((c === 14 || c === 15 + b) && r >= 1 && r < 7 ? boden : undefined),
       ]),
+      [
+        'Treppe aus Stufen von 2 Kacheln',
+        (r, c) =>
+          c >= 12 && c < 40 && r >= 9 - 2 * Math.min(3, Math.floor((c - 5) / 7)) ? boden : undefined,
+      ],
       ['hängende Wand allein', (r, c) => (c >= 20 && c < 23 && r < 7 ? boden : undefined)],
       [
         'Schacht über einem Abgrund mit Stufe dahinter',
@@ -278,7 +308,18 @@ describe('Mit Rettungsblase bleibt blindes Tippen nirgends hängen', () => {
       ],
     }),
   ])
-  it.each(levels)('%s', (_, level) => {
+  it.each(levels)('ohne Blase, ausser sie verliert Herzen: %s', (_, level) => {
+    for (const takt of [11, 17, 23, 30, 40, 47, 60])
+      for (const halten of [1, 2, 3, 4])
+        for (let versatz = 0; versatz < takt; versatz += 3) {
+          const l = new Lauf(level)
+          for (let i = versatz; l.s.status !== 'schmust' && l.s.hearts === 3 && i < 60 * 60; i++)
+            l.tick({ down: i % takt < halten, pressed: i % takt === 0 })
+          const ende = l.s.status === 'schmust' || l.s.hearts < 3
+          expect(ende, `Takt ${takt}, halten ${halten}, Versatz ${versatz}, x ${l.s.player.x}`).toBe(true)
+        }
+  })
+  it.each(levels)('mit Blase: %s', (_, level) => {
     let laengster = 0
     for (const takt of [17, 30, 40, 47, 60])
       for (const halten of [1, 10, 25].filter((h) => h < takt))
