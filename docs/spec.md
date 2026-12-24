@@ -109,11 +109,11 @@ Serie = Summe von (n−1) über das n-te k.o. jeder Serie. Bei Gleichstand liegt
 - **Privates bleibt draussen:** keine Adresse, kein Grundriss, keine Masse, kein Link zum Modell in Repo oder Spiel. Keine Fotos, Nachbarhäuser, Autoschilder oder echten Personen.
 - **Animationen (Bilder):** lauf 12, sprung 4, fall 4, pirouette 12, sitz 12, schmusen 12, treffer 4, fenster 8. 256 × 256 px, transparent.
 - **Welten:** je 3 Ebenen mit Tiefenwirkung (2048 × 1024, nahtlos wiederholbar) plus Boden- und Dekoteile.
-- **Ton:** Musik und Geräusche im Browser erzeugt, keine fremden Dateien. Ein Schalter, Zustand wird gemerkt.
+- **Ton:** Musik und Geräusche im Browser erzeugt, keine fremden Dateien. Zwei Schalter, Musik und Geräusche getrennt; ihr Zustand wird gemerkt.
 - Fotos gehen an keinen externen Dienst, für Blender ist das nicht nötig.
 
 ## 9. Bildschirme
-Titel → Levelauswahl → Spiel → Resultat → Bestenliste. Dazu Pause, Spitzname, Dreh-Hinweis.
+Titel → Levelauswahl → Spiel → Resultat → Bestenliste. Dazu Pause, Spitzname, Dreh-Hinweis. Auf Handy und Tablet steht im Browser zuerst die Anleitung für den Startbildschirm, nach Level 5 führt «Weiter» auf «Das Spiel ist zu Ende!» (beides §13).
 ```
 ┌────────────────────────────────────────────┐
 │ ♥♥♥   🦴 12   Kissen ●●○            [ II ] │

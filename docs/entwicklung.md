@@ -19,6 +19,7 @@ Gliederung nach arc42, nur mit den Kapiteln, die etwas aussagen. Die Wahl der Te
 flowchart LR
   ui["src/ui: Menüs und Ablauf"] --> game["src/game: Darstellung mit Phaser"]
   ui --> audio["src/audio: Ton"]
+  ui --> gemeinsam["src/gemeinsam: Startbildschirm-Anleitung und Spielende"]
   ui --> shared["src/shared: Verträge und Punkte"]
   game --> sim["src/sim: Regeln und Physik"]
   game --> levels["src/levels: Levels"]
@@ -28,6 +29,8 @@ flowchart LR
   assets --> ui
 ```
 `src/sim/`, `src/shared/` und `src/levels/` kennen weder Browser noch Uhr noch Zufall; einzige Ausnahme ist `src/shared/lader.ts`, der Menüs und Spiel die Grafik holt. Darum spielt der Bot (`src/sim/bot.ts`) in den Tests genau das Spiel, das auch auf dem Handy läuft. Menüs und Spiel reden nur über den Vertrag in `src/game/vertrag.ts`; Phaser wird erst nach dem Titelbild geladen.
+
+`src/gemeinsam/` ist in ronja-td Byte für Byte gleich und bringt Texte und Stile selbst mit. Geändert wird nur hier, dann kopiert `make gemeinsam NACH=<Ordner>` den Baustein hinüber. Warum kopiert statt als Paket: [Entscheide](entscheide.md#gemeinsamer-baustein-mit-ronja-td).
 
 ## Tests
 | Befehl | Prüft |
@@ -49,7 +52,7 @@ Die Leistungsprüfung (`tests/e2e/leistung.spec.ts`, nur Chromium) bremst den Pr
 - Im Entwicklungsserver gibt es keinen Service Worker. Im Build meldet `src/main.ts` ihn kurz nach dem Laden an; er holt dann im Hintergrund das ganze Spiel.
 - Jede Version hat einen eigenen Cache. Unveränderte Dateien kommen aus dem vorherigen, nur Geändertes aus dem Netz. Passt eine Datei auch nach Wiederholungen nicht zu ihrem Hash, bleibt die bisherige Version. Fehlt später eine Datei im Cache, wird sie nachgeholt. Fehler im Cache verhindern nie eine Antwort.
 - Eine neue Version gilt ab dem nächsten Laden. Offene Seiten behalten ihre Dateien und werden nie von selbst neu geladen.
-- Gelöscht werden nur Caches mit dem Präfix `ronja-jr-offline-`, denn andere Projekte teilen sich die Domain.
+- Gelöscht werden nur Caches mit dem Präfix `ronja-jr-offline-`, denn andere Projekte teilen sich die Domain. Dazu kommen Einträge der ersten Fassung (`ronja-offline-`), aber nur die unter der eigenen Adresse.
 
 ## Sicherheitsregel für Inhalte (CSP)
 `tools/csp-plugin.ts` schreibt beim Bauen eine Content-Security-Policy als Meta-Tag ins `index.html`: nur eigene Dateien, keine eingebetteten Skripte. Der Entwicklungsserver läuft ohne. Stile setzt der Code deshalb über `style.cssText`, nie als HTML-Attribut. `tests/e2e/csp.spec.ts` prüft ein ganzes Level in beiden Browsern.

@@ -14,7 +14,7 @@
 - Nur die Pakete in `package.json`, installiert mit `npm ci`. Schlägt `dep-guard` an: nicht umgehen, sondern ohne das Paket lösen.
 - Alle Pfade relativ (`base: './'`), das Spiel läuft unter `/ronja-jr/`.
 - `src/sim/`, `src/shared/`, `src/levels/` ohne Phaser, DOM, `Date`, `Math.random`.
-- Texte Hochdeutsch mit «ss», nur in `src/ui/texte.ts`. Keine Emojis im Spiel.
+- Texte Hochdeutsch mit «ss», nur in `src/ui/texte.ts` und für den gemeinsamen Baustein in `src/gemeinsam/texte.ts`. Keine Emojis im Spiel.
 - `fotos/` nie committen, ausliefern oder hochladen. Zum Ansehen HEIC mit `sips -s format jpeg -Z 1400` ins Scratchpad umwandeln (braucht einen Lauf ohne Sandbox). Worktrees enthalten den Ordner nicht: `~/projekte/hobby/ronja/fotos/` direkt lesen.
 - Titelbild ≤ 4 MB, gesamt ≤ 15 MB. Texturen höchstens 2048 × 2048.
 - Commit-Präfixe `feat:` `fix:` `docs:` `refactor:` `test:`. Push und Veröffentlichung erst in Task 10, dort freigegeben.
@@ -222,9 +222,9 @@ Aufruf, ausserhalb der Bash-Sandbox (in ihr: Absturz beim Import):
 
 ### Task 8: Ton
 **Files:** Create `src/audio/audio.ts`; Test `tests/ui/audio.test.ts`
-**Produces:** `audio: { unlock(): void; play(e: SimEvent['type']): void; music(w: WorldId | null): void; setEnabled(on: boolean): void }`
+**Produces:** `audio: { unlock(): void; play(e: SimEvent['type']): void; music(w: WorldId | null): void; setMusik(an: boolean): void; setGeraeusche(an: boolean): void }`
 
-- [ ] **Step 1: Test** mit nachgebautem `AudioContext`: vor `unlock` kein Fehler; `setEnabled(false)` stoppt Musik; ohne WebAudio stumm statt Absturz; höchstens 8 Stimmen gleichzeitig.
+- [ ] **Step 1: Test** mit nachgebautem `AudioContext`: vor `unlock` kein Fehler; beide Schalter aus stoppt alles, jeder einzeln nur seinen Teil; ohne WebAudio stumm statt Absturz; höchstens 8 Stimmen gleichzeitig.
 - [ ] **Step 2:** Kurze erzeugte Geräusche je Ereignis, sechs einfache Musikschleifen (gleiches Thema, andere Tonart, Tempo steigt). Treffer klingt lustig statt hart. Commit `feat: Ton`.
 
 ### Task 9: Zusammenbau und Nachweise
@@ -240,6 +240,6 @@ Aufruf, ausserhalb der Bash-Sandbox (in ihr: Absturz beim Import):
 
 ### Task 10: Veröffentlichen (freigegeben, ohne Rückfrage)
 - [ ] **Step 1:** Vorher prüfen: Spec §12 erfüllt, `git ls-files fotos` zeigt nur `README.md`, `git log -p` enthält weder Adresse, Artefakt-Link, Schlüssel noch private Mailadresse. Bei einem Fund nicht pushen, sondern bereinigen.
-- [ ] **Step 2:** `gh repo create konstantinniedermann/ronja --public --source . --remote origin --push`, dann `gh api -X POST repos/konstantinniedermann/ronja/pages -f build_type=workflow`. Schlug der erste Lauf fehl, weil Pages noch aus war: neu starten. Lauf bis zum Ende verfolgen.
+- [ ] **Step 2:** `gh repo create konstantinniedermann/ronja-jr --public --source . --remote origin --push`, dann `gh api -X POST repos/konstantinniedermann/ronja-jr/pages -f build_type=workflow`. Schlug der erste Lauf fehl, weil Pages noch aus war: neu starten. Lauf bis zum Ende verfolgen.
 - [ ] **Step 3:** Gegen `https://konstantinniedermann.github.io/ronja-jr/` prüfen, chromium und webkit gleichzeitig: Bot spielt Level 0 und 1, Bestwert nach Neuladen noch da, offline startbar, keine Konsolenfehler, keine fremden Anfragen.
 - [ ] **Step 4:** Schlussbericht: Link, Homescreen-Anleitung für iPhone und Android, Nachweise, offene Punkte für die Probe auf dem Handy (flüssig? Tippen direkt? Ton? Schafft ein Kind Level 1?).
