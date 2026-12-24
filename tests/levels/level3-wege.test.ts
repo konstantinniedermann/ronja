@@ -3,7 +3,17 @@ import { describe, expect, it } from 'vitest'
 import { LEVELS } from '../../src/levels'
 import type { LevelDef, SimState, TileKind } from '../../src/shared/types'
 import { amCheckpoint, solve, spieleBand } from '../../src/sim/bot'
-import { HZ, PLATTFORM_TAKT, STROM_VOR, STROM_ZURUECK, TILE } from '../../src/sim/constants'
+import {
+  DT,
+  GRAVITY,
+  HZ,
+  JUMP_VY,
+  PLATTFORM_TAKT,
+  STROM_VOR,
+  STROM_ZURUECK,
+  ROWS,
+  TILE,
+} from '../../src/sim/constants'
 import { createSim, step } from '../../src/sim/sim'
 
 const LANGE = 400_000
@@ -101,7 +111,7 @@ describe('Bach: hohe Wege', () => {
       expect(solve(ohne, ziel)).toBeNull()
       const still: LevelDef = {
         ...level,
-        tiles: level.tiles.map((z) => z.map((k) => (k === 'strom_vor' ? 'boden' : k))),
+        tiles: level.tiles.map((z, r) => (r === FELS ? z.map((k) => (k === 'strom_vor' ? 'boden' : k)) : z)),
       }
       expect(solve(still, ziel)).toBeNull()
     },
@@ -170,18 +180,106 @@ it('beginnt nach jedem Menschen mit trockenem Boden', () => {
   }
 })
 
+describe('Bach: Stege', () => {
+  const stege = level.tiles.flatMap((_, r) =>
+    stuecke(r, 'einweg').map(([von, bis]) => [von, bis, r] as const),
+  )
+  it.each(stege)(
+    'Spalte %i bis %i, Zeile %i: kein Tipp oder ein Tipp irgendwo endet nie in einem Gerät',
+    (von, bis, r) => {
+      const fehler: string[] = []
+      for (const takt of [0, 30, 60, 90])
+        for (const haelt of [0, 1, 40])
+          for (let x = von * TILE; x <= (bis + 1) * TILE + 60; x += 5) {
+            let s = auf(level, x, r, 1)
+            // Knapp hinter dem Ende gilt noch die Nachsicht.
+            s = { ...s, entities: s.entities.map((e) => ({ ...e, timer: takt })) }
+            let danach = -1
+            for (let i = 0; i < 400 && danach < 60; i++) {
+              s = step(s, level, { down: i < haelt, pressed: haelt > 0 && i === 0 })
+              if (s.events.some((e) => e.type === 'treffer')) {
+                fehler.push(`Tipp bei ${(x / TILE).toFixed(1)}, ${haelt} Ticks, Takt ${takt}`)
+                break
+              }
+              if (s.status !== 'laeuft' || s.events.some((e) => e.type === 'sturz')) break
+              if (danach >= 0) danach++
+              else if (s.player.onGround && (s.player.y !== r * TILE || s.player.x > (bis + 1) * TILE + 30))
+                danach = 0
+            }
+          }
+      expect(fehler).toEqual([])
+    },
+  )
+})
+
+describe('Bach: Pflichtlücken über Wasser', () => {
+  /** Worauf sie auf dem Pflichtweg läuft; die Stege auf Zeile 4 gehören nicht dazu. */
+  const laufhoehe = (c: number) => {
+    for (let r = STEG + 1; r < ROWS; r++) if (!['leer', 'wasser'].includes(level.tiles[r]![c]!)) return r
+    return null
+  }
+  const luecken: [number, number][] = []
+  for (let c = 1; c < level.width; c++) {
+    if (laufhoehe(c) !== null || laufhoehe(c - 1) === null) continue
+    let ende = c
+    while (laufhoehe(ende) === null) ende++
+    const bewegt = level.entities.some(
+      (e) => e.kind === 'plattform' && e.y > 9 * TILE && e.x > c * TILE && e.x < ende * TILE,
+    )
+    if (!bewegt) luecken.push([c, ende])
+  }
+  /** Weite eines voll gehaltenen Sprungs auf gleicher Höhe, in Kacheln ohne Strömung. */
+  let ticks = 0
+  for (let vy = JUMP_VY, y = 0; y <= 0; ticks++) {
+    vy += GRAVITY * DT
+    y += vy * DT
+  }
+  const weite = ((ticks - 1) * level.speed * DT) / TILE
+
+  it('findet alte und neue', () => expect(luecken.length).toBeGreaterThanOrEqual(15))
+  it.each(luecken)('Spalte %i bis %i verlangt höchstens 75 % und lässt 8 Ticks Spielraum', (kante, ende) => {
+    const r = laufhoehe(kante - 1)!
+    const k = level.tiles[r]![kante - 1]
+    const schub = k === 'strom_vor' ? STROM_VOR : k === 'strom_zurueck' ? STROM_ZURUECK : 1
+    expect(ende - kante - 1.25).toBeLessThanOrEqual(0.75 * weite * schub)
+
+    // Ohne Geräte, damit nur die Lücke zählt.
+    const leer: LevelDef = { ...ohne, entities: ohne.entities.filter((e) => e.kind === 'sofa') }
+    let von = kante - 1
+    while (von > kante - 8 && laufhoehe(von - 1) === r && level.tiles[r]![von - 1] === k) von--
+    const fenster = [1, 40].map((haelt) => {
+      let bestes = 0
+      let lauf = 0
+      for (let warte = 0; warte < 120; warte++) {
+        let s = auf(leer, von * TILE + 30, r, schub)
+        for (let i = 0; i < warte; i++) s = step(s, leer, { down: false, pressed: false })
+        let gut = s.player.onGround || s.coyote > 0
+        for (let i = 0; gut && i < 90; i++) {
+          s = step(s, leer, { down: i < haelt, pressed: i === 0 })
+          gut = !s.events.some((e) => e.type === 'sturz')
+          if (s.events.some((e) => e.type === 'sofa') || (i > 0 && s.player.onGround)) break
+        }
+        lauf = gut && s.player.x > ende * TILE - 31 ? lauf + 1 : 0
+        bestes = Math.max(bestes, lauf)
+      }
+      return bestes
+    })
+    expect(Math.max(...fenster), `kurz und lang ${fenster}`).toBeGreaterThanOrEqual(8)
+  })
+})
+
 describe('Bach: Geräte', () => {
   const geraete = level.entities.filter((e) =>
     ['waschmaschine', 'tumbler', 'geschirrspueler', 'backofen'].includes(e.kind),
   )
   const letzterMensch = level.entities.filter((e) => e.kind === 'checkpoint').at(-1)!.x
 
-  it('kommen über das ganze Level, höchstens 28 Sekunden Laufweg auseinander', () => {
+  it('kommen über das ganze Level, höchstens 18 Sekunden Laufweg auseinander', () => {
     expect(geraete.length).toBeGreaterThanOrEqual(9)
-    expect(geraete.length).toBeLessThanOrEqual(10)
+    expect(geraete.length).toBeLessThanOrEqual(12)
     const orte = [level.start.x, ...geraete.map((g) => g.x)]
     for (let i = 1; i < orte.length; i++)
-      expect((orte[i]! - orte[i - 1]!) / level.speed, `vor Spalte ${orte[i]! / TILE}`).toBeLessThan(28)
+      expect((orte[i]! - orte[i - 1]!) / level.speed, `vor Spalte ${orte[i]! / TILE}`).toBeLessThanOrEqual(18)
   })
 
   it('stehen weder an den Lehrstellen noch dort, wo man nach dem Wasser landet', () => {
