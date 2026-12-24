@@ -66,7 +66,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - In den Menüs läuft die Musik «haus», in der Pause ist es still.
 - Homescreen-Tipp schon beim ersten Start, wegklickbar (Schlüssel `ronja-tipp`): Auf dem iPhone hat die Homescreen-Fassung einen eigenen Spielstand.
 - Systemschrift, Logo als eigene Zeichnung.
-- Ein Kapitelbild gilt als gesehen, sobald es ins Level weitergeht. Wer dort umkehrt, sieht es beim nächsten Mal wieder.
+- Ein Kapitelbild gilt als gesehen, sobald das Level beginnt. Wer umkehrt, das Laden abbricht oder einen Ladefehler hat, sieht es beim nächsten Start wieder; «Nochmal versuchen» lädt direkt.
 - Wer schon vor dem Ausbau gespielt hat, sieht die Kapitelbilder auch: vor dem nächsten Start des jeweiligen Levels.
 - «Geschichte» zeigt die Kapitel des gewählten Profils; den Schluss erst, wenn dieses Profil Level 5 geschafft hat.
 - Fehlt ein Kapitelbild oder hängt es acht Sekunden, steht dort das Rundbild des Orts, wie beim Laden.
@@ -131,4 +131,4 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Der Spielstand wird vor jedem Ändern frisch gelesen, damit sich zwei offene Tabs nicht überschreiben. Wer spielt, merkt sich jeder Tab selbst, bis er neu geladen wird; danach gilt die zuletzt gespeicherte Wahl.
 - Nach dem ersten Resultat bittet das Spiel den Browser einmal, den Spielstand dauerhaft zu behalten.
 - Bestwerte ohne Feld `wertung` stammen aus der ersten Fassung und wandern beim Lesen nach `bestAlt`. Gespeichert wird das erst mit der nächsten Änderung.
-- Ein noch offener Tab der ersten Fassung streicht beim Speichern die neuen Felder. Ein offener neuer Tab stellt Kissen, Kapitel und Bestwerte aus dem Gedächtnis wieder her; Sterne und Freischaltungen bleiben in jedem Fall. Musik und Geräusche stehen danach wieder auf dem alten gemeinsamen Schalter.
+- Ein noch offener Tab der ersten Fassung streicht beim Speichern die neuen Felder. Ein offener neuer Tab stellt Kissen, Kapitel und Bestwerte aus dem Gedächtnis wieder her; Sterne und Freischaltungen bleiben in jedem Fall. Für ihn schreibt das Spiel `sound` mit (an, wenn Musik oder Geräusche an sind): Ganz stumm bleibt stumm. War nur eines aus, ist danach beides an. Beim Lesen gehen `musik` und `geraeusche` vor.
