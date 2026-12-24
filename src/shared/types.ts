@@ -5,8 +5,11 @@ export type LevelId = 0 | 1 | 2 | 3 | 4 | 5
 export const LETZTES_LEVEL: LevelId = 5
 export type WorldId = 'haus' | 'garten' | 'wald' | 'bach' | 'dorf' | 'berge'
 export type EnemyKind = 'waschmaschine' | 'tumbler' | 'geschirrspueler' | 'backofen'
-export type TileKind = 'leer' | 'boden' | 'einweg' | 'wasser' | 'eis'
-export type EntityKind = EnemyKind | 'knochen' | 'kissen' | 'checkpoint' | 'ziel' | 'sofa' | 'plattform'
+export type TileKind = 'leer' | 'boden' | 'einweg' | 'wasser' | 'eis' | 'strom_vor' | 'strom_zurueck'
+/** Was Ronja in einem Level kann, siehe docs/spec.md §13. */
+export type Faehigkeit = 'segeln' | 'wandsprung'
+export type EntityKind =
+  EnemyKind | 'knochen' | 'kissen' | 'checkpoint' | 'ziel' | 'sofa' | 'plattform' | 'wind' | 'schneeball'
 
 export interface EntityDef {
   id: number
@@ -32,6 +35,9 @@ export interface LevelDef {
   start: { x: number; y: number }
   entities: EntityDef[]
   hints: Hint[]
+  kann: readonly Faehigkeit[]
+  /** Familienhund neben der Stelle, an der er etwas vormacht: Sprite `hund_<name>`. Reine Dekoration. */
+  lehrer?: { name: string; x: number; y: number }
 }
 
 export interface Input {
@@ -40,7 +46,7 @@ export interface Input {
   pressed: boolean
 }
 export type PlayerAnim =
-  'lauf' | 'sprung' | 'fall' | 'pirouette' | 'sitz' | 'schmusen' | 'treffer' | 'fenster'
+  'lauf' | 'sprung' | 'fall' | 'pirouette' | 'sitz' | 'schmusen' | 'treffer' | 'fenster' | 'segeln' | 'wand'
 export type SimEvent = {
   type:
     | 'sprung'
@@ -55,6 +61,11 @@ export type SimEvent = {
     | 'sofa'
     | 'sturz'
     | 'leer'
+    | 'segeln'
+    | 'wandsprung'
+    | 'schneeball'
+    | 'blase'
+    | 'gerettet'
   x: number
   y: number
   id?: number
@@ -103,12 +114,28 @@ export interface SimState {
   hugTicks: number
   checkpointId: number | null
   hintsDone: number[]
+  /** Nummern der in diesem Lauf geholten Kissen, 0 bis 2 von links */
+  kissen: number[]
+  /** So viele Ticks kann Ronja in diesem Flug noch segeln. */
+  segelRest: number
+  /** Laufrichtung, nur nach einem Wandsprung -1 */
+  richtung: 1 | -1
+  /** Rutscht gerade an einer Wand. */
+  wand: boolean
+  /** Tempofaktor aus der Strömung, sonst 1 */
+  schub: number
+  /** Verlorene Herzen seit dem letzten Menschen */
+  patzer: number
+  /** Rettungsblase bis zum nächsten Menschen */
+  blase: boolean
 }
 export interface RunResult {
   level: LevelId
   timeMs: number
   bones: number
   pillows: number
+  /** Nummern der geholten Kissen, 0 bis 2 von links */
+  kissen: number[]
   kos: number
   serie: number
   hearts: number
@@ -132,10 +159,17 @@ export const GAST: Record<LevelId, string> = {
 // Massstab: 2 Bildpixel = 1 Weltpixel. Standlinie jeder Figur: 16 Bildpixel über dem unteren Bildrand,
 // waagrecht mittig. Das gilt für DogAtlas und sprites.
 
+interface Animation {
+  frames: string[]
+  fps: number
+  loop: boolean
+}
 export interface DogAtlas {
   atlas: string[]
   frameSize: 256
-  anims: Record<PlayerAnim, { frames: string[]; fps: number; loop: boolean }>
+  /** `segeln` und `wand` dürfen fehlen, dann gilt `fall`. */
+  anims: Record<Exclude<PlayerAnim, 'segeln' | 'wand'>, Animation> &
+    Partial<Record<'segeln' | 'wand', Animation>>
 }
 export type TileArt = 'boden' | 'boden_oben' | 'einweg' | 'wasser' | 'eis'
 export type UiArt =
@@ -162,7 +196,7 @@ export interface WorldArt {
   /** Weitere Bilder der mittleren Ebene. Gezeigt wird layers[1], mitte[0], mitte[1], … und von vorn; jede Kante passt an jede. */
   mitte?: string[]
   /** Bilddateien 384 × 96 (4 Kacheln breit, nahtlos): Kachel in Spalte c zeigt Ausschnitt c % 4 */
-  tiles: Record<TileArt, string> & Partial<Record<RandArt, string>>
+  tiles: Record<TileArt, string> & Partial<Record<RandArt | 'strom_vor' | 'strom_zurueck', string>>
   /**
    * Füllung der Bodenlücken, 512 × 512, waagrecht nahtlos, Massstab wie `tiles`. Beginnt an der Bodenoberkante
    * mit einer unregelmässigen Kante; die unterste Zeile ist einfarbig und wird nach unten fortgesetzt.
@@ -186,6 +220,8 @@ export interface Manifest {
   /** Vorschaubild je Welt für die Levelauswahl, 384 × 384 */
   orte: Record<WorldId, string>
   story: [string, string, string, string]
+  /** Bild vor dem Level, 1600 × 900 */
+  kapitel?: Partial<Record<LevelId, string>>
   /** story[3] ohne die Hunde, gleiche Masse */
   schlussGrund?: string
   /** Die sieben Hunde aus story[3] als Schleife. `sourceSize` 1600 × 900 deckt sich mit `schlussGrund`. */

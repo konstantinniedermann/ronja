@@ -9,6 +9,7 @@ const lauf: RunResult = {
   timeMs: 45_000,
   bones: 10,
   pillows: 3,
+  kissen: [0, 1, 2],
   kos: 2,
   serie: 1,
   hearts: 3,

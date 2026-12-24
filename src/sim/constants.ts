@@ -1,5 +1,5 @@
 // Alle Zahlen aus docs/spec.md §3 und §4. Längen in px, Zeiten in Ticks, Geschwindigkeiten in px/s.
-import type { WorldId } from '../shared/types'
+import type { Faehigkeit, WorldId } from '../shared/types'
 
 export const HZ = 60
 export const DT = 1 / HZ
@@ -45,6 +45,8 @@ export const SIZE = {
   ziel: [144, 96],
   sofa: [120, 48],
   plattform: [144, 24],
+  wind: [144, 288],
+  schneeball: [96, 96],
 } as const
 
 export const WASCHMASCHINE_TAKT = 90
@@ -67,6 +69,26 @@ export const OFEN_WARNUNG = 20
 export const PLATTFORM_WEG = 96
 export const PLATTFORM_TAKT = 180
 
+export const SEGEL_FALL = 110
+export const SEGEL_TICKS = 50
+export const WIND_STEIGT = -300
+export const WIND_KRAFT = 1800
+
+export const STROM_VOR = 1.4
+export const STROM_ZURUECK = 0.7
+
+export const WAND_FALL = 140
+export const WAND_VY = -760
+export const WAND_NACHSICHT = 6
+
+export const SCHNEEBALL_ABSTAND = 240
+export const SCHNEEBALL_TEMPO = 0.97
+export const SCHNEEBALL_WEG = 28 * TILE
+
+/** Beim so vielten Herzverlust im selben Abschnitt kommt die Rettungsblase. */
+export const BLASE_AB = 3
+export const RETTUNG_VY = -1250
+
 /** Auf Eis gibt es keine Nachsicht nach der Kante. */
 export const COYOTE_EIS = 0
 
@@ -76,11 +98,12 @@ export const LEVEL_VORGABEN: readonly {
   speed: number
   width: number
   checkpoints: number
+  kann: readonly Faehigkeit[]
 }[] = [
-  { world: 'haus', speed: 240, width: 200, checkpoints: 2 },
-  { world: 'garten', speed: 260, width: 244, checkpoints: 2 },
-  { world: 'wald', speed: 285, width: 297, checkpoints: 3 },
-  { world: 'bach', speed: 310, width: 355, checkpoints: 3 },
-  { world: 'dorf', speed: 335, width: 419, checkpoints: 4 },
-  { world: 'berge', speed: 360, width: 525, checkpoints: 4 },
+  { world: 'haus', speed: 240, width: 200, checkpoints: 2, kann: [] },
+  { world: 'garten', speed: 260, width: 244, checkpoints: 2, kann: ['segeln'] },
+  { world: 'wald', speed: 285, width: 297, checkpoints: 3, kann: ['segeln'] },
+  { world: 'bach', speed: 310, width: 355, checkpoints: 3, kann: ['segeln'] },
+  { world: 'dorf', speed: 335, width: 419, checkpoints: 4, kann: ['segeln', 'wandsprung'] },
+  { world: 'berge', speed: 360, width: 525, checkpoints: 4, kann: ['segeln', 'wandsprung'] },
 ]

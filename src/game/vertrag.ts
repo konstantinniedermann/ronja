@@ -14,8 +14,8 @@ export interface GameCallbacks {
 }
 
 export interface GameHandle {
-  /** Startet das Level von vorn und läuft sofort, auch aus der Pause heraus. */
-  play(id: LevelId): void
+  /** Startet das Level von vorn und läuft sofort, auch aus der Pause heraus. `gefunden`: Kissen früherer Läufe. */
+  play(id: LevelId, optionen?: { gefunden?: readonly number[] }): void
   /** Hält an, ohne `onPause` zu melden. Mehrfach aufrufbar. Während des Ladens gilt es, sobald geladen ist. */
   pause(): void
   /** Mitten im Lauf geht es erst nach einem kurzen Countdown weiter. */

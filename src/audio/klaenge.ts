@@ -69,6 +69,22 @@ export function klang(art: SimEvent['type'], t: number, stufe: number): Ton[] {
     case 'sturz':
       // Pfeife nach unten
       return [ton(0, 0.6, 'sine', 1300 * v, 0.35, { gleit: [250], halten: true })]
+    case 'segeln':
+      return [
+        rauschen(0, 0.4, 'bandpass', 700, 0.18),
+        ton(0, 0.4, 'sine', 440 * v, 0.18, { gleit: [620 * v] }),
+      ]
+    case 'wandsprung':
+      return [
+        rauschen(0, 0.05, 'highpass', 1500, 0.25),
+        ton(0.02, 0.18, 'triangle', 420 * v, 0.4, { gleit: [880 * v] }),
+      ]
+    case 'schneeball':
+      return [rauschen(0, 0.7, 'lowpass', 500, 0.4), ton(0, 0.7, 'triangle', 170, 0.35, { gleit: [240] })]
+    case 'blase':
+      return [587, 740, 880].map((f, i) => ton(i * 0.1, 0.3, 'sine', f, 0.35))
+    case 'gerettet':
+      return [ton(0, 0.4, 'sine', 260 * v, 0.45, { gleit: [1000 * v] })]
     case 'leer':
       return [
         ton(0, 0.25, 'triangle', 392, 0.35, { halten: true }),

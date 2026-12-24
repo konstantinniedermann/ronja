@@ -61,6 +61,7 @@ export const LAUF: RunResult = {
   timeMs: 48_000,
   bones: 34,
   pillows: 3,
+  kissen: [0, 1, 2],
   kos: 4,
   serie: 3,
   hearts: 3,

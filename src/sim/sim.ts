@@ -1,6 +1,14 @@
 // Ablauf eines Laufs. Rein: gleiche Eingaben ergeben immer denselben Zustand.
 import type { Input, LevelDef, PlayerAnim, RunResult, SimState } from '../shared/types'
-import { BUFFER_TICKS, COYOTE_TICKS, HUG_TICKS, INVULNERABLE_TICKS, MAX_HEARTS, TICK_MS } from './constants'
+import {
+  BUFFER_TICKS,
+  COYOTE_TICKS,
+  HUG_TICKS,
+  INVULNERABLE_TICKS,
+  MAX_HEARTS,
+  SEGEL_TICKS,
+  TICK_MS,
+} from './constants'
 import { bewegeObjekte, neueObjekte, sammle, schutzNachSchmusen, stosse, zurueckgesetzt } from './entities'
 import { abgestuerzt, bewegeRonja } from './player'
 
@@ -42,6 +50,13 @@ export function createSim(level: LevelDef): SimState {
     hugTicks: 0,
     checkpointId: null,
     hintsDone: [],
+    kissen: [],
+    segelRest: SEGEL_TICKS,
+    richtung: 1,
+    wand: false,
+    schub: 1,
+    patzer: 0,
+    blase: false,
   }
 }
 
@@ -188,6 +203,7 @@ export function toResult(s: SimState, level: LevelDef): RunResult {
     timeMs: Math.round(s.timeMs),
     bones: s.bones,
     pillows: s.pillows,
+    kissen: s.kissen,
     kos: s.kos,
     serie: s.serie,
     hearts: s.hearts,

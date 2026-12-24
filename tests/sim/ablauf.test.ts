@@ -128,6 +128,7 @@ it('Ziel: erst schmusen, dann Status ziel; die Zeit steht ab Berührung, im Resu
     timeMs: Math.round(zeit),
     bones: 1,
     pillows: 0,
+    kissen: [],
     kos: 0,
     serie: 0,
     hearts: 3,

@@ -10,10 +10,11 @@ interface Bau {
   kachel?: (r: number, c: number) => TileKind | undefined
   speed?: number
   hints?: LevelDef['hints']
+  kann?: LevelDef['kann']
 }
 
 /** Flaches Level; `kachel` ersetzt einzelne Kacheln. Objekte: Art, x, y in px. */
-export function bau({ objekte = [], kachel, speed = 240, hints = [] }: Bau = {}): LevelDef {
+export function bau({ objekte = [], kachel, speed = 240, hints = [], kann = [] }: Bau = {}): LevelDef {
   const width = 200
   return {
     id: 1,
@@ -27,6 +28,7 @@ export function bau({ objekte = [], kachel, speed = 240, hints = [] }: Bau = {})
     start: { x: START_X, y: BODEN },
     entities: objekte.map(([kind, x, y = BODEN], id) => ({ id, kind, x, y })),
     hints,
+    kann,
   }
 }
 

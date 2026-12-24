@@ -38,6 +38,8 @@ const RONJA_FPS: Record<PlayerAnim, number> = {
   schmusen: 10,
   treffer: 10,
   fenster: 8,
+  segeln: 14,
+  wand: 8,
 }
 
 const EBENEN = [0, 1, 2]

@@ -11,6 +11,7 @@ const lauf = (teil: Partial<RunResult> = {}): RunResult => ({
   timeMs: 9_000,
   bones: 5,
   pillows: 0,
+  kissen: [],
   kos: 0,
   serie: 0,
   hearts: 3,

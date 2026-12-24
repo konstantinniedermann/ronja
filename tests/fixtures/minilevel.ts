@@ -30,4 +30,5 @@ export const minilevel: LevelDef = {
   start: { x: 3 * 48 + 24, y: BODEN_Y },
   entities,
   hints: [],
+  kann: [],
 }
