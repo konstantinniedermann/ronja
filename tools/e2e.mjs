@@ -13,8 +13,8 @@ let server
 if (!url) {
   if (spawnSync('npm', ['run', 'build', '--silent'], { stdio: 'inherit' }).status !== 0) process.exit(1)
   const port = Number(process.env.RONJA_PORT ?? 4173)
-  server = await preview({ base: '/ronja/', logLevel: 'error', preview: { port, strictPort: true } })
-  url = `http://localhost:${port}/ronja/`
+  server = await preview({ base: '/ronja-jr/', logLevel: 'error', preview: { port, strictPort: true } })
+  url = `http://localhost:${port}/ronja-jr/`
 }
 
 const eigene = process.argv.slice(2)
@@ -34,6 +34,9 @@ function laufe(name, browser, weitere) {
       console.log(`${name}: ${code === 0 && kurz ? kurz : text}`)
       const weg = [...text.matchAll(/^ +- +\d+ (.*)$/gm)].map((m) => `  übersprungen: ${m[1]}`)
       if (code === 0 && weg.length) console.log(weg.join('\n'))
+      // Was die Leistungsprüfung gemessen hat, auch wenn sie bestanden ist.
+      const werte = code === 0 && text.match(/^(.*Median .*|Speicher: .*)$/gm)
+      if (werte) console.log(werte.map((w) => `  ${w}`).join('\n'))
       fertig(code === 0)
     }),
   )

@@ -12,7 +12,7 @@
 
 ## Global Constraints
 - Nur die Pakete in `package.json`, installiert mit `npm ci`. Schlägt `dep-guard` an: nicht umgehen, sondern ohne das Paket lösen.
-- Alle Pfade relativ (`base: './'`), das Spiel läuft unter `/ronja/`.
+- Alle Pfade relativ (`base: './'`), das Spiel läuft unter `/ronja-jr/`.
 - `src/sim/`, `src/shared/`, `src/levels/` ohne Phaser, DOM, `Date`, `Math.random`.
 - Texte Hochdeutsch mit «ss», nur in `src/ui/texte.ts`. Keine Emojis im Spiel.
 - `fotos/` nie committen, ausliefern oder hochladen. Zum Ansehen HEIC mit `sips -s format jpeg -Z 1400` ins Scratchpad umwandeln (braucht einen Lauf ohne Sandbox). Worktrees enthalten den Ordner nicht: `~/projekte/hobby/ronja/fotos/` direkt lesen.
@@ -231,7 +231,7 @@ Aufruf, ausserhalb der Bash-Sandbox (in ihr: Absturz beim Import):
 **Files:** Modify `src/game/main.ts`; Create `public/{manifest.webmanifest,sw.js}`, `README.md`, `docs/entwicklung.md`, `tests/e2e/{komplett,offline}.spec.ts`
 
 - [ ] **Step 1:** Alles verbinden, Umarmungen und Geschichte mit fertiger Ronja neu rendern. Test: jedes Manifest-Bild existiert, kein Platzhalter mehr aktiv.
-- [ ] **Step 2: E2E komplett:** Bot spielt alle 6 Levels im gebauten Spiel unter dem Pfad `/ronja/`, danach stimmt die Gesamtwertung mit `computeScore` überein. Ein Test je Level, gleichzeitig.
+- [ ] **Step 2: E2E komplett:** Bot spielt alle 6 Levels im gebauten Spiel unter dem Pfad `/ronja-jr/`, danach stimmt die Gesamtwertung mit `computeScore` überein. Ein Test je Level, gleichzeitig.
 - [ ] **Step 3: Offline:** Service Worker mit relativem Geltungsbereich, Assets versioniert. Test: nach erstem Laden Netz aus, Level 1 startet und speichert. Neue Version wird nach Neuladen aktiv.
 - [ ] **Step 4: Sichtprüfung:** Screenshots aller Bildschirme und je 3 Stellen pro Level bei 667 × 375, 844 × 390, 915 × 412. Jedes ansehen: Ronja erkennbar, Gefahren lesbar, nichts unter der Notch, kein abgeschnittener Text. Mängel beheben.
 - [ ] **Step 5: Leistung:** Grössenbudget als Test. Rechenzeit pro Bild (Simulation und Szenen-Update) bei vierfach gedrosselter CPU unter 8 ms im 95. Perzentil. Echte Bildrate lässt sich nur auf dem Handy prüfen, das gehört in den Schlussbericht (Task 10).
@@ -241,5 +241,5 @@ Aufruf, ausserhalb der Bash-Sandbox (in ihr: Absturz beim Import):
 ### Task 10: Veröffentlichen (freigegeben, ohne Rückfrage)
 - [ ] **Step 1:** Vorher prüfen: Spec §12 erfüllt, `git ls-files fotos` zeigt nur `README.md`, `git log -p` enthält weder Adresse, Artefakt-Link, Schlüssel noch private Mailadresse. Bei einem Fund nicht pushen, sondern bereinigen.
 - [ ] **Step 2:** `gh repo create konstantinniedermann/ronja --public --source . --remote origin --push`, dann `gh api -X POST repos/konstantinniedermann/ronja/pages -f build_type=workflow`. Schlug der erste Lauf fehl, weil Pages noch aus war: neu starten. Lauf bis zum Ende verfolgen.
-- [ ] **Step 3:** Gegen `https://konstantinniedermann.github.io/ronja/` prüfen, chromium und webkit gleichzeitig: Bot spielt Level 0 und 1, Bestwert nach Neuladen noch da, offline startbar, keine Konsolenfehler, keine fremden Anfragen.
+- [ ] **Step 3:** Gegen `https://konstantinniedermann.github.io/ronja-jr/` prüfen, chromium und webkit gleichzeitig: Bot spielt Level 0 und 1, Bestwert nach Neuladen noch da, offline startbar, keine Konsolenfehler, keine fremden Anfragen.
 - [ ] **Step 4:** Schlussbericht: Link, Homescreen-Anleitung für iPhone und Android, Nachweise, offene Punkte für die Probe auf dem Handy (flüssig? Tippen direkt? Ton? Schafft ein Kind Level 1?).

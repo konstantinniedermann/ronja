@@ -6,24 +6,34 @@ import type { Ansicht } from './ansicht'
 export const EBENE_BREITE = 2048
 const EBENE_HOEHE = 1024
 
-/**
- * Beginn (Anteil der Bildbreite) und Tempo, so gewählt, dass das Haus im Garten und die Kirche im Dorf über das
- * ganze Level höchstens einmal zu sehen sind.
- */
-const FERNE: Partial<Record<WorldId, { ab: number; tiefe: number }>> = {
-  garten: { ab: -0.25, tiefe: 0.055 },
-  dorf: { ab: -0.6, tiefe: 0.045 },
+/** Was es in der Ferne nur einmal gibt: linke und rechte Kante in Bildpixeln der Ebene. */
+const EINMALIG: Partial<Record<WorldId, { von: number; bis: number }>> = {
+  garten: { von: 630, bis: 1460 }, // Haus
+  dorf: { von: 503, bis: 797 }, // Kirche
 }
-const SONST = { ab: 0, tiefe: 0.12 }
+/** Tempo der Ferne gegenüber der Kamera, mit etwas Einmaligem höchstens `RUHIG`. */
+const TIEFE = 0.12
+const RUHIG = 0.055
+/** Abstand zur nächsten Wiederholung in Bildpixeln */
+const LUFT = 8
 
 /** Vergrösserung über die Bildhöhe hinaus: Die Ferne füllt die Breite, sonst stünde am Rand ihre Wiederholung. */
 export const ferneZoom = (a: Ansicht): number =>
   Math.max(1, a.breite / ((EBENE_BREITE * a.hoehe) / EBENE_HOEHE))
 
-/** Linke Kante des Ausschnitts in Bildpixeln der Ebene, wenn die Kamera bei `kamX` steht. */
-export function ferneLinks(welt: WorldId, kamX: number, a: Ansicht): number {
-  const { ab, tiefe } = FERNE[welt] ?? SONST
-  return (kamX * tiefe) / ferneSkala(a) + ab * EBENE_BREITE
+/**
+ * Linke Kante des Ausschnitts in Bildpixeln der Ebene, wenn die Kamera bei `kamX` steht.
+ * Mit etwas Einmaligem beginnt er gleich nach dessen Wiederholung links und zieht nur so schnell, dass er am
+ * Levelende noch vor der Wiederholung rechts steht: So kommt es im ganzen Level genau einmal vor.
+ */
+export function ferneLinks(welt: WorldId, kamX: number, a: Ansicht, breiteWelt: number): number {
+  const skala = ferneSkala(a)
+  const ding = EINMALIG[welt]
+  if (!ding) return (kamX * TIEFE) / skala
+  const ab = ding.bis - EBENE_BREITE + LUFT
+  const raum = ding.von + EBENE_BREITE - LUFT - a.breite / skala - ab
+  const weg = Math.max(1, breiteWelt - a.breite)
+  return ab + kamX * Math.min(RUHIG / skala, raum / weg)
 }
 /** Weltpixel je Bildpixel der Ebene. */
 export const ferneSkala = (a: Ansicht): number => (a.hoehe / EBENE_HOEHE) * ferneZoom(a)

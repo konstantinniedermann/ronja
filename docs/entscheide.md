@@ -121,11 +121,11 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Eine neue Version lädt im Hintergrund und gilt ab dem nächsten Öffnen. Offene Seiten behalten ihre Fassung, damit sich Alt und Neu nie mischen; von selbst neu geladen wird nie.
 - Jede Datei wird am Inhalts-Hash geprüft. Passt sie nach drei Versuchen nicht, bleibt die bisherige Version.
 - Kein Speicherfehler darf eine Antwort verhindern: Eine Antwort geht vor Versionstreue.
-- Das Webmanifest hat keine `id`, damit die Kennung unter `/ronja/` liegt und sich nicht mit anderen Projekten derselben Domain überschneidet.
+- Das Webmanifest hat keine `id`, damit die Kennung unter `/ronja-jr/` liegt und sich nicht mit anderen Projekten derselben Domain überschneidet.
 
 ## Zusammenbau
 - Spalten im Boden sind dunkle Abgründe, über Wasser bleibt das Wasser sichtbar: So ist die Gefahr sofort erkennbar.
-- Haus und Kirche stehen in der Ferne höchstens einmal im Bild (`src/game/ferne.ts`).
+- Haus und Kirche kommen in der Ferne je Level genau einmal vor. Das Tempo der Ferne ergibt sich darum aus der Levelbreite (`src/game/ferne.ts`).
 - Eine neue Punktmeldung löst alte ab, die sie überdecken würde.
 - Fehlt ein Menübild, wird es zweimal neu versucht; danach bleibt die Fläche leer und alles bedienbar.
 - Die Leistung wird getrennt von den übrigen Browsertests gemessen, die Grenze bleibt bei 8 ms.
@@ -137,6 +137,20 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - In `wand` liegen die Pfoten 30 px rechts der Mitte an, dort endet Ronjas Trefferfläche.
 - Der Schneeball dreht sich, sein Gesicht bleibt aufrecht: So ist es im Rollen lesbar.
 - Im Kapitelbild am Bach trägt Yuki ihre eigene Schwimmweste und bringt Ronja eine zweite, wie im Level.
+
+## Ausbau: Darstellung
+- Läuft Ronja nach links, wartet das Bild 140 Weltpixel lang und zieht dann weich nach. Im Schacht steht es so still.
+- Aufwinde nebeneinander auf gleicher Höhe werden als eine Säule gezeichnet. Pfeile zeigen nach oben, damit sie auch im Stillstand zu verstehen ist.
+- Mit reduzierter Bewegung stehen Blätter, Pfeile und Schaumkeile still, bleiben aber sichtbar.
+- Das Kiesufer neben der Strömung und die Gischt zwischen zwei Strömen zeichnet das Spiel selbst, die Bodenkacheln bleiben unverändert. Vor einer Wand und am Abgrund gibt es kein Ufer.
+- Strömung wird nur mit eigener Kachel gezeichnet, die gibt es nur am Bach; `tests/levels/stroemung-ort.test.ts` wacht darüber.
+- Die Richtung der Strömung zeigen grosse Schaumkeile (rund 20 CSS-Pixel), die über den kleinen Pfeilen der Kachel liegen. Mit dem Strom zieht Ronja lange Streifen nach, dagegen schiebt sie eine runde Bugwelle. Keine Tinte am Rand, damit nichts wie ein Hindernis aussieht.
+- Kommt die Rettungsblase mit einem Sturz, erscheint und klingt sie erst, wenn Ronja am Checkpoint auftaucht.
+- Der Segelbogen erscheint mit dem ersten Segeln und bleibt bis zur Landung, auch wenn man kurz loslässt.
+- Das Warnzeichen steht über dem Schneeball, aber nie links ausserhalb des Bildes. Trifft er oder prallt er auf, zerfällt er gleich.
+- Die Rettungsblase wird einmal je Levelstart erklärt. In der Blase blinkt Ronja nicht, und ein Treffer oder Sturz zeigt weder Schreck noch Blende.
+- Schon gefundene Kissen sind blass, zählen im Lauf aber wie sonst.
+- Der Lehrerhund sitzt neben der Lehrstelle und schaut Ronja nach; dort steht keine Zierde.
 
 ## Letzte Bildrunde
 - Senken und Wasser haben eine helle Rückwand, Abgründe bleiben dunkel.
@@ -155,3 +169,9 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Nach dem ersten Resultat bittet das Spiel den Browser einmal, den Spielstand dauerhaft zu behalten.
 - Bestwerte ohne Feld `wertung` stammen aus der ersten Fassung und wandern beim Lesen nach `bestAlt`. Gespeichert wird das erst mit der nächsten Änderung.
 - Ein noch offener Tab der ersten Fassung streicht beim Speichern die neuen Felder. Ein offener neuer Tab stellt Kissen, Kapitel und Bestwerte aus dem Gedächtnis wieder her; Sterne und Freischaltungen bleiben in jedem Fall. Für ihn schreibt das Spiel `sound` mit (an, wenn Musik oder Geräusche an sind): Ganz stumm bleibt stumm. War nur eines aus, ist danach beides an. Beim Lesen gehen `musik` und `geraeusche` vor.
+
+## Name
+- Das Spiel heisst sichtbar «Ronja J&R», damit es sich vom Nachfolger «Ronja TD» unterscheidet. Technische Kennung für Repo, Adresse und Paket ist `ronja-jr`, weil GitHub kein & erlaubt. Die Hündin heisst weiter Ronja.
+- Die Schlüssel `ronja` und `ronja-tipp` im `localStorage` bleiben: Die Domain ist dieselbe, der Spielstand der alten Adresse `/ronja/` gilt darum unter der neuen weiter. Ausnahme: Am iPhone hat jede Fassung auf dem Startbildschirm einen eigenen Speicher, wer sie neu hinzufügt, beginnt dort von vorn.
+- Der Offline-Cache heisst `ronja-jr-offline-…`. Keines der Präfixe `ronja-offline-` (alte Adresse), `ronja-jr-offline-` und `ronja-td-offline-` ist der Anfang eines anderen, darum löscht kein Spiel die Caches eines anderen.
+- Das App-Symbol bleibt ohne Schriftzug: Tag mit Himmel und Wiese hier, Abendrot mit Fabrik beim Nachfolger, auch klein und in Graustufen klar verschieden.

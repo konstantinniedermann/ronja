@@ -32,6 +32,7 @@ export function streueDeko(level: LevelDef, arten: number): Deko[] {
     if (r >= ROWS || !eben(c - 1) || !eben(c) || !eben(c + 1)) continue
     const x = c * TILE + TILE / 2
     if (level.entities.some((e) => Math.abs(e.x - x) < FREI_UM_OBJEKTE)) continue
+    if (level.lehrer && Math.abs(level.lehrer.x - x) < FREI_UM_OBJEKTE) continue
     if (streuwert(c + level.id * 1000) > 0.45) continue
     let art = Math.floor(streuwert(c * 7 + 3) * arten)
     if (art === letzte) art = (art + 1) % arten

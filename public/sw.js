@@ -8,7 +8,7 @@
 const STAND = { version: '', dateien: [] }
 
 // Auf derselben Domain liegen andere Projekte: Angefasst wird nur, was so beginnt.
-const PRAEFIX = 'ronja-offline-'
+const PRAEFIX = 'ronja-jr-offline-'
 const CACHE = PRAEFIX + STAND.version
 /** Merkt, welche offene Seite zu welcher Fassung gehört. */
 const SEITEN = PRAEFIX + 'seiten'
