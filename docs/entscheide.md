@@ -29,6 +29,11 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Nach einem Sturz kommen Hinweise hinter dem Checkpoint nochmals. Ein wartender Hinweis in der Luft gibt die Pirouette frei.
 - Vor einer Wand und beim Warten am Boden zeigt Ronja `sitz`; nach einem Treffer 20 Ticks `treffer`.
 - Links und rechts ausserhalb des Levels steht eine Wand.
+- Auch ein neuer Tipp nach der Pirouette segelt, solange er gehalten wird. Loslassen und neu Ansetzen teilt die Segelzeit auf.
+- Im Aufwind gelten die 1800 px/s² als Zuwachs nach oben, ohne Schwerkraft; schnelles Fallen bremst er sofort auf das Segeltempo.
+- Mit der Rettungsblase geht jeder Sprung auf volle Höhe. Sonst hinge an Stufen von 2 Kacheln fest, wer nur kurz tippt.
+- Kommt die Blase erst nach «Nochmal!», trägt der Zustand aus `continueRun` das Ereignis `blase`.
+- Die Rettung beendet die Serie. Ein Treffer mit Blase meldet weiterhin `treffer`.
 
 ## Darstellung und Eingabe
 - Ein Tipp rechnet sofort einen Tick und borgt sich dessen Zeit; das Tempo bleibt gleich.
@@ -73,6 +78,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Ein Sturz macht eine Botlösung immer ungültig, auch mit `noHit: false`.
 - Nach einem Wartepunkt gilt der Versatz von `slack` neu ab dem Tipp, sonst wäre er dort wirkungslos.
 - Der Bot versucht zuerst Breite 24, dann 120; bei Kissen 120, dann 480.
+- Der Bot sucht zuerst ohne Segeln und lässt es erst zu, wenn das scheitert: Der Pflichtweg braucht es nie, und die Suche bleibt schnell.
 - Knochenbögen lassen die obersten drei Zeilen frei, bei sehr hohen Sprüngen fehlt darum der Scheitel.
 - Je ein Tumbler, Geschirrspüler und Backofen steht zuerst gefahrlos unter einer Brücke. Oben ist man sicher, darum sind diese Geräte auf dem normalen Weg nicht zu holen.
 - Vor der Pirouette wartet das Tutorial zusätzlich beim Absprung («Spring los!»), damit die Lehrstelle immer gelingt.

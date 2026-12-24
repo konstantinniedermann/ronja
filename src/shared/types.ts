@@ -118,6 +118,8 @@ export interface SimState {
   kissen: number[]
   /** So viele Ticks kann Ronja in diesem Flug noch segeln. */
   segelRest: number
+  /** In diesem Flug schon gesegelt; das Ereignis kommt nur einmal. */
+  gesegelt: boolean
   /** Laufrichtung, nur nach einem Wandsprung -1 */
   richtung: 1 | -1
   /** Rutscht gerade an einer Wand. */

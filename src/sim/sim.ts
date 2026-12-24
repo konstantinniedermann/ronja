@@ -9,7 +9,18 @@ import {
   SEGEL_TICKS,
   TICK_MS,
 } from './constants'
-import { bewegeObjekte, neueObjekte, sammle, schutzNachSchmusen, stosse, zurueckgesetzt } from './entities'
+import {
+  bewegeObjekte,
+  neueObjekte,
+  neuerFlug,
+  pruefeBlase,
+  rette,
+  sammle,
+  schutzNachSchmusen,
+  stosse,
+  verliereHerz,
+  zurueckgesetzt,
+} from './entities'
 import { abgestuerzt, bewegeRonja } from './player'
 
 /** So lange zeigt Ronja nach einem Treffer den Schreck. */
@@ -52,6 +63,7 @@ export function createSim(level: LevelDef): SimState {
     hintsDone: [],
     kissen: [],
     segelRest: SEGEL_TICKS,
+    gesegelt: false,
     richtung: 1,
     wand: false,
     schub: 1,
@@ -81,6 +93,7 @@ function zumCheckpoint(n: SimState, level: LevelDef): void {
   n.coyote = COYOTE_TICKS
   n.buffer = 0
   n.ownJump = false
+  neuerFlug(n)
   n.hintsDone = n.hintsDone.filter((i) => level.hints[i]!.fromX <= ort.x)
 }
 
@@ -90,10 +103,12 @@ function zeige(n: SimState, anim: PlayerAnim): void {
   p.anim = anim
 }
 
-function laufAnim(n: SimState, wirbelt: boolean, getroffen: boolean): PlayerAnim {
+function laufAnim(n: SimState, wirbelt: boolean, getroffen: boolean, segelt: boolean): PlayerAnim {
   const p = n.player
   if (wirbelt) return 'pirouette'
   if (getroffen || (p.anim === 'treffer' && p.animTick < SCHRECK_TICKS - 1)) return 'treffer'
+  // Nach Landung oder Abprall in diesem Tick ist die Pirouette wieder frei und das Segeln vorbei.
+  if (segelt && n.spinUsed) return 'segeln'
   if (!p.onGround) return p.vy < 0 ? 'sprung' : 'fall'
   return p.vx === 0 ? 'sitz' : 'lauf'
 }
@@ -148,9 +163,8 @@ export function step(s: SimState, level: LevelDef, input: Input): SimState {
 
   n.timeMs += TICK_MS
   n.entities = bewegeObjekte(s.entities, level, s.player.x)
-  bewegeRonja(n, s, level, input, hatGewartet)
+  const segelt = bewegeRonja(n, s, level, input, hatGewartet)
 
-  const wirbelt = n.spinTicks > 0
   const p = n.player
   if (sammle(n, level)) {
     p.vx = 0
@@ -160,23 +174,28 @@ export function step(s: SimState, level: LevelDef, input: Input): SimState {
     n.spinTicks = 0
     n.spinUsed = false
     n.ownJump = false
+    neuerFlug(n)
     n.coyote = COYOTE_TICKS
     n.buffer = 0
     zeige(n, 'schmusen')
     return n
   }
 
-  if (abgestuerzt(p, level)) {
-    n.hearts--
-    n.noHit = false
+  const gestuerzt = abgestuerzt(p, level)
+  if (gestuerzt && !n.blase) {
+    verliereHerz(n)
     n.events.push({ type: 'sturz', x: p.x, y: p.y })
     if (n.hearts > 0) {
       zumCheckpoint(n, level)
+      pruefeBlase(n)
       return n
     }
   } else {
+    // Steigt sie schon, ist sie bereits gerettet und nur noch nicht ganz draussen.
+    if (gestuerzt && p.vy >= 0) rette(n)
+    const wirbelt = n.spinTicks > 0
     const getroffen = stosse(n, s, level, s.player.invulnerable > 0)
-    zeige(n, laufAnim(n, wirbelt, getroffen))
+    zeige(n, laufAnim(n, wirbelt, getroffen, segelt))
     if (s.player.invulnerable > 0) p.invulnerable--
     if (n.spinTicks > 0) n.spinTicks--
   }
@@ -194,6 +213,7 @@ export function step(s: SimState, level: LevelDef, input: Input): SimState {
 export function continueRun(s: SimState, level: LevelDef): SimState {
   const n: SimState = { ...s, hearts: MAX_HEARTS, helped: true, noHit: false, hugTicks: 0, events: [] }
   zumCheckpoint(n, level)
+  pruefeBlase(n)
   return n
 }
 

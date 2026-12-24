@@ -1,6 +1,6 @@
 // Ronjas Bewegung: Springen, Pirouette, Schwerkraft, Gelände. Verändert nur den übergebenen Entwurf.
 import type { EntityState, Input, LevelDef, SimEvent, SimState } from '../shared/types'
-import { fest, kachel, nah, plattformX } from './entities'
+import { beruehrt, fest, kachel, nah, neuerFlug, plattformX } from './entities'
 import {
   BUFFER_TICKS,
   COYOTE_EIS,
@@ -12,11 +12,15 @@ import {
   JUMP_VY,
   MAX_FALL,
   ROWS,
+  SEGEL_FALL,
+  SEGEL_TICKS,
   SIZE,
   SPIN_GRAVITY,
   SPIN_TICKS,
   SPIN_VY,
   TILE,
+  WIND_KRAFT,
+  WIND_STEIGT,
 } from './constants'
 
 type Player = SimState['player']
@@ -162,17 +166,42 @@ function eingabe(
       n.buffer = BUFFER_TICKS
     }
   }
-  if (!input.down && n.ownJump && p.vy >= KAPPEN_AB && p.vy < JUMP_CUT_VY) p.vy = JUMP_CUT_VY
+  // Mit der Rettungsblase geht jeder Sprung auf volle Höhe, sonst hinge an Stufen fest, wer nur kurz tippt.
+  if (!input.down && !n.blase && n.ownJump && p.vy >= KAPPEN_AB && p.vy < JUMP_CUT_VY) p.vy = JUMP_CUT_VY
 }
 
-/** Eingabe → Schwerkraft → Bewegung. `alt` ist der Zustand davor, n.entities ist bereits bewegt. */
+/** Nach der Pirouette trägt die gehaltene Taste. Ersetzt dann die Schwerkraft und liefert true. */
+function segle(n: SimState, level: LevelDef, input: Input): boolean {
+  const p = n.player
+  if (!input.down || !n.spinUsed || n.spinTicks > 0 || p.onGround || !level.kann.includes('segeln'))
+    return false
+  if (n.entities.some((e) => e.kind === 'wind' && beruehrt(p, e))) {
+    n.segelRest = SEGEL_TICKS
+    p.vy =
+      p.vy < WIND_STEIGT
+        ? Math.min(p.vy + FALL, WIND_STEIGT)
+        : Math.max(Math.min(p.vy, SEGEL_FALL) - WIND_KRAFT * DT, WIND_STEIGT)
+  } else {
+    if (p.vy + FALL <= 0 || n.segelRest === 0) return false
+    n.segelRest--
+    p.vy = Math.min(p.vy + FALL, SEGEL_FALL)
+  }
+  if (!n.gesegelt) melde(n, 'segeln')
+  n.gesegelt = true
+  return true
+}
+
+/**
+ * Eingabe → Schwerkraft → Bewegung. Liefert true, wenn Ronja segelt.
+ * `alt` ist der Zustand davor, n.entities ist bereits bewegt.
+ */
 export function bewegeRonja(
   n: SimState,
   alt: SimState,
   level: LevelDef,
   input: Input,
   hatGewartet: boolean,
-): void {
+): boolean {
   const p = n.player
   const warAmBoden = p.onGround
   const plattformen: number[] = []
@@ -192,7 +221,8 @@ export function bewegeRonja(
   }
 
   eingabe(n, level, input, hatGewartet, plattformen)
-  schwerkraft(p, n.spinTicks > 0 ? SPIN_GRAVITY : 1)
+  const segelt = segle(n, level, input)
+  if (!segelt) schwerkraft(p, n.spinTicks > 0 ? SPIN_GRAVITY : 1)
   const u = bewege(p, dx, level, n.entities, plattformen, 0)
 
   if (u !== 'luft') {
@@ -201,11 +231,13 @@ export function bewegeRonja(
     n.spinTicks = 0
     n.spinUsed = false
     n.ownJump = false
+    neuerFlug(n)
     if (!warAmBoden) melde(n, 'landung')
   } else {
     if (!warAmBoden && n.coyote > 0) n.coyote--
     if (!input.pressed && n.buffer > 0) n.buffer--
   }
+  return segelt
 }
 
 /** So tief darf Ronja ins Wasser tauchen, damit die Nachsicht nach der Kante auch am Ufer gilt. */

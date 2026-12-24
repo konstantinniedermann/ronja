@@ -15,16 +15,22 @@ export interface BotZiel {
 }
 
 const ENTSCHEID_TICKS = 4
-/** Meist reicht ein schmaler Strahl; erst wenn er scheitert, rechnet der Bot breiter. */
-const VERSUCHE = [
+/**
+ * Meist reicht ein schmaler Strahl; erst wenn er scheitert, rechnet der Bot breiter. Der Pflichtweg kommt ohne
+ * Segeln aus. Darum sucht er zuerst ohne: Sonst füllen lauter Segelvarianten derselben Stelle den Strahl.
+ */
+const VERSUCHE: readonly Versuch[] = [
   { breite: 24, knochen: 20 },
   { breite: 24, knochen: 0 },
   { breite: 120, knochen: 20 },
+  { breite: 120, knochen: 0, segeln: true },
 ]
 /** Nach Kissen sucht er ohne Blick auf Knochen, denn die locken oft vom Kissen weg. */
-const VERSUCHE_KISSEN = [
+const VERSUCHE_KISSEN: readonly Versuch[] = [
   { breite: 120, knochen: 0 },
+  { breite: 120, knochen: 0, segeln: true },
   { breite: 480, knochen: 0 },
+  { breite: 480, knochen: 0, segeln: true },
 ]
 /** So weit hinter dem Kissen gilt es als verpasst. */
 const VERPASST = 60
@@ -47,6 +53,8 @@ interface Versuch {
   breite: number
   /** So viele px Vorsprung ist ein Knochen wert. */
   knochen: number
+  /** Wege, auf denen Ronja segelt, zulassen. */
+  segeln?: boolean
 }
 interface Knoten {
   /** Wie geplant; bei slack > 0 dazu alle Tipps zu früh und zu spät. */
@@ -88,6 +96,7 @@ function spiele(
   s: SimState,
   level: LevelDef,
   noHit: boolean,
+  segeln: boolean,
   down: boolean,
   vorher: boolean,
   n: number,
@@ -97,18 +106,22 @@ function spiele(
     s = step(s, level, { down, pressed })
     pressed = false
     if (s.status === 'leer' || (noHit && !s.noHit)) return null
-    for (const e of s.events) if (e.type === 'sturz') return null
+    for (const e of s.events) if (e.type === 'sturz' || (e.type === 'segeln' && !segeln)) return null
   }
   return s
 }
 
-function suche(level: LevelDef, goal: BotZiel, { breite, knochen }: Versuch): BotLoesung | null {
+function suche(
+  level: LevelDef,
+  goal: BotZiel,
+  { breite, knochen, segeln = false }: Versuch,
+): BotLoesung | null {
   const { slack, noHit, pillowId } = goal
   // Alle Läufe bekommen dieselben Tasten; wer vorher länger wartet, tippt später.
   const warten = slack > 0 ? [slack, 0, 2 * slack] : [0]
   const kissen = level.entities.findIndex((e) => e.id === pillowId)
   const s0 = anfang(level, goal)
-  const laeufe0 = warten.map((n) => spiele(s0, level, noHit, false, false, n))
+  const laeufe0 = warten.map((n) => spiele(s0, level, noHit, segeln, false, false, n))
   if (laeufe0.includes(null)) return null
 
   const hat = (s: SimState) => kissen < 0 || !s.entities[kissen]!.alive
@@ -127,7 +140,7 @@ function suche(level: LevelDef, goal: BotZiel, { breite, knochen }: Versuch): Bo
   const weiter = (k: Knoten, down: boolean, ticks: number, extra?: readonly number[]): Knoten | null => {
     const laeufe: SimState[] = []
     for (let i = 0; i < k.laeufe.length; i++) {
-      const s = spiele(k.laeufe[i]!, level, noHit, down, k.down, ticks + (extra?.[i] ?? 0))
+      const s = spiele(k.laeufe[i]!, level, noHit, segeln, down, k.down, ticks + (extra?.[i] ?? 0))
       if (!s) return null
       if (kissen >= 0 && !hat(s) && s.player.x > level.entities[kissen]!.x + VERPASST) return null
       laeufe.push(s)
@@ -178,6 +191,8 @@ function suche(level: LevelDef, goal: BotZiel, { breite, knochen }: Versuch): Bo
     z = z * 4096 + Math.round(p.x / 8)
     z = z * 256 + Math.round(p.y / 8) + 100
     z = z * 64 + Math.round(p.vy / 60) + 32
+    // Wer noch segeln oder sich gleich vom Wind tragen lassen kann, ist nicht dort, wo er scheint.
+    if (segeln) z = z * 32 + (s.spinUsed ? Math.ceil(s.segelRest / 4) + (s.spinTicks > 0 ? 16 : 0) : 0)
     return z * 16 + (s.pillows % 4) * 4 + (s.spinUsed ? 2 : 0) + (down ? 1 : 0)
   }
 
@@ -229,6 +244,7 @@ function suche(level: LevelDef, goal: BotZiel, { breite, knochen }: Versuch): Bo
 /** Wie `solve`, dazu jeder Tipp mit seinem Versatz. */
 export function loese(level: LevelDef, goal: BotZiel): BotLoesung | null {
   for (const versuch of goal.pillowId === undefined ? VERSUCHE : VERSUCHE_KISSEN) {
+    if (versuch.segeln && !level.kann.includes('segeln')) continue
     const loesung = suche(level, goal, versuch)
     if (loesung) return loesung
   }

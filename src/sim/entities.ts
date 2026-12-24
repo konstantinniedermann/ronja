@@ -12,6 +12,7 @@ import type {
   TileKind,
 } from '../shared/types'
 import {
+  BLASE_AB,
   BOUNCE_ENEMY_VY,
   BOUNCE_SOFA_VY,
   DT,
@@ -28,6 +29,9 @@ import {
   OFEN_WARNUNG,
   PLATTFORM_TAKT,
   PLATTFORM_WEG,
+  RETTUNG_VY,
+  ROWS,
+  SEGEL_TICKS,
   SIZE,
   TILE,
   TUMBLER_VX,
@@ -164,9 +168,37 @@ function ersetze(n: SimState, i: number, aenderung: Partial<EntityState>): void 
 const trifft = (p: SimState['player'], l: number, r: number, o: number, u: number) =>
   p.x + RB / 2 > l && p.x - RB / 2 < r && p.y > o && p.y - RH < u
 
-const beruehrt = (p: SimState['player'], e: EntityState) => {
+export const beruehrt = (p: SimState['player'], e: EntityState) => {
   const [b, h] = SIZE[e.kind]
   return trifft(p, e.x - b / 2, e.x + b / 2, e.y - h, e.y)
+}
+
+/** Landung, Abprall und Neustart füllen die Segelzeit. */
+export function neuerFlug(n: SimState): void {
+  n.segelRest = SEGEL_TICKS
+  n.gesegelt = false
+}
+
+/** Mit der Rettungsblase kostet nichts mehr ein Herz. */
+export function verliereHerz(n: SimState): void {
+  if (n.blase) return
+  n.hearts--
+  n.patzer++
+  n.noHit = false
+}
+
+/** Nach zu vielen Patzern im selben Abschnitt kommt die Blase, aber nie, solange kein Herz mehr da ist. */
+export function pruefeBlase(n: SimState): void {
+  if (n.blase || n.patzer < BLASE_AB || n.hearts <= 0) return
+  n.blase = true
+  n.helped = true
+  melde(n, 'blase')
+}
+
+/** Nummer eines Kissens von links, ab 0. */
+const kissenNummer = (level: LevelDef, i: number): number => {
+  const { x } = level.entities[i]!
+  return level.entities.filter((e, k) => e.kind === 'kissen' && (e.x < x || (e.x === x && k < i))).length
 }
 
 /**
@@ -182,7 +214,10 @@ export function sammle(n: SimState, level: LevelDef): boolean {
     if (e.kind === 'knochen' || e.kind === 'kissen') {
       if (!beruehrt(p, e)) continue
       if (e.kind === 'knochen') n.bones++
-      else n.pillows++
+      else {
+        n.pillows++
+        n.kissen = [...n.kissen, kissenNummer(level, i)]
+      }
       melde(n, e.kind, e.id)
       ersetze(n, i, { alive: false })
     } else if (e.kind === 'checkpoint' || e.kind === 'ziel') {
@@ -191,6 +226,8 @@ export function sammle(n: SimState, level: LevelDef): boolean {
       if (e.kind === 'checkpoint') {
         n.checkpointId = e.id
         n.hearts = Math.min(MAX_HEARTS, n.hearts + 1)
+        n.patzer = 0
+        n.blase = false
       }
       melde(n, e.kind, e.id)
       ersetze(n, i, { phase: 'aktiv' })
@@ -223,6 +260,23 @@ function pralltAb(n: SimState, level: LevelDef, oben: number, vy: number): void 
   n.spinUsed = false
   n.coyote = 0
   n.buffer = 0
+  neuerFlug(n)
+}
+
+/** Die Rettungsblase federt Ronja aus Abgrund oder Wasser zurück. */
+export function rette(n: SimState): void {
+  melde(n, 'gerettet')
+  // Unter der letzten Zeile gibt es keine Wände: Dort liefe sie unter den Boden und käme nie mehr hoch.
+  n.player.y = Math.min(n.player.y, ROWS * TILE + RH - 1)
+  n.player.vy = RETTUNG_VY
+  n.player.onGround = false
+  n.ownJump = false
+  n.spinUsed = false
+  n.spinTicks = 0
+  n.coyote = 0
+  n.buffer = 0
+  n.chain = 0
+  neuerFlug(n)
 }
 
 /** Geräte und Sofa. Ein k.o. im selben Tick geht einem Treffer vor. Liefert true bei einem Treffer. */
@@ -278,10 +332,10 @@ export function stosse(n: SimState, alt: SimState, level: LevelDef, warUnverwund
     }
   }
   if (!getroffen || ko || warUnverwundbar) return false
-  n.hearts--
-  n.noHit = false
+  verliereHerz(n)
   p.invulnerable = INVULNERABLE_TICKS
   melde(n, 'treffer')
+  pruefeBlase(n)
   return true
 }
 

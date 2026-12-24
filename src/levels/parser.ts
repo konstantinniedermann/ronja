@@ -28,6 +28,7 @@ const OBJEKTE: Readonly<Record<string, EntityKind>> = {
   Z: 'ziel',
   '^': 'sofa',
   M: 'plattform',
+  A: 'wind',
   W: 'waschmaschine',
   T: 'tumbler',
   G: 'geschirrspueler',
