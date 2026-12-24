@@ -26,6 +26,7 @@ import {
   WAND_STUFE,
   WAND_VY,
   WAND_WUERFE,
+  WAND_WUERFE_BLASE,
   WIND_KRAFT,
   WIND_STEIGT,
 } from './constants'
@@ -187,10 +188,8 @@ function springeAb(n: SimState, level: LevelDef, { c, r }: Wand): void {
     p.x = Math.min(p.x, c * TILE - HALB)
     if (r * TILE < p.y - WAND_STUFE) {
       n.richtung = -1
-      if (n.blase) {
-        n.wuerfe = p.x > n.wurfX ? 1 : n.wuerfe + 1
-        n.wurfX = Math.max(n.wurfX, p.x)
-      }
+      n.wuerfe = p.x > n.wurfX ? 1 : n.wuerfe + 1
+      n.wurfX = Math.max(n.wurfX, p.x)
     }
   } else {
     p.x = Math.max(p.x, (c + 1) * TILE + HALB)
@@ -207,9 +206,9 @@ function springeAb(n: SimState, level: LevelDef, { c, r }: Wand): void {
   melde(n, 'wandsprung')
 }
 
-/** Mit der Rettungsblase gibt eine Wand nach, die Ronja schon einige Male zurückgeworfen hat. */
+/** Eine Wand, die Ronja schon einige Male zurückgeworfen hat, gibt nach: Sonst pendelte sie endlos. */
 const gibtNach = (n: SimState) =>
-  n.blase && n.richtung > 0 && n.wuerfe >= WAND_WUERFE && n.player.x <= n.wurfX
+  n.richtung > 0 && n.wuerfe >= (n.blase ? WAND_WUERFE_BLASE : WAND_WUERFE) && n.player.x <= n.wurfX
 
 function eingabe(
   n: SimState,
@@ -221,9 +220,10 @@ function eingabe(
 ): void {
   const p = n.player
   if ((input.pressed || n.buffer > 0) && (p.onGround || n.coyote > 0)) {
+    // Aus dem Stand vor einer Wand wird nicht gekappt, sonst hinge an Stufen fest, wer nur kurz tippt.
+    n.ownJump = !(p.onGround && p.vx === 0 && wandVor(level, p, n.richtung))
     p.vy = JUMP_VY
     p.onGround = false
-    n.ownJump = true
     n.spinUsed = false
     n.spinTicks = 0
     n.coyote = 0
