@@ -69,6 +69,7 @@ ANIMS = {
 LAGE = {"pirouette": (0.0, 0.0), "sitz": (0.0, 0.0), "schmusen": (0.0, 0.0), "fenster": (0.0, 0.095), "wand": (0.0, 0.0), "segeln": (-0.058, 0.0)}
 # Atlasseiten von Ronja: Was dazukommt, erhält eine eigene Seite, damit die früheren Bilder Byte für Byte gleich bleiben
 SEITEN = (("lauf", "sprung", "fall", "pirouette", "sitz", "schmusen", "treffer", "fenster"), ("segeln", "wand"))
+assert sorted(a for s in SEITEN for a in s) == sorted(ANIMS), "SEITEN und ANIMS müssen dieselben Bewegungen enthalten"
 FAMILIE = ("yuki", "gaius", "hera", "ivy", "tschiggi", "ava")
 
 
