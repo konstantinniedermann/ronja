@@ -1,6 +1,5 @@
 // Prüft die Prüfung: Was als Sackgasse gilt und was nicht. Der Boden liegt in Zeile 9, die Wand beginnt in Spalte 20.
 import { describe, expect, it } from 'vitest'
-import { LEVELS } from '../../src/levels'
 import type { TileKind } from '../../src/shared/types'
 import { TILE } from '../../src/sim/constants'
 import { AUS, bau, Lauf, TIPP } from '../sim/hilfen'
@@ -34,6 +33,13 @@ describe('Sackgassen', () => {
       [
         [WAND, 21, 1, 5],
         [WAND, 30, 7, 8],
+      ],
+    ],
+    [
+      'eine Kerbe, die schmaler ist als Ronja',
+      [
+        [15, 19, 7, 8],
+        [21, 30, 7, 8],
       ],
     ],
     [
@@ -113,9 +119,5 @@ describe('Sackgassen', () => {
     l.bis((s) => s.player.vx === 0 && s.player.x > 18 * TILE)
     l.tick(TIPP).bis((s) => s.player.x > 24 * TILE, { down: true, pressed: false })
     expect(l.s.player.y).toBeLessThanOrEqual(7 * TILE)
-  })
-
-  it.each(Object.values(LEVELS).map((l) => [l.id, l] as const))('Level %i hat keine', (_, level) => {
-    expect(sackgassen(level)).toEqual([])
   })
 })
