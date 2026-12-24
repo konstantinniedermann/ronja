@@ -620,6 +620,44 @@ test('Zurück im Kapitelbild führt zur Levelauswahl, und das Bild kommt wieder'
   await expect(page.getByText(KAPITEL[1])).toBeVisible()
 })
 
+test('gesehen ist ein Kapitel erst, wenn das Level beginnt: nicht bei Abbruch oder Ladefehler', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.addInitScript(() => void (window.__traege = true))
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1, kapitel: [] }])
+  const gesehen = async () => (await gespeichert(page)).profile[0].kapitel
+  const bild = page.locator('.schirm:not(.geht) .comic-text')
+  const laeuft = (n: number) =>
+    expect.poll(async () => (await aufrufe(page)).filter((a) => a === 'play 1').length).toBe(n)
+  await zuLevels(page)
+
+  // Abbruch beim Laden
+  await level(page, 1).click()
+  await expect(bild).toHaveText(KAPITEL[1])
+  await knopf(page, 'Weiter').click()
+  await laeuft(1)
+  await knopf(page, 'Zurück').last().click()
+  await expect(page.getByRole('heading', { name: 'Wohin gehts?' })).toBeVisible()
+  expect(await gesehen()).toEqual([])
+
+  // Ladefehler: Das Bild kommt nochmals, beim neuen Versuch aber nicht dazwischen.
+  await level(page, 1).click()
+  await expect(bild).toHaveText(KAPITEL[1])
+  await knopf(page, 'Weiter').click()
+  await laeuft(2)
+  await page.clock.runFor(21_000)
+  await expect(page.getByRole('dialog', { name: 'Das hat nicht geklappt' })).toBeVisible()
+  expect(fehler.splice(0)).toHaveLength(1)
+  expect(await gesehen()).toEqual([])
+  await knopf(page, 'Nochmal versuchen').click()
+  await laeuft(3)
+  await expect(bild).toHaveCount(0)
+  expect(await gesehen()).toEqual([])
+  await page.evaluate(() => window.__attrappe!.lade(1))
+  await expect.poll(gesehen).toEqual([1])
+})
+
 test('nach dem Resultat führt «Weiter» über das Kapitelbild ins nächste Level', async ({ page }) => {
   await mitStand(page, [{ nick: 'Mia', unlocked: 1, kapitel: [1] }])
   await imLevel(page, 1)

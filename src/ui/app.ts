@@ -364,12 +364,16 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   function beginne(id: LevelId) {
     const seite = aktiv().kapitel.includes(id) ? undefined : kapitel(id)
     if (!seite) return void starte(id)
-    const los = () => {
-      const p = aktiv()
-      aendere({ ...p, kapitel: [...p.kapitel, id] })
-      void starte(id)
-    }
-    zeige(geschichte([seite], los, { ueberspringen: true, zurueck: zeigeLevels }), zeigeLevels)
+    zeige(
+      geschichte([seite], () => void starte(id), { ueberspringen: true, zurueck: zeigeLevels }),
+      zeigeLevels,
+    )
+  }
+
+  /** Erst wenn das Level beginnt: Nach Abbruch oder Ladefehler kommt das Bild beim nächsten Start nochmals. */
+  function merkeKapitel(id: LevelId) {
+    const p = aktiv()
+    if (kapitel(id) && !p.kapitel.includes(id)) aendere({ ...p, kapitel: [...p.kapitel, id] })
   }
 
   async function starte(id: LevelId, wiederholt = false) {
@@ -454,6 +458,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     spielknoepfe.replaceChildren()
     if (aktuell === 0) bieteUeberspringenAn()
     imLauf = true
+    merkeKapitel(aktuell)
     audio.music(LEVEL_VORGABEN[aktuell]!.world)
     sichereZurueck()
   }
