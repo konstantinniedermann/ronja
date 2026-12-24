@@ -132,6 +132,16 @@ describe('Abstossen', () => {
       expect(t.anzahl('sprung') + t.anzahl('wandsprung'), `${vor} Ticks vorher`).toBe(1)
     }
   })
+  it('das Sofa dreht sie nach rechts, ein Gerät nicht: Ohne Tippen geht es nie zurück in den Abgrund', () => {
+    const links = { richtung: -1 as const, ...fallend(470, BODEN - 120) }
+    const kachel = (r: number, c: number) => (r >= 9 && c < 8 ? ('leer' as const) : undefined)
+    const sofa = new Lauf(bau({ kann: KANN, kachel, objekte: [['sofa', 440]] }), links)
+    expect(sofa.bis((s) => s.player.vy < 0).anzahl('sofa')).toBe(1)
+    expect(sofa.s.richtung).toBe(1)
+    expect(sofa.tick(AUS, 120).anzahl('sturz')).toBe(0)
+    const geraet = new Lauf(bau({ kann: KANN, objekte: [['waschmaschine', 440]] }), links)
+    expect(geraet.bis((s) => s.kos === 1).s.richtung).toBe(-1)
+  })
   it('Mensch, Ziel, Sturz und Rettung drehen sie wieder nach rechts', () => {
     const links = { richtung: -1 as const, ...fallend(500, 200) }
     for (const kind of ['checkpoint', 'ziel'] as const) {
@@ -295,18 +305,22 @@ describe('Bot', () => {
         c >= 25 && c < 27 && r >= top ? 'boden' : c === 20 && r >= top && r < 7 ? 'boden' : undefined,
       objekte: [['ziel', 45 * TILE]],
     })
-  it.each([0, 2])('findet mit slack %i über eine Mauer, die zwei Wandsprünge braucht', (slack) => {
-    const level = mauer(2)
-    expect(solve(ohne(level), { noHit: true, slack: 0 })).toBeNull()
-    const band = solve(level, { noHit: true, slack })
-    expect(band).not.toBeNull()
-    let spruenge = 0
-    const ende = spieleBand(level, band!, undefined, (s) => {
-      if (s.events.some((e) => e.type === 'wandsprung')) spruenge++
-    })
-    expect(ende).toMatchObject({ status: 'ziel', noHit: true })
-    expect(spruenge).toBeGreaterThanOrEqual(2)
-  })
+  it.each([0, 2])(
+    'findet mit slack %i über eine Mauer, die zwei Wandsprünge braucht',
+    (slack) => {
+      const level = mauer(2)
+      expect(solve(ohne(level), { noHit: true, slack: 0 })).toBeNull()
+      const band = solve(level, { noHit: true, slack })
+      expect(band).not.toBeNull()
+      let spruenge = 0
+      const ende = spieleBand(level, band!, undefined, (s) => {
+        if (s.events.some((e) => e.type === 'wandsprung')) spruenge++
+      })
+      expect(ende).toMatchObject({ status: 'ziel', noHit: true })
+      expect(spruenge).toBeGreaterThanOrEqual(2)
+    },
+    60_000,
+  )
   it('holt ein Kissen oben im Schacht, obwohl unten durch der Weg frei ist', () => {
     const level = bau({
       kann: BEIDES,

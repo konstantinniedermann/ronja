@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { loese, spieleBand } from '../../src/sim/bot'
+import { laufzeit, loese, spieleBand } from '../../src/sim/bot'
 import { TILE } from '../../src/sim/constants'
+import { stromGegenprobe } from '../levels/pruefung'
 import { AUS, BODEN, HALT, Lauf, TIPP, bau, fallend } from './hilfen'
-import type { TileKind } from '../../src/shared/types'
+import { createSim } from '../../src/sim/sim'
+import type { LevelDef, TileKind } from '../../src/shared/types'
 
 /** Grundtempo der Testlevels in px je Tick. */
 const SCHRITT = 240 / 60
@@ -80,6 +82,32 @@ describe('Strömung', () => {
   })
 })
 
+describe('Laufzeit über eine Stufe', () => {
+  /** Zustand am Boden bei x auf Höhe y. */
+  const steht = (level: LevelDef, x: number, y: number, schub: number) =>
+    new Lauf(level, { player: { x, y }, schub }).s
+  const kante = 12 * TILE
+  it('hinauf in die Strömung: Es zählt der Boden, auf dem der vordere Lauf steht', () => {
+    const level = bau({
+      kachel: (r, c) => (c >= 12 && r >= 8 ? (r === 8 ? 'strom_vor' : 'boden') : undefined),
+    })
+    const hinten = steht(level, kante - 30, BODEN, 1)
+    const vorn = steht(level, kante + 30, 8 * TILE, 1.4)
+    // Ein Schritt mit dem eigenen Tempo, der Rest im Strom.
+    expect(laufzeit(level, hinten, vorn)).toBeCloseTo(1 + (60 - SCHRITT) / (SCHRITT * 1.4))
+    expect(laufzeit(level, vorn, hinten)).toBeCloseTo(-1 - (60 - SCHRITT) / (SCHRITT * 1.4))
+  })
+  it('hinunter aus der Strömung: Sie gilt bis zur Kante, danach der untere Boden', () => {
+    const level = bau({
+      kachel: (r, c) => (c < 12 && r >= 8 ? (r === 8 ? 'strom_zurueck' : 'boden') : undefined),
+    })
+    const hinten = steht(level, kante, 8 * TILE, 0.7)
+    const vorn = steht(level, kante + 58, BODEN, 1)
+    const oben = Math.ceil(30 / (SCHRITT * 0.7))
+    expect(laufzeit(level, hinten, vorn)).toBeCloseTo(oben + (58 - oben * SCHRITT * 0.7) / SCHRITT)
+  })
+})
+
 describe('Bot in der Strömung', () => {
   // Strom, dann eine Lücke, die nur mit dem richtigen Tempo passt.
   const mit = (art: TileKind, breite: number) =>
@@ -109,6 +137,10 @@ describe('Bot in der Strömung', () => {
       expect(Math.abs(t.versatz[1]! + slack)).toBeLessThan(1)
       expect(Math.abs(t.versatz[2]! - slack)).toBeLessThan(1)
     }
+    expect(stromGegenprobe(level, loesung.band, createSim(level), slack)).toEqual({
+      abschnitte: 1,
+      fehler: [],
+    })
     // Gegenprobe ohne den Bot: das ganze Band im Strom um ±slack Ticks verschoben.
     const start = { player: { x: 12 * TILE }, schub: art === 'strom_vor' ? 1.4 : 0.7 }
     const abStrom = new Lauf(level, start).s
@@ -118,5 +150,19 @@ describe('Bot in der Strömung', () => {
       const ende = spieleBand(level, [...v, ...Array<boolean>(200).fill(false)], abStrom)
       expect([ende.status, ende.noHit], `Versatz ${n}`).toEqual(['ziel', true])
     }
+  })
+  it('die Gegenprobe der Leveltests findet ein zu knappes Band in jedem Stromabschnitt', () => {
+    // Zwei Ströme, je mit einer Lücke von 8 Kacheln: im Takt knapp zu schaffen.
+    const level = bau({
+      kachel: (r, c) => {
+        const k = c >= 40 ? c - 30 : c
+        return r < 9 ? undefined : k >= 10 && k < 26 ? 'strom_vor' : k >= 26 && k < 34 ? 'leer' : undefined
+      },
+      objekte: [['ziel', 80 * TILE]],
+    })
+    const { band } = loese(level, { noHit: true, slack: 0 })!
+    const { abschnitte, fehler } = stromGegenprobe(level, band, createSim(level), 20)
+    expect(abschnitte).toBe(2)
+    expect(fehler.length).toBeGreaterThanOrEqual(2)
   })
 })
