@@ -63,7 +63,7 @@ function jpg(mitExif: boolean): Buffer {
 
 const SEITE =
   '<!-- https://kommentar.example --><link href="./a.css"><img src="data:image/png;base64,AA">' +
-  '<a href="https://konstantinniedermann.github.io/ronja/">Ronja</a>' +
+  '<a href="https://konstantinniedermann.github.io/ronja-jr/">Ronja</a>' +
   '<script type="module" src="./a.js"></script>'
 
 describe('pages-check', () => {
@@ -73,7 +73,7 @@ describe('pages-check', () => {
       '// import("https://x.example")',
       'const ns=["http://www.w3.org/2000/svg","http://www.w3.org/1999/xhtml","http://www.w3.org/1999/xlink"]',
       'console.log("Phaser / https://phaser.io / ");const g="https://phaser.io/"+v',
-      'const eigen="https://konstantinniedermann.github.io/ronja/"',
+      'const eigen="https://konstantinniedermann.github.io/ronja-jr/"',
       'const muster=/^(?:data:|http:\\/\\/|https:\\/\\/|\\/\\/)/;fetch("./m.json");a.split("/")',
     ].join('\n')
     expect(
@@ -124,11 +124,13 @@ describe('pages-check', () => {
     ['setAttribute', 'a.js', 'a.setAttribute("href","https://x.example")'],
     ['innerHTML', 'a.js', `e.innerHTML='<a href="https://x.example">x</a>'`],
     ['protokollrelative Zeichenkette', 'a.js', 'const u="//x.example/a";fetch(u)'],
+    ['alte Adresse', 'a.js', 'const u="https://konstantinniedermann.github.io/ronja/"'],
+    ['Nachfolger', 'a.js', 'const u="https://konstantinniedermann.github.io/ronja-td/"'],
     ['ähnlicher Host', 'a.js', 'const u="https://konstantinniedermann.github.io.x.example"'],
     ['anderes bei phaser.io', 'a.js', 'fetch("https://phaser.io/x")'],
     ['absoluter Ladepfad', 'a.js', 'load.image("a","/assets/a.webp")'],
     ['JSON', 'm.json', '{"a":["https://x.example/a"]}'],
-    ['Webmanifest', 'm.webmanifest', '{"start_url":"/ronja/"}'],
+    ['Webmanifest', 'm.webmanifest', '{"start_url":"/ronja-jr/"}'],
     ['kaputtes JSON', 'm.json', '{'],
     ['WebP EXIF', 'b.webp', webp('EXIF')],
     ['WebP XMP', 'b.webp', webp('XMP ')],

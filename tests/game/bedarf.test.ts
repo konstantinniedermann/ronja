@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { bedarf, variante, type ManifestTeil } from '../../src/game/bedarf'
+import { bedarf, spriteNamen, variante, type ManifestTeil } from '../../src/game/bedarf'
+import { ausbaulevel } from '../fixtures/ausbau'
 import { minilevel } from '../fixtures/minilevel'
 
 const s = (atlas: string) => ({ atlas, frames: ['a'], fps: 1 })
@@ -79,4 +80,20 @@ test('Variante der Welt geht vor, die Decke kommt nur im letzten Level', () => {
 
 test('leeres Manifest braucht nichts', () => {
   expect(bedarf({}, minilevel)).toEqual({ atlanten: [], bilder: [] })
+})
+
+test('der Schneeball bringt sein Häufchen mit, der Lehrerhund sein Bild, der Aufwind braucht keines', () => {
+  const namen = spriteNamen(ausbaulevel('berge'))
+  expect(namen).toEqual(expect.arrayContaining(['schneeball', 'schneeball_ko', 'hund_ivy', 'hund_tschiggi']))
+  expect(namen).not.toContain('wind')
+  expect(spriteNamen(minilevel)).toEqual(expect.not.arrayContaining(['schneeball_ko', 'hund_ivy']))
+})
+
+test('beide Atlasseiten von Ronja gehören dazu, auch mit Weste', () => {
+  expect(bedarf(manifest, ausbaulevel('garten')).atlanten).toEqual(
+    expect.arrayContaining(['ronja_0.json', 'ronja_1.json']),
+  )
+  expect(bedarf(manifest, ausbaulevel('bach')).atlanten).toEqual(
+    expect.arrayContaining(['weste_0.json', 'weste_1.json']),
+  )
 })
