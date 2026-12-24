@@ -9,10 +9,32 @@ import { HINWEISE } from '../../src/ui/texte'
 
 /** Reichlich, weil GitHub-Rechner und ausgelastete Rechner einige Male langsamer sind. */
 const LANGE = 400_000
-/** Zeile der obersten festen Kachel, ROWS bei einem Abgrund. */
-const oben = (l: LevelDef, c: number) => {
-  for (let r = 0; r < ROWS; r++) if (fest(kachel(l, r, c))) return r
-  return ROWS
+/**
+ * Spalten, in denen Ronja nicht weiterkommt. Verglichen wird der Boden, auf dem sie läuft, nicht die oberste Kachel:
+ * Unter einer hängenden Wand geht sie durch, wenn eine Kachel frei ist. Sonst muss sie auf höchstens 2 Kacheln
+ * hinauf, und davor wie darüber braucht sie Platz für den Sprung. Geprüft wird jeder Boden, auch der auf Dächern.
+ */
+export function sackgassen(level: LevelDef): number[] {
+  const zu = (r: number, c: number) => fest(kachel(level, r, c))
+  const kommtWeiter = (boden: number, c: number) => {
+    let oben = boden
+    while (oben > 0 && zu(oben - 1, c)) oben--
+    if (oben === boden) return true
+    if (boden - oben > 2) return false
+    // Ronja ist breiter als eine Kachel: In eine schmale Kerbe fällt sie nicht, und an der Wand steht sie über zwei Spalten.
+    if (zu(boden - 1, c - 2)) return true
+    for (let r = oben - 1; r < boden - 1; r++) if (zu(r, c - 1) || zu(r, c - 2)) return false
+    return true
+  }
+  const gefunden: number[] = []
+  for (let c = 1; c < level.width; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      if (!zu(r, c - 1) || zu(r - 1, c - 1) || kommtWeiter(r, c)) continue
+      gefunden.push(c)
+      break
+    }
+  }
+  return gefunden
 }
 
 const hatStrom = (l: LevelDef) =>
@@ -121,10 +143,7 @@ export function pruefeLevel(id: LevelId, teil: 'alles' | 'start' | 'abschnitte' 
       })
 
       it('hat keine Sackgassen: Stufen höchstens 2 Kacheln, tiefere Gruben sind Abgrund', () => {
-        for (let c = 1; c < level.width; c++) {
-          const vorher = oben(level, c - 1)
-          if (vorher < ROWS) expect(vorher - oben(level, c), `Spalte ${c}`).toBeLessThanOrEqual(2)
-        }
+        expect(sackgassen(level)).toEqual([])
       })
 
       it('landet nach jedem Sofa auch ohne Tippen sicher', () => {
