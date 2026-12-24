@@ -346,22 +346,18 @@ describe('Bot', () => {
         c >= 25 && c < 27 && r >= top ? 'boden' : c === 20 && r >= top && r < 7 ? 'boden' : undefined,
       objekte: [['ziel', 45 * TILE]],
     })
-  it.each([0, 2])(
-    'findet mit slack %i über eine Mauer, die zwei Wandsprünge braucht',
-    (slack) => {
-      const level = mauer(2)
-      expect(solve(ohne(level), { noHit: true, slack: 0 })).toBeNull()
-      const band = solve(level, { noHit: true, slack })
-      expect(band).not.toBeNull()
-      let spruenge = 0
-      const ende = spieleBand(level, band!, undefined, (s) => {
-        if (s.events.some((e) => e.type === 'wandsprung')) spruenge++
-      })
-      expect(ende).toMatchObject({ status: 'ziel', noHit: true })
-      expect(spruenge).toBeGreaterThanOrEqual(2)
-    },
-    60_000,
-  )
+  it.each([0, 2])('findet mit slack %i über eine Mauer, die zwei Wandsprünge braucht', (slack) => {
+    const level = mauer(2)
+    expect(solve(ohne(level), { noHit: true, slack: 0 })).toBeNull()
+    const band = solve(level, { noHit: true, slack })
+    expect(band).not.toBeNull()
+    let spruenge = 0
+    const ende = spieleBand(level, band!, undefined, (s) => {
+      if (s.events.some((e) => e.type === 'wandsprung')) spruenge++
+    })
+    expect(ende).toMatchObject({ status: 'ziel', noHit: true })
+    expect(spruenge).toBeGreaterThanOrEqual(2)
+  })
   it('holt ein Kissen oben im Schacht, obwohl unten durch der Weg frei ist', () => {
     const level = bau({
       kann: BEIDES,

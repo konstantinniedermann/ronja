@@ -252,7 +252,7 @@ describe('Level 5, hohe Wege', () => {
       expect(pruefeAbbruch(gipfel, weg.zustaende), `Pirouette nach ${spaeter}`).toEqual([])
     }
     expect(geholtMal).toBeGreaterThan(2)
-  }, 30_000)
+  })
 })
 
 describe('Level 5, Verfolgungen', () => {
