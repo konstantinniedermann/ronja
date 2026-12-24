@@ -13,6 +13,7 @@ import {
   bewegeObjekte,
   neueObjekte,
   neuerFlug,
+  nachRechts,
   pruefeBlase,
   rette,
   sammle,
@@ -66,6 +67,9 @@ export function createSim(level: LevelDef): SimState {
     gesegelt: false,
     richtung: 1,
     wand: false,
+    wandRest: 0,
+    wurfX: 0,
+    wuerfe: 0,
     schub: 1,
     patzer: 0,
     blase: false,
@@ -95,6 +99,8 @@ function zumCheckpoint(n: SimState, level: LevelDef): void {
   n.buffer = 0
   n.ownJump = false
   neuerFlug(n)
+  nachRechts(n)
+  n.schub = 1
   n.hintsDone = n.hintsDone.filter((i) => level.hints[i]!.fromX <= ort.x)
 }
 
@@ -110,6 +116,7 @@ function laufAnim(n: SimState, wirbelt: boolean, getroffen: boolean, segelt: boo
   if (getroffen || (p.anim === 'treffer' && p.animTick < SCHRECK_TICKS - 1)) return 'treffer'
   // Nach Landung oder Abprall in diesem Tick ist die Pirouette wieder frei und das Segeln vorbei.
   if (segelt && n.spinUsed) return 'segeln'
+  if (n.wand) return 'wand'
   if (!p.onGround) return p.vy < 0 ? 'sprung' : 'fall'
   return p.vx === 0 ? 'sitz' : 'lauf'
 }
@@ -164,7 +171,7 @@ export function step(s: SimState, level: LevelDef, input: Input): SimState {
 
   n.timeMs += TICK_MS
   if (n.rettungStill > 0) n.rettungStill--
-  n.entities = bewegeObjekte(s.entities, level, s.player.x)
+  n.entities = bewegeObjekte(s.entities, level, s.player.x, n.events)
   const segelt = bewegeRonja(n, s, level, input, hatGewartet)
 
   const p = n.player
@@ -177,6 +184,8 @@ export function step(s: SimState, level: LevelDef, input: Input): SimState {
     n.spinUsed = false
     n.ownJump = false
     neuerFlug(n)
+    nachRechts(n)
+    n.schub = 1
     n.coyote = COYOTE_TICKS
     n.buffer = 0
     zeige(n, 'schmusen')

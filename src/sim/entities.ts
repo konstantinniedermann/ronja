@@ -32,6 +32,10 @@ import {
   RETTUNG_MELDET,
   RETTUNG_VY,
   ROWS,
+  SCHNEEBALL_ABSTAND,
+  SCHNEEBALL_STEIGT,
+  SCHNEEBALL_TEMPO,
+  SCHNEEBALL_WEG,
   SEGEL_TICKS,
   SIZE,
   TILE,
@@ -64,7 +68,8 @@ export function kachel(level: LevelDef, r: number, c: number): TileKind {
   if (c < 0 || c >= level.width) return 'boden'
   return level.tiles[r]?.[c] ?? 'leer'
 }
-export const fest = (k: TileKind) => k === 'boden' || k === 'eis'
+export const fest = (k: TileKind) =>
+  k === 'boden' || k === 'eis' || k === 'strom_vor' || k === 'strom_zurueck'
 
 export const nah = (e: { x: number }, x: number, abstand: number) => Math.abs(e.x - x) < abstand
 
@@ -105,6 +110,34 @@ function rollt(e: EntityState, level: LevelDef): EntityState {
   return e.vx === 0 ? e : { ...e, vx: 0 }
 }
 
+/** Oberkante des Bodens in Spalte c für etwas, das auf Höhe y rollt; unendlich, wo keiner ist. */
+function bodenOben(level: LevelDef, c: number, y: number): number {
+  let r = Math.ceil(y / TILE)
+  if (fest(kachel(level, r - 1, c))) {
+    for (r--; fest(kachel(level, r - 1, c)) && r > 0;) r--
+    return r * TILE
+  }
+  for (; r < ROWS; r++) {
+    const k = kachel(level, r, c)
+    if (k === 'wasser') return Infinity
+    if (fest(k) || k === 'einweg') return r * TILE
+  }
+  return Infinity
+}
+
+/** Rollt Ronja nach, auf dem höchsten Boden unter seiner Breite; wo keiner ist, geradeaus. */
+function verfolgt(e: EntityState, def: EntityDef, level: LevelDef): EntityState {
+  const vx = level.speed * SCHNEEBALL_TEMPO
+  const x = e.x + vx * DT
+  const halb = SIZE.schneeball[0] / 2
+  let ziel = Infinity
+  for (let c = Math.floor((x - halb) / TILE), ende = Math.ceil((x + halb) / TILE); c < ende; c++)
+    ziel = Math.min(ziel, bodenOben(level, c, e.y))
+  if (ziel === Infinity) ziel = e.y
+  const y = e.y + Math.max(-SCHNEEBALL_STEIGT, Math.min(SCHNEEBALL_STEIGT, ziel - e.y))
+  return { ...e, x, y, vx, timer: e.timer + 1, phase: 'aktiv', alive: x - def.x < SCHNEEBALL_WEG }
+}
+
 function bewegt(e: EntityState, def: EntityDef, level: LevelDef, ronjaX: number): EntityState {
   switch (e.kind) {
     case 'waschmaschine': {
@@ -132,20 +165,31 @@ function bewegt(e: EntityState, def: EntityDef, level: LevelDef, ronjaX: number)
       const x = plattformX(def, timer)
       return { ...e, timer, x, vx: (x - e.x) * HZ }
     }
+    case 'schneeball':
+      return e.phase === 'aktiv' || ronjaX >= e.x + SCHNEEBALL_ABSTAND ? verfolgt(e, def, level) : e
     default:
       return e
   }
 }
 
-/** Bewegt alles in Reichweite; Unverändertes bleibt dasselbe Objekt. */
-export function bewegeObjekte(alt: EntityState[], level: LevelDef, ronjaX: number): EntityState[] {
+/** Bewegt alles in Reichweite; Unverändertes bleibt dasselbe Objekt. Ein Schneeball meldet, dass er losrollt. */
+export function bewegeObjekte(
+  alt: EntityState[],
+  level: LevelDef,
+  ronjaX: number,
+  events: SimEvent[],
+): EntityState[] {
   let neu: EntityState[] | null = null
   for (let i = 0; i < alt.length; i++) {
     const e = alt[i]!
     const dx = e.x - ronjaX
-    if (!e.alive || dx > AKTIV_VORNE || dx < -AKTIV_HINTEN) continue
+    if (!e.alive || dx > AKTIV_VORNE) continue
+    const rollt = e.kind === 'schneeball' && e.phase === 'aktiv'
+    if (dx < -AKTIV_HINTEN && !rollt) continue
     const b = bewegt(e, level.entities[i]!, level, ronjaX)
-    if (b !== e) (neu ??= alt.slice())[i] = b
+    if (b === e) continue
+    ;(neu ??= alt.slice())[i] = b
+    if (e.kind === 'schneeball' && !rollt) events.push({ type: 'schneeball', x: e.x, y: e.y, id: e.id })
   }
   return neu ?? alt
 }
@@ -178,6 +222,13 @@ export const beruehrt = (p: SimState['player'], e: EntityState) => {
 export function neuerFlug(n: SimState): void {
   n.segelRest = SEGEL_TICKS
   n.gesegelt = false
+}
+
+/** Landung, Mensch und Neustart: Ronja läuft wieder nach rechts und ist von der Wand weg. */
+export function nachRechts(n: SimState): void {
+  n.richtung = 1
+  n.wand = false
+  n.wandRest = 0
 }
 
 /** Mit der Rettungsblase kostet nichts mehr ein Herz. */
@@ -261,6 +312,8 @@ function pralltAb(n: SimState, level: LevelDef, oben: number, vy: number): void 
   n.spinUsed = false
   n.coyote = 0
   n.buffer = 0
+  n.wand = false
+  n.wandRest = 0
   neuerFlug(n)
 }
 
@@ -281,6 +334,7 @@ export function rette(n: SimState): void {
   n.buffer = 0
   n.chain = 0
   neuerFlug(n)
+  nachRechts(n)
 }
 
 /** Geräte und Sofa. Ein k.o. im selben Tick geht einem Treffer vor. Liefert true bei einem Treffer. */
@@ -304,6 +358,14 @@ export function stosse(n: SimState, alt: SimState, level: LevelDef, warUnverwund
         pralltAb(n, level, oben, BOUNCE_SOFA_VY)
         n.spinTicks = 0
         melde(n, 'sofa', e.id)
+      }
+      continue
+    }
+    if (e.kind === 'schneeball') {
+      // Nichts besiegt ihn. Er zerplatzt bei jeder Berührung, damit er nie zweimal trifft.
+      if (e.phase === 'aktiv' && beruehrt(vorher, e)) {
+        ersetze(n, i, { alive: false, vx: 0 })
+        getroffen = true
       }
       continue
     }

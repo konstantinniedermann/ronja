@@ -124,6 +124,11 @@ export interface SimState {
   richtung: 1 | -1
   /** Rutscht gerade an einer Wand. */
   wand: boolean
+  /** So viele Ticks lang geht der Wandsprung noch, nachdem Ronja unten von der Wand gerutscht ist. */
+  wandRest: number
+  /** Mit Rettungsblase: weiteste Wand, die sie nach links zurückwarf, und wie oft seither. */
+  wurfX: number
+  wuerfe: number
   /** Tempofaktor aus der Strömung, sonst 1 */
   schub: number
   /** Verlorene Herzen seit dem letzten Menschen */

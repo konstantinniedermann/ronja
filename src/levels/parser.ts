@@ -20,6 +20,8 @@ const KACHELN: Readonly<Record<string, TileKind>> = {
   '=': 'einweg',
   '~': 'wasser',
   I: 'eis',
+  '>': 'strom_vor',
+  '<': 'strom_zurueck',
 }
 const OBJEKTE: Readonly<Record<string, EntityKind>> = {
   o: 'knochen',
@@ -33,6 +35,7 @@ const OBJEKTE: Readonly<Record<string, EntityKind>> = {
   T: 'tumbler',
   G: 'geschirrspueler',
   B: 'backofen',
+  R: 'schneeball',
 }
 
 /**

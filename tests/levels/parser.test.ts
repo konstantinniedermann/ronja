@@ -41,6 +41,11 @@ describe('parseLevel', () => {
     expect(l.entities[0]).toEqual({ id: 0, kind: 'wind', x: 72, y: 528 })
     expect(l.tiles[10]![1]).toBe('leer')
   })
+  it('kennt Strömung und Schneeball', () => {
+    const l = parseLevel({ id: 3 }, [abschnitt(5, ['SR..Z', '>><<#'])])
+    expect(l.tiles[10]).toEqual(['strom_vor', 'strom_vor', 'strom_zurueck', 'strom_zurueck', 'boden'])
+    expect(l.entities[0]).toEqual({ id: 0, kind: 'schneeball', x: 72, y: 480 })
+  })
   it('hängt Abschnitte aneinander, mit eindeutigen ids und Hinweisen je Abschnitt', () => {
     const l = parseLevel(
       { id: 0, hints: [{ abschnitt: 1, spalte: 2.5, textKey: 'tippen', waitForTap: true }] },
