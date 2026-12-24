@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { computeScore, parTimeMs, punkteTeile, stars } from '../../src/shared/score'
+import { alleKissen, computeScore, parTimeMs, punkteTeile, stars } from '../../src/shared/score'
 import type { RunResult } from '../../src/shared/types'
 import { minilevel } from '../fixtures/minilevel'
 
@@ -50,6 +50,15 @@ it('mit Hilfe gibt es keinen Herzbonus, die Zeit zählt nie negativ', () => {
 })
 it('Sterne: Ziel, fehlerfrei, alle Kissen', () => {
   expect(stars(lauf)).toEqual({ ziel: true, fehlerfrei: true, kissen: true })
-  expect(stars({ ...lauf, pillows: 2 }).kissen).toBe(false)
+  expect(stars({ ...lauf, pillows: 2, kissen: [0, 2] }).kissen).toBe(false)
   expect(stars({ ...lauf, helped: true }).fehlerfrei).toBe(false)
+})
+it('der Kissen-Stern zählt alle Läufe zusammen, doppelte nur einmal', () => {
+  const zwei = { ...lauf, pillows: 2, kissen: [2, 0] }
+  expect(alleKissen(zwei, [2])).toEqual([0, 2])
+  expect(stars(zwei, [0, 2]).kissen).toBe(false)
+  expect(alleKissen(zwei, [1])).toEqual([0, 1, 2])
+  expect(stars(zwei, [1]).kissen).toBe(true)
+  // Punkte gibt es nur für diesen Lauf.
+  expect(punkteTeile(zwei, level).kissen).toBe(500)
 })

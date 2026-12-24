@@ -1,6 +1,6 @@
 // Gerenderte Grafik für die Menüs.
 import { ORDNER, hole, holeManifest, mehrmals } from '../shared/lader'
-import type { Manifest, WorldId } from '../shared/types'
+import type { LevelId, Manifest, WorldId } from '../shared/types'
 
 export const wenigBewegung = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -59,6 +59,13 @@ function ladeBild(pfad: string): Promise<HTMLImageElement> {
   })
 }
 
+/** Scheitert auch, wenn das Manifest das Bild nicht nennt. */
+async function holeBild(waehle: (m: Teilmanifest) => string | undefined): Promise<HTMLImageElement> {
+  const pfad = waehle(await ladeManifest())
+  if (!pfad) throw new Error('nicht im Manifest')
+  return ladeBild(pfad)
+}
+
 /** Lädt Symbole und Ortsbilder vor, damit sie beim Bildschirmwechsel sofort stehen. Mehrfach aufrufbar. */
 export async function ladeVor(): Promise<void> {
   const { ui, orte } = await ladeManifest()
@@ -79,13 +86,8 @@ export const symbolBild = (name: string): string | undefined => bereit.get(name)
 function bild(klasse: string, waehle: (m: Teilmanifest) => string | undefined): HTMLDivElement {
   const el = document.createElement('div')
   el.className = `bild ${klasse}`
-  void ladeManifest()
-    .then((m) => {
-      const pfad = waehle(m)
-      return pfad ? ladeBild(pfad) : undefined
-    })
+  holeBild(waehle)
     .then((geladen) => {
-      if (!geladen) return
       geladen.alt = ''
       el.append(geladen)
     })
@@ -97,9 +99,7 @@ function bild(klasse: string, waehle: (m: Teilmanifest) => string | undefined): 
 export function titelBild(ersatz: () => Node): HTMLDivElement {
   const el = document.createElement('div')
   el.className = 'buehne'
-  void mitFrist(
-    ladeManifest().then((m) => (m.titel ? ladeBild(m.titel) : Promise.reject(new Error('kein Titelbild')))),
-  ).then(
+  mitFrist(holeBild((m) => m.titel)).then(
     (geladen) => {
       geladen.alt = ''
       el.classList.add('gerendert', 'steht')
@@ -117,9 +117,7 @@ export function titelBild(ersatz: () => Node): HTMLDivElement {
 export function kartenBild(ersatz: () => Node): HTMLDivElement {
   const el = document.createElement('div')
   el.className = 'landschaft'
-  mitFrist(
-    ladeManifest().then((m) => (m.karte ? ladeBild(m.karte) : Promise.reject(new Error('keine Karte')))),
-  ).then(
+  mitFrist(holeBild((m) => m.karte)).then(
     (geladen) => {
       geladen.alt = ''
       el.append(geladen)
@@ -143,16 +141,24 @@ export function ortBild(welt: WorldId): HTMLDivElement {
   return el
 }
 
-/** Bild `nr` der Geschichte; das nächste lädt schon im Hintergrund. */
-export function geschichtsBild(nr: number): HTMLDivElement {
-  void ladeManifest()
-    .then(async (m) => {
-      const naechstes = m.story?.[nr + 1]
-      if (naechstes) await ladeBild(naechstes)
-    })
-    .catch(() => {})
-  return bild('comic-bild', (m) => m.story?.[nr])
+/** Bild `nr` der Geschichte. */
+export const geschichtsBild = (nr: number) => bild('comic-bild', (m) => m.story?.[nr])
+export const ladeGeschichtsBild = (nr: number) => holeBild((m) => m.story?.[nr])
+
+/** Bild vor dem ersten Start eines Levels. Fehlt es, kommt `ersatz`. */
+export function kapitelBild(id: LevelId, ersatz: () => Node): HTMLDivElement {
+  const el = document.createElement('div')
+  el.className = 'bild comic-bild'
+  mitFrist(ladeKapitelBild(id)).then(
+    (geladen) => {
+      geladen.alt = ''
+      el.append(geladen)
+    },
+    () => el.append(ersatz()),
+  )
+  return el
 }
+export const ladeKapitelBild = (id: LevelId) => holeBild((m) => m.kapitel?.[id])
 
 const schlussFolge: Wahl = (m) =>
   m.schlussGrund && m.schluss ? { ...m.schluss, atlas: [m.schluss.atlas], loop: true } : undefined

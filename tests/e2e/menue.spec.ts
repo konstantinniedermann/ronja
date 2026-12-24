@@ -18,17 +18,24 @@ interface P {
   nick: string
   unlocked: number
   best?: Record<number, number>
+  /** Ohne Angabe sind alle Kapitelbilder schon gesehen. */
+  kapitel?: number[]
+  kissen?: Record<number, number[]>
 }
 /** Spielstand vor dem ersten Laden setzen; ein späteres Neuladen behält den neuen Stand. */
 async function mitStand(page: Page, profile: P[], mehr: object = {}) {
   const stand = {
     version: 1,
     aktiv: 0,
-    sound: true,
+    musik: true,
+    geraeusche: true,
     storySeen: true,
     profile: profile.map((p) => ({
       nick: p.nick,
       unlocked: p.unlocked,
+      wertung: 2,
+      kapitel: p.kapitel ?? [1, 2, 3, 4, 5],
+      kissen: p.kissen,
       stars: Object.fromEntries(Object.keys(p.best ?? {}).map((id) => [id, [true, false, true]])),
       best: Object.fromEntries(Object.entries(p.best ?? {}).map(([id, score]) => [id, { score, at: 1 }])),
     })),
@@ -128,6 +135,8 @@ test('fehlen Geschichts- und Ortsbilder ganz, bleibt alles bedienbar', async ({ 
   await gestartet(page, 0)
   await knopf(page, 'Überspringen').click()
   await level(page, 1).click()
+  await expect(page.getByText('Im Garten wartet Hera')).toBeVisible()
+  await knopf(page, 'Weiter').click()
   await gestartet(page, 1)
   // Nur die gescheiterten Anfragen, kein Fehler im Programm.
   expect(fehler.filter((f) => !/load resource|access control|Blocked by/i.test(f))).toEqual([])
@@ -444,13 +453,18 @@ for (const da of [true, false])
     }
   })
 
-test('Pause, Ton und «Nochmal!» steuern das Spiel', async ({ page }) => {
+test('Pause, Musik, Geräusche und «Nochmal!» steuern das Spiel', async ({ page }) => {
   await mitStand(page, [{ nick: 'Mia', unlocked: 1 }])
   await imLevel(page, 1)
   await page.evaluate(() => window.__attrappe!.cb.onPause('app'))
-  await knopf(page, 'Ton ist an').click()
-  await expect(knopf(page, 'Ton ist aus')).toBeVisible()
-  expect((await gespeichert(page)).sound).toBe(false)
+  await knopf(page, 'Musik ist an').click()
+  await expect(knopf(page, 'Musik ist aus')).toBeVisible()
+  await expect(knopf(page, 'Geräusche sind an')).toBeVisible()
+  expect(await gespeichert(page)).toMatchObject({ musik: false, geraeusche: true })
+  await knopf(page, 'Geräusche sind an').click()
+  await knopf(page, 'Musik ist aus').click()
+  await expect(knopf(page, 'Geräusche sind aus')).toBeVisible()
+  expect(await gespeichert(page)).toMatchObject({ musik: true, geraeusche: false })
   await knopf(page, 'Weiterspielen').click()
   expect((await aufrufe(page)).at(-1)).toBe('resume')
 
@@ -524,16 +538,268 @@ test('zwei offene Tabs überschreiben sich den Spielstand nicht', async ({ page,
   // Der Lauf gehört Mia, auch wenn im anderen Tab inzwischen Tom spielt.
   await beende(page, { level: 1 })
   await expect(page.locator('.summe-zahl')).toHaveText(/^2\D?406$/)
-  await knopf(zweite, 'Ton ist an').click()
-  await expect(knopf(zweite, 'Ton ist aus')).toBeVisible()
+  await knopf(zweite, 'Musik ist an').click()
+  await expect(knopf(zweite, 'Musik ist aus')).toBeVisible()
 
   const s = await gespeichert(page)
-  expect(s.sound).toBe(false)
+  expect([s.musik, s.geraeusche]).toEqual([false, true])
   expect(s.profile.map((p: P) => [p.nick, p.unlocked])).toEqual([
     ['Mia', 2],
     ['Tom', 1],
   ])
   expect(s.profile[0].best[1].score).toBe(2406)
+})
+
+// --- Kapitelbilder, Kissen, alter Spielstand -------------------------------------------------------
+const KAPITEL = {
+  1: 'Im Garten wartet Hera: «Halt die Ohren in den Wind, dann segelst du!»',
+  2: 'Im Wald kennt Gaius den Aufwind: «Er trägt dich hoch hinaus!»',
+  3: 'Platsch! Yuki bringt die Schwimmweste: «Lauf mit der Strömung!»',
+  4: 'Über die Dächer! Tschiggi zeigt, wie man von Wand zu Wand springt.',
+  5: 'Fast eingeholt! Ivy ruft: «Lauf, der Schneeball kommt!»',
+}
+/** Lässt das Manifest für jedes Level ein Kapitelbild nennen, oder gar keines. */
+async function mitKapiteln(page: Page, kapitel: Record<number, string> | undefined) {
+  await page.route('**/assets/manifest.json', async (r) => {
+    const m = await (await r.fetch()).json()
+    await r.fulfill({ json: { ...m, kapitel } })
+  })
+}
+const kapitelbild = (page: Page) => page.locator('.schirm:not(.geht) .comic-bild')
+
+test('vor dem ersten Start jedes Levels kommt einmal sein Kapitelbild, dann lädt das Level', async ({
+  page,
+}) => {
+  await mitKapiteln(page, { 1: 'geschichte/2.webp' })
+  await mitStand(page, [
+    { nick: 'Mia', unlocked: 5, kapitel: [] },
+    { nick: 'Tom', unlocked: 1, kapitel: [] },
+  ])
+  await zuLevels(page)
+  for (const [nr, text] of Object.entries(KAPITEL)) {
+    await level(page, Number(nr)).click()
+    await expect(page.getByText(text)).toBeVisible()
+    expect(await aufrufe(page)).not.toContain(`play ${nr}`)
+    await (
+      nr === '2' ? knopf(page, 'Überspringen') : nr === '3' ? kapitelbild(page) : knopf(page, 'Weiter')
+    ).click()
+    await gestartet(page, Number(nr))
+    await page.keyboard.press('Escape')
+    await knopf(page, 'Levelauswahl').click()
+  }
+  expect((await gespeichert(page)).profile[0].kapitel).toEqual([1, 2, 3, 4, 5])
+  // Beim zweiten Mal geht es direkt los.
+  await level(page, 4).click()
+  await expect.poll(async () => (await aufrufe(page)).filter((a) => a === 'play 4').length).toBe(2)
+  await expect(page.locator('.geschichte')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await knopf(page, 'Levelauswahl').click()
+  // Tom hat noch keines gesehen.
+  await knopf(page, /Spieler wechseln/).click()
+  await page.getByRole('button', { name: /^Tom/ }).click()
+  await level(page, 1).click()
+  await expect(page.getByText(KAPITEL[1])).toBeVisible()
+})
+
+test('Zurück im Kapitelbild führt zur Levelauswahl, und das Bild kommt wieder', async ({ page }) => {
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1, kapitel: [] }])
+  await zuLevels(page)
+  for (const zurueck of [
+    () => knopf(page, 'Zurück').last().click(),
+    () => page.goBack(),
+    () => page.keyboard.press('Escape'),
+  ]) {
+    await level(page, 1).click()
+    await expect(page.getByText(KAPITEL[1])).toBeVisible()
+    await zurueck()
+    await expect(page.getByRole('heading', { name: 'Wohin gehts?' })).toBeVisible()
+    await expect(page.locator('.geht')).toHaveCount(0)
+  }
+  expect((await aufrufe(page)).filter((a) => a.startsWith('play'))).toEqual([])
+  await level(page, 1).click()
+  await expect(page.getByText(KAPITEL[1])).toBeVisible()
+})
+
+test('gesehen ist ein Kapitel erst, wenn das Level beginnt: nicht bei Abbruch oder Ladefehler', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.addInitScript(() => void (window.__traege = true))
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1, kapitel: [] }])
+  const gesehen = async () => (await gespeichert(page)).profile[0].kapitel
+  const bild = page.locator('.schirm:not(.geht) .comic-text')
+  const laeuft = (n: number) =>
+    expect.poll(async () => (await aufrufe(page)).filter((a) => a === 'play 1').length).toBe(n)
+  await zuLevels(page)
+
+  // Abbruch beim Laden
+  await level(page, 1).click()
+  await expect(bild).toHaveText(KAPITEL[1])
+  await knopf(page, 'Weiter').click()
+  await laeuft(1)
+  await knopf(page, 'Zurück').last().click()
+  await expect(page.getByRole('heading', { name: 'Wohin gehts?' })).toBeVisible()
+  expect(await gesehen()).toEqual([])
+
+  // Ladefehler: Das Bild kommt nochmals, beim neuen Versuch aber nicht dazwischen.
+  await level(page, 1).click()
+  await expect(bild).toHaveText(KAPITEL[1])
+  await knopf(page, 'Weiter').click()
+  await laeuft(2)
+  await page.clock.runFor(21_000)
+  await expect(page.getByRole('dialog', { name: 'Das hat nicht geklappt' })).toBeVisible()
+  expect(fehler.splice(0)).toHaveLength(1)
+  expect(await gesehen()).toEqual([])
+  await knopf(page, 'Nochmal versuchen').click()
+  await laeuft(3)
+  await expect(bild).toHaveCount(0)
+  expect(await gesehen()).toEqual([])
+  await page.evaluate(() => window.__attrappe!.lade(1))
+  await expect.poll(gesehen).toEqual([1])
+})
+
+test('nach dem Resultat führt «Weiter» über das Kapitelbild ins nächste Level', async ({ page }) => {
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1, kapitel: [1] }])
+  await imLevel(page, 1)
+  await beende(page, { level: 1 })
+  await knopf(page, 'Weiter').click()
+  await expect(page.getByText(KAPITEL[2])).toBeVisible()
+  await knopf(page, 'Weiter').last().click()
+  await gestartet(page, 2)
+})
+
+for (const [wie, kapitel] of [
+  ['aus dem Manifest', { 1: 'geschichte/2.webp' }],
+  ['als Ortsbild, wenn das Manifest keines nennt', undefined],
+  ['als Ortsbild, wenn die Datei fehlt', { 1: 'geschichte/fehlt.webp' }],
+] as const)
+  test(`Kapitelbild ${wie}`, async ({ page }) => {
+    await mitKapiteln(page, kapitel)
+    await page.route('**/geschichte/fehlt.webp', (r) => r.abort())
+    await mitStand(page, [{ nick: 'Mia', unlocked: 1, kapitel: [] }])
+    await zuLevels(page)
+    await level(page, 1).click()
+    const erwartet = wie === 'aus dem Manifest' ? /geschichte\/2\.webp/ : /orte\/garten\.webp/
+    const bild = kapitelbild(page).locator('img')
+    await expect(bild).toHaveAttribute('src', erwartet, { timeout: 15_000 })
+    await expect(bild).toHaveCount(1)
+    expect(await bild.evaluate((b: HTMLImageElement) => b.naturalWidth)).toBeGreaterThan(0)
+    if (wie.includes('fehlt')) fehler.length = 0 // die absichtlich fehlende Datei
+  })
+
+test('hängt das Kapitelbild, kommt nach acht Sekunden das Ortsbild', async ({ page }) => {
+  await page.clock.install()
+  await mitKapiteln(page, { 1: 'geschichte/haengt.webp' })
+  await page.route('**/geschichte/haengt.webp', () => {})
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1, kapitel: [] }])
+  await page.goto('./?test')
+  await page.clock.runFor(1000)
+  await knopf(page, 'Spielen').click()
+  await page.clock.runFor(1000)
+  await level(page, 1).click()
+  await expect(page.getByText(KAPITEL[1])).toBeVisible()
+  await page.clock.runFor(6000)
+  await expect(kapitelbild(page).locator('img')).toHaveCount(0)
+  await page.clock.runFor(3000)
+  await expect(kapitelbild(page).locator('img')).toHaveAttribute('src', /orte\/garten/)
+})
+
+test('«Geschichte» zeigt den Anfang, gesehene Kapitel und nach Level 5 den Schluss', async ({ page }) => {
+  await mitStand(page, [
+    { nick: 'Mia', unlocked: 5, kapitel: [1, 2, 4], best: { 5: 100 } },
+    { nick: 'Tom', unlocked: 2, kapitel: [1] },
+  ])
+  const texte = async () => {
+    const gesehen: string[] = []
+    await knopf(page, 'Geschichte').click()
+    const text = page.locator('.schirm:not(.geht) .comic-text')
+    for (;;) {
+      await expect(text).not.toHaveText(gesehen.at(-1) ?? '')
+      gesehen.push((await text.textContent())!)
+      const [nr, von] = (await page.locator('.comic-punkte').last().getAttribute('aria-label'))!.match(
+        /\d+/g,
+      )!
+      await knopf(page, 'Weiter').last().click()
+      if (nr === von) return gesehen.slice(3)
+    }
+  }
+  await page.goto('./?test')
+  expect(await texte()).toEqual([
+    KAPITEL[1],
+    KAPITEL[2],
+    KAPITEL[4],
+    'Die Decke ist zurück, und die ganze Familie feiert mit!',
+  ])
+  await knopf(page, 'Spielen').click()
+  await knopf(page, /Spieler wechseln/).click()
+  await page.getByRole('button', { name: /^Tom/ }).click()
+  await expect(knopf(page, 'Tom, Spieler wechseln')).toBeVisible()
+  await expect(page.locator('.geht')).toHaveCount(0)
+  await knopf(page, 'Zurück').click()
+  expect(await texte()).toEqual([KAPITEL[1]])
+})
+
+test('gefundene Kissen gehen ans Spiel, und der Stern zählt alle Läufe zusammen', async ({ page }) => {
+  await mitStand(page, [{ nick: 'Mia', unlocked: 1, kissen: { 1: [1] } }])
+  await imLevel(page, 1)
+  await beende(page, { level: 1, pillows: 1, kissen: [2] })
+  await expect(page.getByText('2 von 3 Kissen gefunden')).toBeVisible()
+  await expect(page.locator('.ergebnis-stern.geholt')).toHaveCount(2)
+  await knopf(page, 'Nochmal').click()
+  await expect.poll(async () => (await aufrufe(page)).filter((a) => a === 'play 1').length).toBe(2)
+  expect(await page.evaluate(() => window.__attrappe!.gefunden)).toEqual([[1], [1, 2]])
+  await expect(page.locator('.schirm')).toHaveCount(0)
+  await beende(page, { level: 1, pillows: 1, kissen: [0] })
+  await expect(page.getByText('Alle Kissen')).toBeVisible()
+  await expect(page.locator('.ergebnis-stern.geholt')).toHaveCount(3)
+  const [mia] = (await gespeichert(page)).profile
+  expect([mia.kissen[1], mia.stars[1]]).toEqual([
+    [0, 1, 2],
+    [true, true, true],
+  ])
+})
+
+test('ein Spielstand der ersten Fassung behält Sterne, Levels und Ton; die Bestenliste beginnt neu', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('ronja')) return
+    const alt = {
+      version: 1,
+      profile: [
+        {
+          nick: 'Mia',
+          unlocked: 3,
+          stars: { 0: [true, true, true], 1: [true, true, true], 2: [true, false, false] },
+          best: { 1: { score: 2406, at: 1 }, 2: { score: 1500, at: 2 } },
+        },
+      ],
+      aktiv: 0,
+      sound: false,
+      storySeen: true,
+    }
+    localStorage.setItem('ronja', JSON.stringify(alt))
+  })
+  await page.goto('./?test')
+  await expect(knopf(page, 'Musik ist aus')).toBeVisible()
+  await expect(knopf(page, 'Geräusche sind aus')).toBeVisible()
+  await knopf(page, 'Bestenliste').click()
+  await expect(page.getByText('Hier ist noch Platz')).toBeVisible()
+  await knopf(page, 'Zurück').click()
+  await knopf(page, 'Spielen').click()
+  await expect(level(page, 1)).toHaveAccessibleName(/3 von 3 Sternen/)
+  await expect(level(page, 2)).toHaveAccessibleName(/1 von 3 Sternen/)
+  await expect(level(page, 3)).toHaveAccessibleName(/0 von 3 Sternen/)
+  await level(page, 1).click()
+  await knopf(page, 'Weiter').click()
+  await gestartet(page, 1)
+  expect(await page.evaluate(() => window.__attrappe!.gefunden)).toEqual([[0, 1, 2]])
+  await beende(page, { level: 1, pillows: 0, kissen: [], bones: 0 })
+  await expect(page.getByText('Neuer Bestwert!')).toBeVisible()
+  const [mia] = (await gespeichert(page)).profile
+  expect(mia.stars[1]).toEqual([true, true, true])
+  expect(mia.bestAlt).toEqual({ 1: { score: 2406, at: 1 }, 2: { score: 1500, at: 2 } })
+  expect(Object.keys(mia.best)).toEqual(['1'])
 })
 
 // --- Laden ---------------------------------------------------------------------------------------
@@ -701,7 +967,7 @@ async function pruefeTippflaechen(page: Page, wo: string) {
       .map((el) => `${el.textContent}: ragt aus der Tafel`)
     if (ueberlauf.length) return ueberlauf
     return [...oben.querySelectorAll<HTMLElement>('button, input')].flatMap((el) => {
-      if (el.closest('[inert]')) return []
+      if (el.closest('[inert]') || !el.checkVisibility()) return []
       const r = el.getBoundingClientRect()
       const name = el.ariaLabel || el.textContent || el.id
       const drin = r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
@@ -722,14 +988,16 @@ for (const [width, height] of [
   test(`Tippflächen auf ${width} × ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await mitStand(page, [
-      { nick: '', unlocked: 5, best: { 1: 2000, 2: 1500 } },
+      { nick: '', unlocked: 5, best: { 1: 2000, 2: 1500, 5: 900 }, kapitel: [1, 2, 3, 4] },
       { nick: 'Lea-Sophie M', unlocked: 1 },
     ])
     await page.goto('./?test')
     await pruefeTippflaechen(page, 'Titel')
     await knopf(page, 'Geschichte').click()
     await pruefeTippflaechen(page, 'Geschichte')
-    await knopf(page, 'Überspringen').click()
+    for (let i = 0; i < 7; i++) await knopf(page, 'Weiter').click()
+    await pruefeTippflaechen(page, 'Geschichte, Schluss')
+    await knopf(page, 'Weiter').click()
     await knopf(page, 'Bestenliste').click()
     await pruefeTippflaechen(page, 'Bestenliste')
     await knopf(page, 'Zurück').click()
@@ -741,6 +1009,9 @@ for (const [width, height] of [
     await pruefeTippflaechen(page, 'Spitzname')
     await knopf(page, 'Später').click()
     await knopf(page, 'Schliessen').click()
+    await level(page, 5).click()
+    await pruefeTippflaechen(page, 'Kapitelbild')
+    await knopf(page, 'Zurück').last().click()
     await level(page, 0).click()
     await gestartet(page, 0)
     await pruefeTippflaechen(page, 'Tutorial')
@@ -750,7 +1021,7 @@ for (const [width, height] of [
     await page.evaluate(() => window.__attrappe!.cb.onEmpty())
     await pruefeTippflaechen(page, 'Nochmal')
     await knopf(page, 'Nochmal!').click()
-    await beende(page, { level: 1 })
+    await beende(page, { level: 1, pillows: 2, kissen: [0, 1] })
     await pruefeTippflaechen(page, 'Resultat')
   })
 }

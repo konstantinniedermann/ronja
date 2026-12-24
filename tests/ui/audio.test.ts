@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { erzeugeAudio } from '../../src/audio/audio'
+import { erzeugeAudio, type Audio } from '../../src/audio/audio'
 import { LIEDER } from '../../src/audio/lieder'
 import type { SimEvent, WorldId } from '../../src/shared/types'
 
@@ -16,6 +16,11 @@ const EREIGNISSE: SimEvent['type'][] = [
   'sofa',
   'sturz',
   'leer',
+  'segeln',
+  'wandsprung',
+  'schneeball',
+  'blase',
+  'gerettet',
 ]
 const WELTEN: WorldId[] = ['haus', 'garten', 'wald', 'bach', 'dorf', 'berge']
 
@@ -103,6 +108,10 @@ class Kontext {
 }
 
 const neu = () => erzeugeAudio(() => new Kontext() as unknown as AudioContext)
+const schalte = (a: Audio, an: boolean) => {
+  a.setMusik(an)
+  a.setGeraeusche(an)
+}
 const ctx = () => Kontext.alle.at(-1)!
 /** Uhr des Kontexts und Zeitgeber gemeinsam vorstellen. */
 function vor(sekunden: number) {
@@ -133,8 +142,8 @@ it('vor unlock passiert nichts und nichts wirft', () => {
   const a = neu()
   a.play('sprung')
   a.music('haus')
-  a.setEnabled(false)
-  a.setEnabled(true)
+  schalte(a, false)
+  schalte(a, true)
   vi.advanceTimersByTime(1000)
   expect(Kontext.alle).toHaveLength(0)
 })
@@ -157,8 +166,8 @@ it('ohne WebAudio stumm statt Absturz', () => {
       a.unlock()
       a.music('wald')
       a.play('ziel')
-      a.setEnabled(false)
-      a.setEnabled(true)
+      schalte(a, false)
+      schalte(a, true)
       a.music(null)
     }).not.toThrow()
   }
@@ -177,13 +186,13 @@ it('erholt sich nach App-Wechsel beim nächsten unlock', () => {
   expect(Kontext.alle).toHaveLength(1)
 })
 
-it('setEnabled(false) stoppt alles, true setzt die gewünschte Musik fort', () => {
+it('beide aus stoppt alles, wieder an setzt die gewünschte Musik fort', () => {
   const a = neu()
   a.unlock()
   a.music('garten')
   vor(1)
   a.play('ziel')
-  a.setEnabled(false)
+  schalte(a, false)
   const jetzt = ctx().currentTime
   for (const q of ctx().quellen) expect(q.stop_).toBeLessThanOrEqual(jetzt + 0.45)
   const anzahl = ctx().quellen.length
@@ -191,8 +200,53 @@ it('setEnabled(false) stoppt alles, true setzt die gewünschte Musik fort', () =
   a.music('wald')
   vor(1)
   expect(ctx().quellen).toHaveLength(anzahl)
-  a.setEnabled(true)
+  schalte(a, true)
   vor(0.5)
+  expect(ctx().quellen.length).toBeGreaterThan(anzahl)
+})
+
+it('Musik aus: Geräusche klingen weiter, auch die laufenden', () => {
+  const a = neu()
+  a.unlock()
+  a.music('garten')
+  vor(1)
+  const vorher = ctx().quellen.length
+  a.play('sturz')
+  const sturz = ctx().quellen[vorher]!
+  a.setMusik(false)
+  const jetzt = ctx().currentTime
+  expect(sturz.stop_).toBeGreaterThan(jetzt + 0.5)
+  for (const q of ctx().quellen.slice(0, vorher)) expect(q.stop_).toBeLessThanOrEqual(jetzt + 0.45)
+  const anzahl = ctx().quellen.length
+  vor(1)
+  expect(ctx().quellen).toHaveLength(anzahl)
+  a.play('sprung')
+  expect(ctx().quellen.length).toBeGreaterThan(anzahl)
+})
+
+it('Geräusche aus: Laufende verstummen, die Musik spielt ohne Neustart weiter', () => {
+  const a = neu()
+  a.unlock()
+  a.music('garten')
+  vor(1)
+  const vorher = ctx().quellen.length
+  a.play('sturz')
+  const sturz = ctx().quellen[vorher]!
+  const musik = ctx()
+    .quellen.slice(0, vorher)
+    .map((q) => q.stop_)
+  a.setGeraeusche(false)
+  const jetzt = ctx().currentTime
+  expect(sturz.stop_).toBeLessThan(jetzt + 0.05)
+  expect(
+    ctx()
+      .quellen.slice(0, vorher)
+      .map((q) => q.stop_),
+  ).toEqual(musik)
+  const anzahl = ctx().quellen.length
+  a.play('sprung')
+  expect(ctx().quellen).toHaveLength(anzahl)
+  vor(1)
   expect(ctx().quellen.length).toBeGreaterThan(anzahl)
 })
 

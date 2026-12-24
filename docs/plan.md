@@ -159,8 +159,7 @@ Levels sind ASCII-Abschnitte zu 11 Zeilen, aneinandergehängt. Zeichen: `#` Bode
 **Consumes:** `types.ts`, `score.ts`
 **Produces:**
 ```ts
-export interface Profil { nick: string; unlocked: LevelId; stars: Partial<Record<LevelId, [boolean, boolean, boolean]>>; best: Partial<Record<LevelId, { score: number; at: number }>> }
-export interface Save { version: 1; profile: Profil[]; aktiv: number; sound: boolean; storySeen: boolean }
+// Profil und Save: massgebend ist src/ui/storage.ts
 export const storage: { get(): Save; update(p: Partial<Save>): void }
 export function eintragen(p: Profil, r: RunResult, level: LevelDef, now: number): { profil: Profil; score: number; neuerBestwert: boolean }
 export function rangliste(s: Save, ansicht: LevelId | 'gesamt'): { rang: number; nick: string; score: number; aktiv: boolean }[]

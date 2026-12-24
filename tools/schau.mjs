@@ -64,6 +64,8 @@ const sterne = (n) => [true, n > 1, n > 2]
 const profil = (nick, unlocked, punkte) => ({
   nick,
   unlocked,
+  wertung: 2,
+  kapitel: [1, 2, 3, 4, 5],
   stars: Object.fromEntries(punkte.map((_, i) => [i, sterne(1 + ((i + nick.length) % 3))])),
   best: Object.fromEntries(punkte.map((p, i) => [i, { score: p, at: i + 1 }]).slice(1)),
 })
@@ -83,7 +85,7 @@ const VIELE = stand([
 ])
 const OHNE = stand([profil('', 1, [0])])
 function stand(profile) {
-  return { version: 1, aktiv: 0, sound: true, storySeen: true, profile }
+  return { version: 1, aktiv: 0, musik: true, geraeusche: true, storySeen: true, profile }
 }
 
 const knopf = (page, name) => page.getByRole('button', { name, exact: true }).last()
@@ -150,6 +152,34 @@ const MENUES = {
       await knopf(page, 'Neuer Name').click()
       await ruhe(page)
       await foto('spitzname')
+    },
+  ],
+  kapitel: [
+    {
+      ...MITTE,
+      profile: [{ ...MITTE.profile[0], unlocked: 5, stars: { 5: [true, false, false] }, kapitel: [] }],
+    },
+    async (page, foto) => {
+      await zuLevels(page)
+      for (const id of [1, 2, 3, 4, 5]) {
+        await page.locator(`.schirm:not(.geht) [data-level="${id}"]`).click()
+        await ruhe(page, 1000)
+        await foto(`kapitel-${id}`)
+        await knopf(page, 'Weiter').click()
+        await page.locator('.laden').waitFor()
+        await ruhe(page)
+        await page.goto(`${url}?test`)
+        await ruhe(page, 1000)
+        await zuLevels(page)
+      }
+      await knopf(page, 'Zurück').click()
+      await ruhe(page, 900)
+      await knopf(page, 'Geschichte').click()
+      for (let nr = 1; nr <= 9; nr++) {
+        await ruhe(page, 900)
+        if ([3, 4, 8, 9].includes(nr)) await foto(`rueckblick-${nr}`)
+        if (nr < 9) await knopf(page, 'Weiter').click()
+      }
     },
   ],
   leer: [

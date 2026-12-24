@@ -6,6 +6,8 @@ const STERN = 'M24 4l6 12.6 13.8 1.8-10.1 9.5 2.5 13.7L24 35l-12.2 6.6 2.5-13.7L
 const KISSEN = 'M8 12q16 4 32 0 4 12 0 25-16-4-32 0-4-12 0-25z'
 const HERZ = 'M24 41C10 31 5 24 5 16.5a9.5 9.5 0 0 1 19-2.5 9.5 9.5 0 0 1 19 2.5C43 24 38 31 24 41z'
 const LAUTSPRECHER = '<path fill="#fff6e0" d="M6 18h8l11-9v30l-11-9H6z"/>'
+/** Zwei verbundene Noten, deutlich anders als der Lautsprecher der Geräusche */
+const NOTEN = '<path fill="#fff6e0" d="M16 11 40 5v25a6 5 0 1 1-5-5V15l-14 3.5V36a6 5 0 1 1-5-5z"/>'
 const linie = (d: string) => `<path fill="none" d="${d}"/>`
 /** Dicke Linie mit Kontur, für Pfeile und Zeichen. */
 const strich = (d: string, farbe = '#fff') =>
@@ -20,6 +22,9 @@ const FORMEN = {
   kissen: `<path fill="#f4607f" d="${KISSEN}"/><path fill="#ffd0da" stroke="none" d="M24 31c-6-4-7-6-7-8.5a3.6 3.6 0 0 1 7-1 3.6 3.6 0 0 1 7 1c0 2.5-1 4.5-7 8.5z"/>`,
   ton_an: LAUTSPRECHER + linie('M31 17q6 7 0 14M36 11q11 13 0 26'),
   ton_aus: LAUTSPRECHER + strich('M32 18l10 12M42 18 32 30', '#f4607f'),
+  musik_an: NOTEN,
+  musik_aus:
+    `<g transform="translate(-6 3) scale(.86)">${NOTEN}</g>` + strich('M33 28l10 12M43 28 33 40', '#f4607f'),
   spielen: '<path fill="#fff6e0" d="M15 8.5 39 24 15 39.5z"/>',
   weiter: strich('M9 24h27M26 12l12 12-12 12'),
   zurueck: strich('M39 24H12M22 12 10 24l12 12'),

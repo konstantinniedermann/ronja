@@ -5,11 +5,11 @@ import { stars } from '../shared/score'
 import { LETZTES_LEVEL, type LevelDef, type LevelId, type RunResult } from '../shared/types'
 import { LEVEL_VORGABEN } from '../sim/constants'
 import { benenne, eintragen, pruefeNick } from './bestenliste'
-import { ladeSchluss, ladeVor, wenigBewegung } from './bilder'
+import { ladeKapitelBild, ladeSchluss, ladeVor, wenigBewegung } from './bilder'
 import { h, knopf, spaeter, zahl } from './dom'
 import { hoereAufInstallation } from './homescreen'
 import { bestenliste } from './screens/bestenliste'
-import { ANFANG, SCHLUSS, geschichte } from './screens/geschichte'
+import { ANFANG, SCHLUSS, geschichte, kapitel } from './screens/geschichte'
 import { levelauswahl } from './screens/levelauswahl'
 import { resultat, type ResultatDaten } from './screens/resultat'
 import { spielerwahl, spitzname } from './screens/spieler'
@@ -164,27 +164,31 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   }
 
   // --- Ton ----------------------------------------------------------------------------------------
-  audio.setEnabled(storage.get().sound)
-  const zeichneTon = (k: HTMLElement) => {
-    const an = storage.get().sound
-    // Ein anderer Tab kann ihn umgestellt haben: Knopf und Ton stimmen immer überein.
-    audio.setEnabled(an)
-    k.setAttribute('aria-label', an ? MENUE.tonAn : MENUE.tonAus)
-    k.replaceChildren(symbol(an ? 'ton_an' : 'ton_aus'))
-  }
-  function tonKnopf(): HTMLElement {
+  const TON = {
+    musik: { schalte: audio.setMusik, an: 'musik_an', aus: 'musik_aus' },
+    geraeusche: { schalte: audio.setGeraeusche, an: 'ton_an', aus: 'ton_aus' },
+  } as const
+  function tonKnopf(art: keyof typeof TON): HTMLElement {
+    const { schalte, an, aus } = TON[art]
     const k = knopf(
-      MENUE.ton,
+      '',
       () => {
-        const sound = !storage.get().sound
-        storage.update({ sound })
-        zeichneTon(k)
+        storage.update({ [art]: !storage.get()[art] })
+        zeichne()
       },
-      { symbol: 'ton_an', rund: true },
+      { rund: true },
     )
-    zeichneTon(k)
+    const zeichne = () => {
+      const ist = storage.get()[art]
+      // Ein anderer Tab kann ihn umgestellt haben: Knopf und Ton stimmen immer überein.
+      schalte(ist)
+      k.setAttribute('aria-label', MENUE[art][ist ? 'an' : 'aus'])
+      k.replaceChildren(symbol(ist ? an : aus))
+    }
+    zeichne()
     return k
   }
+  const tonKnoepfe = () => h('div', { class: 'reihe' }, tonKnopf('musik'), tonKnopf('geraeusche'))
 
   // --- Spielstand ---------------------------------------------------------------------------------
   const aktiv = (): Profil => {
@@ -203,19 +207,30 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     const { storySeen } = storage.get()
     zeige(
       titel({
-        ton: tonKnopf(),
+        ton: tonKnoepfe(),
         spielen: () => (storySeen ? zeigeLevels() : ersterStart()),
         bestenliste: () => zeigeBestenliste(zeigeTitel),
-        geschichte: storySeen ? () => zeige(geschichte(ANFANG, zeigeTitel), zeigeTitel) : undefined,
+        geschichte: storySeen ? zeigeRueckblick : undefined,
       }),
     )
+  }
+
+  /** Alles, was dieses Profil von der Geschichte schon kennt. */
+  function zeigeRueckblick() {
+    const p = aktiv()
+    const seiten = [
+      ...ANFANG,
+      ...p.kapitel.flatMap((id) => kapitel(id) ?? []),
+      ...(p.stars[5] ? [SCHLUSS] : []),
+    ]
+    zeige(geschichte(seiten, zeigeTitel), zeigeTitel)
   }
 
   function ersterStart() {
     zeige(
       geschichte(ANFANG, () => {
         storage.update({ storySeen: true })
-        void starte(aktiv().unlocked === 0 ? 0 : 1)
+        beginne(aktiv().unlocked === 0 ? 0 : 1)
       }),
       zeigeTitel,
     )
@@ -227,11 +242,11 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     zeige(
       levelauswahl({
         profil: aktiv(),
-        ton: tonKnopf(),
+        ton: tonKnoepfe(),
         zurueck: zeigeTitel,
         bestenliste: () => zeigeBestenliste(zeigeLevels),
         spieler: zeigeSpieler,
-        waehle: (id) => void starte(id),
+        waehle: beginne,
         gesperrt: melde,
       }),
       zeigeTitel,
@@ -342,7 +357,23 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
   function spiele(id: LevelId) {
     gespeichert = undefined
     bereit = false
-    spiel?.play(id)
+    spiel?.play(id, { gefunden: aktiv().kissen[id] ?? [] })
+  }
+
+  /** Vor dem ersten Start eines Levels kommt je Profil sein Kapitelbild. */
+  function beginne(id: LevelId) {
+    const seite = aktiv().kapitel.includes(id) ? undefined : kapitel(id)
+    if (!seite) return void starte(id)
+    zeige(
+      geschichte([seite], () => void starte(id), { ueberspringen: true, zurueck: zeigeLevels }),
+      zeigeLevels,
+    )
+  }
+
+  /** Erst wenn das Level beginnt: Nach Abbruch oder Ladefehler kommt das Bild beim nächsten Start nochmals. */
+  function merkeKapitel(id: LevelId) {
+    const p = aktiv()
+    if (kapitel(id) && !p.kapitel.includes(id)) aendere({ ...p, kapitel: [...p.kapitel, id] })
   }
 
   async function starte(id: LevelId, wiederholt = false) {
@@ -427,6 +458,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     spielknoepfe.replaceChildren()
     if (aktuell === 0) bieteUeberspringenAn()
     imLauf = true
+    merkeKapitel(aktuell)
     audio.music(LEVEL_VORGABEN[aktuell]!.world)
     sichereZurueck()
   }
@@ -475,7 +507,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     }
     zeigeDialog(
       pause({
-        ton: tonKnopf(),
+        ton: tonKnoepfe(),
         weiter,
         neustart: () => {
           spieleLos()
@@ -508,7 +540,15 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     const { profil, score, neuerBestwert } = eintragen(aktiv(), lauf, level, Date.now())
     aendere(profil)
     if (lauf.level === LETZTES_LEVEL) ladeSchluss().catch(() => {})
-    return (gespeichert = { lauf, level, score, neuerBestwert, bestwert: profil.best[lauf.level]?.score })
+    else ladeKapitelBild((lauf.level + 1) as LevelId).catch(() => {})
+    return (gespeichert = {
+      lauf,
+      level,
+      score,
+      neuerBestwert,
+      bestwert: profil.best[lauf.level]?.score,
+      kissen: profil.kissen[lauf.level] ?? [],
+    })
   }
 
   function beendet(lauf: RunResult) {
@@ -518,7 +558,7 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
     spiel?.pause()
     root.classList.remove('spielt')
     if (lauf.level < LETZTES_LEVEL) return zeigeResultat(daten)
-    const schluss = geschichte(SCHLUSS, () => zeigeResultat(daten))
+    const schluss = geschichte([SCHLUSS], () => zeigeResultat(daten))
     zeige(schluss, () => zeigeResultat(daten), TIPPSPERRE_NACH_LAUF_MS)
   }
 
@@ -535,13 +575,13 @@ export function startApp(root: HTMLElement, ersatz: Partial<Anschluesse> = {}): 
       ruhig,
       weiter: mitName(() => {
         if (lauf.level === 0 || lauf.level === LETZTES_LEVEL) zeigeLevels()
-        else void starte((lauf.level + 1) as LevelId)
+        else beginne((lauf.level + 1) as LevelId)
       }),
       nochmal: mitName(() => void starte(lauf.level)),
       bestenliste: mitName(() => zeigeBestenliste(() => zeigeResultat(daten, true), lauf.level)),
       levels: mitName(zeigeLevels),
       teilen: () => {
-        const sterne = Object.values(stars(lauf)).filter(Boolean).length
+        const sterne = Object.values(stars(lauf, daten.kissen)).filter(Boolean).length
         const text = MENUE.teilenText(MENUE.orte[level.world].im, zahl(score), sterne)
         void teilen(text, location.origin + location.pathname).then((wie) => {
           if (wie === 'kopiert') melde(MENUE.kopiert)

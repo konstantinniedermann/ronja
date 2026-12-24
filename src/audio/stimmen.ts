@@ -92,10 +92,10 @@ export class Stimmen {
     this.liste.push(stimme)
   }
 
-  /** Alle Stimmen ab `t` innert `blende` Sekunden beenden. */
-  stoppeAlle(t: number): void {
-    for (const s of this.liste) if (s.ende > t) this.kappe(s, t)
-    this.liste = []
+  /** Geräusche sofort beenden, die Musik läuft weiter. */
+  stoppeGeraeusche(t: number): void {
+    for (const s of this.liste) if (!s.musik && s.ende > t) this.kappe(s, t)
+    this.liste = this.liste.filter((s) => s.musik)
   }
 
   /** Musik endet spätestens bei `t`; die Blende selbst macht der Regler des Lieds. */

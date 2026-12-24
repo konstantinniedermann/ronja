@@ -544,6 +544,16 @@ input {
     opacity: 0;
   }
 }
+/* Kein Kapitelbild da: der Ort als Rundbild, wie beim Laden */
+.comic-ersatz {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.comic-ersatz .medaillon {
+  width: 13rem;
+  height: 13rem;
+}
 /* Das Schlussbild ist ganz zu sehen, der Text steht daneben. */
 .schluss {
   flex-direction: row;
@@ -581,6 +591,15 @@ input {
 .schluss .comic-fuss {
   flex-direction: column;
   width: 10.5rem;
+}
+/* Auf dem letzten Bild tut «Weiter» dasselbe, und oben stehen die Pfoten. */
+.schluss .ecke-rechts {
+  display: none;
+}
+.schluss .comic-punkte {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 0.5rem;
 }
 .schluss .comic-text {
   flex: none;
@@ -1201,6 +1220,18 @@ input {
   width: 6rem;
   font-size: 0.85rem;
   white-space: nowrap;
+}
+/* «2 von 3 Kissen gefunden» braucht zwei Zeilen; dafür werden die Sterne etwas kleiner. */
+.kissen-stand {
+  width: 6.8rem;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}
+.ergebnis-sterne:has(.kissen-stand) .stern-platz {
+  width: 4.5rem;
+  height: 4.5rem;
 }
 .ergebnis-stern:nth-child(2) {
   translate: 0 -0.35rem;

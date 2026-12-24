@@ -16,6 +16,12 @@ export const HINWEISE: Record<string, string> = {
   backofen: 'Der Ofen glüht? Gleich wird es heiss!',
   eis: 'Auf Eis: Spring vor der Kante!',
   stufe: 'Tippen: Ronja springt hoch!',
+  segeln: 'Pirouette, dann halten: Ronja segelt!',
+  aufwind: 'Segle in den Wind, er trägt dich hoch!',
+  strom: 'Mit der Strömung springst du weiter.',
+  gegenstrom: 'Gegen den Strom: Spring früher ab!',
+  wandsprung: 'An der Wand tippen: Ronja stösst sich ab!',
+  schneeball: 'Ein Schneeball! Nicht stehen bleiben!',
 }
 
 /** Anzeige während des Spiels. */
@@ -40,9 +46,8 @@ export const MENUE = {
   geschichte: 'Geschichte',
   bestenliste: 'Bestenliste',
   levelauswahl: 'Levelauswahl',
-  tonAn: 'Ton ist an',
-  tonAus: 'Ton ist aus',
-  ton: 'Ton',
+  musik: { an: 'Musik ist an', aus: 'Musik ist aus' },
+  geraeusche: { an: 'Geräusche sind an', aus: 'Geräusche sind aus' },
   drehen: 'Bitte Handy drehen',
   drehenHilfe: 'Dreht sich nichts? Ausrichtungssperre ausschalten.',
 
@@ -62,6 +67,14 @@ export const MENUE = {
     'Na wartet, Ronja saust hinterher!',
     'Die Decke ist zurück, und die ganze Familie feiert mit!',
   ],
+  /** Vor dem ersten Start eines Levels, siehe docs/spec.md §13. */
+  kapitel: {
+    1: 'Im Garten wartet Hera: «Halt die Ohren in den Wind, dann segelst du!»',
+    2: 'Im Wald kennt Gaius den Aufwind: «Er trägt dich hoch hinaus!»',
+    3: 'Platsch! Yuki bringt die Schwimmweste: «Lauf mit der Strömung!»',
+    4: 'Über die Dächer! Tschiggi zeigt, wie man von Wand zu Wand springt.',
+    5: 'Fast eingeholt! Ivy ruft: «Lauf, der Schneeball kommt!»',
+  },
   bildNr: (n: number, von: number) => `Bild ${n} von ${von}`,
 
   wohin: 'Wohin gehts?',
@@ -90,6 +103,7 @@ export const MENUE = {
   finale: 'Decke gerettet!',
   gastFreut: (name: string) => `${name} wedelt dir zu`,
   stern: { ziel: 'Am Ziel', fehlerfrei: 'Fehlerfrei', kissen: 'Alle Kissen' },
+  kissenGefunden: (n: number) => `${n} von 3 Kissen gefunden`,
   punkte: 'Punkte',
   teile: {
     knochen: 'Knochen',
