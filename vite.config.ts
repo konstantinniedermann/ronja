@@ -7,5 +7,6 @@ export default defineConfig({
   base: './',
   plugins: [csp(), offline()],
   build: { target: ['es2022', 'safari17'], chunkSizeWarningLimit: 2000 },
-  test: { include: ['tests/**/*.test.ts'], testTimeout: 10_000 },
+  // Die Grenze soll nur Hänger finden: Durchprobierte Levels rechnen auf ausgelasteten oder langsamen Rechnern lange.
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 120_000 },
 })

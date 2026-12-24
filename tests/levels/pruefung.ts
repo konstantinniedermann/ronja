@@ -86,10 +86,10 @@ export function stromGegenprobe(
 }
 
 /**
- * Alle Zusagen, die für jedes Level gelten. Grosse Levels prüft Vitest in zwei Dateien gleichzeitig:
- * 'start' ist der Aufbau und der ganze Lauf, 'abschnitte' sind die Läufe ab Checkpoint und die Kissen.
+ * Alle Zusagen, die für jedes Level gelten. Grosse Levels prüft Vitest in drei Dateien gleichzeitig:
+ * 'start' ist der Aufbau und der ganze Lauf, 'abschnitte' sind die Läufe ab Checkpoint, 'kissen' die Kissen.
  */
-export function pruefeLevel(id: LevelId, teil: 'alles' | 'start' | 'abschnitte' = 'alles'): void {
+export function pruefeLevel(id: LevelId, teil: 'alles' | 'start' | 'abschnitte' | 'kissen' = 'alles'): void {
   const level = LEVELS[id]
   /** Der Pflichtweg muss ohne Fähigkeiten zu schaffen sein. */
   const pflicht: LevelDef = { ...level, kann: [] }
@@ -109,7 +109,7 @@ export function pruefeLevel(id: LevelId, teil: 'alles' | 'start' | 'abschnitte' 
     expect(tipps.filter((t) => t.steht).length).toBeLessThanOrEqual(tipps.length / 2)
   }
 
-  if (teil !== 'abschnitte')
+  if (teil === 'alles' || teil === 'start')
     describe(`Level ${id}`, () => {
       it('hält die Vorgaben ein', () => {
         expect(level.id).toBe(id)
@@ -198,7 +198,7 @@ export function pruefeLevel(id: LevelId, teil: 'alles' | 'start' | 'abschnitte' 
       )
     })
 
-  if (teil !== 'start')
+  if (teil === 'alles' || teil === 'abschnitte')
     describe(`Level ${id} in Abschnitten`, () => {
       it.each(checkpoints.map((c, i) => [i + 1, c.id]))(
         'ist ab Checkpoint %i fehlerfrei zu schaffen',
@@ -214,7 +214,10 @@ export function pruefeLevel(id: LevelId, teil: 'alles' | 'start' | 'abschnitte' 
         },
         LANGE,
       )
+    })
 
+  if (teil === 'alles' || teil === 'kissen')
+    describe(`Kissen in Level ${id}`, () => {
       it.each(alle('kissen').map((k, i) => [i + 1, k.id]))(
         'Kissen %i ist zu holen, ohne danach ein Herz zu verlieren',
         (_, pillowId) => {
