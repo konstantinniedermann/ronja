@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { level4 as level } from '../../src/levels/level4'
 import type { LevelDef, SimState } from '../../src/shared/types'
 import { amCheckpoint, loese, solve, spieleBand } from '../../src/sim/bot'
-import { HZ, ROWS, SIZE, TILE } from '../../src/sim/constants'
+import { GRAVITY, HZ, JUMP_VY, ROWS, SIZE, TILE } from '../../src/sim/constants'
 import { fest, kachel } from '../../src/sim/entities'
 import { createSim, step } from '../../src/sim/sim'
 
@@ -93,6 +93,80 @@ function etappe(kissenId: number, kann: LevelDef['kann']): LevelDef {
       .map((e) => ({ ...e, x: e.x - von * TILE })),
   }
 }
+
+const traegt = (r: number, c: number) => fest(kachel(level, r, c)) || kachel(level, r, c) === 'einweg'
+/** Zeilen in Spalte c, auf denen Ronja stehen kann, von oben nach unten. */
+const flaechen = (c: number) =>
+  Array.from({ length: ROWS }, (_, r) => r).filter((r) => traegt(r, c) && !fest(kachel(level, r - 1, c)))
+
+/** Balken, Dächer und Wandkronen über einem Weg darunter oder einer Lücke: Zeile, erste und letzte Spalte. */
+function hoheFlaechen(): { r: number; von: number; bis: number }[] {
+  const gefunden: { r: number; von: number; bis: number }[] = []
+  for (let r = 0; r <= 6; r++)
+    for (let c = 0; c < level.width; c++) {
+      // Was bis zum Rand hinunterreicht, ist Boden. Balken ab Zeile 5 gehören zum Pflichtweg.
+      const hoch = (k: number) =>
+        flaechen(k).includes(r) && (r <= 4 || (flaechen(k).at(-1)! > r && !traegt(r + 1, k)))
+      if (!hoch(c)) continue
+      const von = c
+      while (hoch(c + 1)) c++
+      gefunden.push({ r, von, bis: c })
+    }
+  return gefunden
+}
+
+it(
+  'von jedem hohen Weg landet Ronja ohne Tipp und mit einem Tipp auf festem Boden',
+  () => {
+    const hohe = hoheFlaechen()
+    expect(hohe.length).toBeGreaterThanOrEqual(8)
+    const fallen = new Set<string>()
+    for (const { r, von, bis } of hohe) {
+      /** Läuft ab dem linken Rand; Tipp nach `tipp` Ticks. Liefert die Ticks bis unten, −1 nach einem Sturz. */
+      const laufe = (tipp: number, halten: number): number => {
+        const s0 = createSim(level)
+        let s: SimState = { ...s0, player: { ...s0.player, x: von * TILE + 1, y: r * TILE } }
+        for (let i = 0; i < 900; i++) {
+          s = step(s, level, { down: i >= tipp && i < tipp + halten, pressed: i === tipp })
+          if (s.events.some((e) => e.type === 'sturz')) return -1
+          if (s.status === 'schmust') return i
+          const unten = flaechen(Math.floor(s.player.x / TILE)).at(-1)
+          if (s.player.onGround && s.player.y >= 7 * TILE && s.player.y === unten! * TILE) return i
+        }
+        throw new Error(`Zeile ${r}, Spalten ${von} bis ${bis}: kommt nie unten an`)
+      }
+      const ohne = laufe(Infinity, 0)
+      if (ohne < 0) fallen.add(`Zeile ${r}, Spalten ${von} bis ${bis}, ohne Tipp`)
+      for (let tipp = 0; tipp <= (ohne < 0 ? 200 : ohne); tipp++)
+        for (const halten of [2, 12, 120])
+          if (laufe(tipp, halten) < 0) fallen.add(`Zeile ${r}, Spalten ${von} bis ${bis}, Tipp`)
+    }
+    expect([...fallen]).toEqual([])
+  },
+  LANGE,
+)
+
+/** Lücken im Pflichtweg: Breite in Kacheln, Stufe hinauf (negativ hinab) und Anteil an der vollen Sprungweite. */
+function luecken(): { ab: number; breite: number; stufe: number; anteil: number }[] {
+  const gefunden = []
+  for (let c = 1; c < level.width; c++) {
+    if (flaechen(c).length) continue
+    const ab = c
+    while (!flaechen(c).length) c++
+    const stufe = flaechen(ab - 1).at(-1)! - flaechen(c).at(-1)!
+    // Flugzeit eines vollen Sprungs, bis Ronja auf der anderen Höhe aufsetzt.
+    const zeit = (-JUMP_VY + Math.sqrt(JUMP_VY ** 2 - 2 * GRAVITY * stufe * TILE)) / GRAVITY
+    const weg = (c - ab) * TILE - SIZE.ronja[0]
+    gefunden.push({ ab, breite: c - ab, stufe, anteil: weg / (level.speed * zeit) })
+  }
+  return gefunden
+}
+
+it('jede Pflichtlücke braucht höchstens 75 % der vollen Sprungweite', () => {
+  const alle = luecken()
+  expect(alle.length).toBeGreaterThan(10)
+  expect(alle.filter((l) => l.anteil > 0.75 || l.breite > 5)).toEqual([])
+})
 
 describe('Dorf: hohe Wege', () => {
   const ziel = (i: number) => ({ noHit: true, slack: 0, pillowId: kissen[i]!.id })
