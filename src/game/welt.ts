@@ -206,7 +206,7 @@ export class Welt {
   /** `nah`: Vergrösserung durch die Kamera */
   zeichne(a: Ansicht, kam: Kamera, nah: number, zeit: number, dt: number): void {
     const hub = kam.ruhe - kam.y
-    this.ferne.tilePositionX = ferneLinks(this.level.world, kam.x, a) % EBENE_BREITE
+    this.ferne.tilePositionX = ferneLinks(this.level.world, kam.x, a, this.level.width * TILE) % EBENE_BREITE
     this.vorne.tilePositionX = ((kam.x * TIEFE.vorne) / this.vorne.tileScaleX) % EBENE_BREITE
     this.vorne.y = hub * TIEFE.vorne
     this.zeichneMitte(a, a.zoom * nah, kam.x, hub * TIEFE.mitte)

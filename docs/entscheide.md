@@ -124,7 +124,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 
 ## Zusammenbau
 - Spalten im Boden sind dunkle Abgründe, über Wasser bleibt das Wasser sichtbar: So ist die Gefahr sofort erkennbar.
-- Haus und Kirche stehen in der Ferne höchstens einmal im Bild (`src/game/ferne.ts`).
+- Haus und Kirche kommen in der Ferne je Level genau einmal vor. Das Tempo der Ferne ergibt sich darum aus der Levelbreite (`src/game/ferne.ts`).
 - Eine neue Punktmeldung löst alte ab, die sie überdecken würde.
 - Fehlt ein Menübild, wird es zweimal neu versucht; danach bleibt die Fläche leer und alles bedienbar.
 - Die Leistung wird getrennt von den übrigen Browsertests gemessen, die Grenze bleibt bei 8 ms.
