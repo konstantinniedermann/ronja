@@ -38,7 +38,11 @@ describe('parseLevel', () => {
   })
   it('stellt den Lehrerhund auf die Unterkante seiner Zeile', () => {
     const lehrer = { name: 'hera', abschnitt: 1, spalte: 2, zeile: 8 }
-    expect(parseLevel({ id: 1, lehrer }, [gut, abschnitt(4)]).lehrer).toEqual({ name: 'hera', x: 504, y: 432 })
+    expect(parseLevel({ id: 1, lehrer }, [gut, abschnitt(4)]).lehrer).toEqual({
+      name: 'hera',
+      x: 504,
+      y: 432,
+    })
     expect(parseLevel({ id: 1 }, [gut]).lehrer).toBeUndefined()
     expect(() => parseLevel({ id: 1, lehrer }, [gut])).toThrow('Lehrer «hera» ohne Abschnitt')
   })
