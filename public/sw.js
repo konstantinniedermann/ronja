@@ -12,6 +12,12 @@ const PRAEFIX = 'ronja-jr-offline-'
 const CACHE = PRAEFIX + STAND.version
 /** Merkt, welche offene Seite zu welcher Fassung gehört. */
 const SEITEN = PRAEFIX + 'seiten'
+/**
+ * So hiessen die Caches zuerst, unter dieser Adresse und unter /ronja/. Offene Seiten von damals
+ * behalten ihre Fassung. Gelöscht werden nur Einträge der eigenen Adresse, der Rest gehört /ronja/.
+ */
+const FRUEHER = 'ronja-offline-'
+const SEITEN_FRUEHER = FRUEHER + 'seiten'
 /** So viele Dateien werden gleichzeitig geholt, damit das Spiel nebenher Platz hat. */
 const GLEICHZEITIG = 4
 /** So oft wird eine Datei bei der Installation verlangt, mit kurzer Pause dazwischen (ms). */
@@ -29,6 +35,38 @@ const fenster = async () =>
     c.url.startsWith(self.registration.scope),
   )
 
+/** Einträge eines Caches, die unter der eigenen Adresse liegen. */
+const eigene = (eintraege) => eintraege.filter((e) => e.url.startsWith(self.registration.scope))
+
+/** Namen aller Caches dieses Spiels, auch der von früher. */
+async function eigeneCaches() {
+  const namen = []
+  for (const name of await self.caches.keys()) {
+    if (name.startsWith(PRAEFIX)) namen.push(name)
+    else if (name.startsWith(FRUEHER)) {
+      // Lässt er sich nicht lesen, bleibt er liegen und hält das übrige Aufräumen nicht auf.
+      const eintraege = await self.caches
+        .open(name)
+        .then((c) => c.keys())
+        .catch(() => [])
+      if (eigene(eintraege).length) namen.push(name)
+    }
+  }
+  return namen
+}
+async function loesche(name) {
+  if (name.startsWith(FRUEHER)) {
+    const cache = await self.caches.open(name)
+    const alle = await cache.keys()
+    const weg = eigene(alle)
+    if (weg.length < alle.length) {
+      for (const eintrag of weg) await cache.delete(eintrag, { ignoreVary: true })
+      return
+    }
+  }
+  await self.caches.delete(name)
+}
+
 async function merke(seite, cache) {
   try {
     const seiten = await self.caches.open(SEITEN)
@@ -38,7 +76,8 @@ async function merke(seite, cache) {
   }
 }
 async function fassungVon(seite) {
-  const antwort = await suche(SEITEN, adresse('seite/' + seite), true)
+  const url = adresse('seite/' + seite)
+  const antwort = (await suche(SEITEN, url, true)) ?? (await suche(SEITEN_FRUEHER, url, true))
   return antwort?.text()
 }
 
@@ -85,7 +124,10 @@ async function installiere() {
   // geladen. Zugesichert ist das nicht:
   // Beim Update kann `raeume` den Rest vorher löschen, und WebKit leert nach einer gescheiterten
   // ersten Installation den Cache selbst.
-  const fruehere = (await self.caches.keys()).filter((n) => n.startsWith(PRAEFIX) && n !== SEITEN)
+  // Gesucht wird mit der ganzen Adresse, darum passt aus Caches von /ronja/ nie etwas.
+  const fruehere = (await self.caches.keys()).filter(
+    (n) => (n.startsWith(PRAEFIX) && n !== SEITEN) || n.startsWith(FRUEHER),
+  )
   const offen = [...STAND.dateien]
   const arbeite = async () => {
     for (let datei; (datei = offen.shift());) await sichere(cache, fruehere, ...datei)
@@ -98,21 +140,25 @@ async function installiere() {
 async function raeume(behalten = []) {
   const offen = (await fenster()).map((c) => c.id)
   const gebraucht = new Set([CACHE, SEITEN, ...behalten])
-  const seiten = await self.caches.open(SEITEN)
-  const namen = (await self.caches.keys()).filter((n) => n.startsWith(PRAEFIX))
-  for (const eintrag of await seiten.keys()) {
-    const seite = eintrag.url.slice(eintrag.url.lastIndexOf('/') + 1)
-    if (seite === 'aktiv') continue
-    const fassung = await fassungVon(seite)
-    if (offen.includes(seite)) gebraucht.add(fassung)
-    // Einträge geschlossener Seiten fallen weg. Nur solche, die ohne Eintrag dasselbe bekämen.
-    else if (fassung === CACHE || !namen.includes(fassung)) await seiten.delete(eintrag)
+  const namen = await eigeneCaches()
+  for (const verzeichnis of [SEITEN, SEITEN_FRUEHER].filter((n) => namen.includes(n))) {
+    const seiten = await self.caches.open(verzeichnis)
+    for (const eintrag of eigene(await seiten.keys())) {
+      const seite = eintrag.url.slice(eintrag.url.lastIndexOf('/') + 1)
+      if (seite === 'aktiv') continue
+      const fassung = await fassungVon(seite)
+      if (offen.includes(seite)) gebraucht.add(fassung)
+      // Einträge geschlossener Seiten fallen weg. Nur solche, die ohne Eintrag dasselbe bekämen.
+      else if (fassung === CACHE || !namen.includes(fassung)) await seiten.delete(eintrag)
+    }
   }
+  // Das frühere Verzeichnis bleibt, solange eine Fassung von damals gebraucht wird.
+  if ([...gebraucht].some((n) => n?.startsWith(FRUEHER))) gebraucht.add(SEITEN_FRUEHER)
   for (const name of namen) {
     if (gebraucht.has(name)) continue
     // Inzwischen kann eine Installation begonnen haben: Ihr Cache steht noch in keiner Liste.
     if (self.registration.installing || self.registration.waiting) return
-    await self.caches.delete(name)
+    await loesche(name)
   }
 }
 

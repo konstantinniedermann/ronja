@@ -33,7 +33,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['tools/**', 'public/sw.js'],
+    files: ['tools/**', 'public/sw.js', 'tests/fixtures/*.js'],
     languageOptions: {
       globals: {
         console: 'readonly',

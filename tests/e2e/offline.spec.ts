@@ -162,6 +162,20 @@ async function neueFassung(ablage: Ablage, nr: number): Promise<string> {
   return ordner
 }
 
+/** Neue Fassung, in der das Level-Paket anders heisst: Das alte gibt es auf dem Server nicht mehr. */
+async function mitNeuemLevelPaket(ablage: Ablage): Promise<string> {
+  const ordner = await neueFassung(ablage, 2)
+  const pakete = await readdir(join(ordner, 'assets'))
+  const alt = pakete.find((n) => /^levels-.*\.js$/.test(n))!
+  await rename(join(ordner, 'assets', alt), join(ordner, 'assets', 'levels-neu.js'))
+  for (const datei of ['index.html', ...pakete.filter((n) => n.endsWith('.js')).map((n) => `assets/${n}`)]) {
+    const pfad = join(ordner, datei === `assets/${alt}` ? 'assets/levels-neu.js' : datei)
+    await writeFile(pfad, (await readFile(pfad, 'utf8')).replaceAll(alt, 'levels-neu.js'))
+  }
+  schreibeServiceWorker(ordner, 'public/sw.js')
+  return ordner
+}
+
 test.skip(...nurLokal)
 
 test('die Seite lässt sich auf den Startbildschirm legen', async ({ page, ablage, konsole }) => {
@@ -394,16 +408,7 @@ test('nach einem Update lädt die offene Seite ihre alten Teilpakete nach', asyn
   await page.goto(ablage.url)
   await bereit(page)
 
-  // In der neuen Fassung heisst das Level-Paket anders, das alte gibt es nicht mehr.
-  const zwei = await neueFassung(ablage, 2)
-  const pakete = await readdir(join(zwei, 'assets'))
-  const alt = pakete.find((n) => /^levels-.*\.js$/.test(n))!
-  await rename(join(zwei, 'assets', alt), join(zwei, 'assets', 'levels-neu.js'))
-  for (const datei of ['index.html', ...pakete.filter((n) => n.endsWith('.js')).map((n) => `assets/${n}`)]) {
-    const pfad = join(zwei, datei === `assets/${alt}` ? 'assets/levels-neu.js' : datei)
-    await writeFile(pfad, (await readFile(pfad, 'utf8')).replaceAll(alt, 'levels-neu.js'))
-  }
-  schreibeServiceWorker(zwei, 'public/sw.js')
+  const zwei = await mitNeuemLevelPaket(ablage)
   ablage.ordner = zwei
   ablage.zwischenspeicher = 'no-store'
   await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r!.update()))
@@ -416,6 +421,93 @@ test('nach einem Update lädt die offene Seite ihre alten Teilpakete nach', asyn
   await page.reload()
   await spieleLevel1(page)
   expect(ausgefallen).toEqual([])
+})
+
+test('Update von der ersten Fassung mit den Caches «ronja-offline-»', async ({ page, ablage, konsole }) => {
+  test.setTimeout(150_000)
+  void konsole
+  // So lag das Spiel zuerst unter dieser Adresse: derselbe Service Worker, anderer Präfix.
+  schreibeServiceWorker(ablage.ordner, 'tests/fixtures/sw-ronja-offline.js')
+  const alt = `ronja-offline-${await version(ablage.ordner)}`
+  await mitStand(page)
+  await page.goto(ablage.url)
+  await bereit(page)
+  const zweite = await page.context().newPage()
+  await zweite.addInitScript(() => localStorage.setItem('ronja-anleitung', '1'))
+  await zweite.goto(ablage.url)
+  await bereit(zweite)
+  await page.evaluate(async (alt) => {
+    const stand = JSON.parse(localStorage.getItem('ronja')!)
+    stand.profile[0].nick = 'Lio'
+    localStorage.setItem('ronja', JSON.stringify(stand))
+    const lege = async (name: string, pfad: string, inhalt = 'x') =>
+      (await caches.open(name)).put(new URL(pfad, location.origin).href, new Response(inhalt))
+    // Von den zwei offenen Seiten steht genau eine im Verzeichnis: Beide Fälle kommen vor.
+    const seiten = await caches.open('ronja-offline-seiten')
+    const eintraege = (await seiten.keys()).filter((e) => !e.url.endsWith('/aktiv'))
+    if (!eintraege.length) throw new Error('Keine Seite im Verzeichnis')
+    for (const eintrag of eintraege.slice(1)) await seiten.delete(eintrag)
+    // Die alte Installation unter /ronja/ benutzt dieselben Namen, bei gleicher Fassung denselben Cache.
+    await lege('ronja-offline-seiten', '/ronja/seite/aktiv', 'ronja-offline-fremd')
+    await lege('ronja-offline-fremd', '/ronja/index.html?h=1')
+    await lege('ronja-offline-geteilt', '/ronja/index.html?h=1')
+    await lege('ronja-offline-geteilt', '/ronja-jr/index.html?h=1')
+    await lege('ronja-offline-rest', '/ronja-jr/index.html?h=1')
+    if (!(await caches.has(alt))) throw new Error(`${alt} fehlt`)
+  }, alt)
+
+  const neu = await mitNeuemLevelPaket(ablage)
+  ablage.ordner = neu
+  ablage.zwischenspeicher = 'no-store'
+  ablage.anfragen.length = 0
+  await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r!.update()))
+  await expect.poll(() => aktiveVersion(page), { timeout: 30_000 }).toBe(await version(neu))
+  await installationVorbei(page)
+  const geholt = [...ablage.anfragen]
+
+  // Beide offenen Seiten laden ihre alten Teilpakete, ohne den Server zu fragen.
+  ablage.anfragen.length = 0
+  for (const seite of [page, zweite]) {
+    await seite.bringToFront()
+    expect(await appName(seite)).toBe('Ronja J&R')
+    await spieleLevel1(seite)
+  }
+  // Nach sw.js fragt der Browser von sich aus.
+  expect(ablage.anfragen.filter((a) => a !== 'sw.js')).toEqual([])
+  await zweite.close()
+  // Unverändertes kam beim Update aus dem alten Cache.
+  expect(geholt).toContain('assets/levels-neu.js')
+  expect(geholt.filter((a) => a.startsWith('assets/boden/'))).toEqual([])
+
+  await page.bringToFront()
+  await page.reload()
+  expect(await fassung(page)).toBe('2')
+  expect(await appName(page)).toBe('Ronja J&R 2')
+  const inhalt = () =>
+    page.evaluate(async () => {
+      const alle: Record<string, string[]> = {}
+      for (const name of await caches.keys())
+        if (name.startsWith('ronja-offline-'))
+          alle[name] = (await (await caches.open(name)).keys()).map((e) => new URL(e.url).pathname)
+      return alle
+    })
+  // Eigenes ist weg, die alte Installation unter /ronja/ behält alles.
+  await expect
+    .poll(
+      async () => {
+        await page.reload()
+        return inhalt()
+      },
+      { timeout: 30_000 },
+    )
+    .toEqual({
+      'ronja-offline-seiten': ['/ronja/seite/aktiv'],
+      'ronja-offline-fremd': ['/ronja/index.html'],
+      'ronja-offline-geteilt': ['/ronja/index.html'],
+    })
+  const nick = () => page.evaluate(() => JSON.parse(localStorage.getItem('ronja')!).profile[0].nick)
+  expect(await nick()).toBe('Lio')
+  await spieleLevel1(page)
 })
 
 test('voller Speicher verhindert keine Antwort', async ({ page, ablage, konsole, browserName }) => {
