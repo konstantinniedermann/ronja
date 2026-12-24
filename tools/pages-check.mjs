@@ -19,6 +19,8 @@ const ERLAUBT = new Set([
   'http://www.w3.org/1998/Math/MathML',
   'https://phaser.io',
   'https://phaser.io/',
+  // Der Link zum anderen Spiel, nur genau diese Adresse
+  'https://konstantinniedermann.github.io/ronja-td/',
 ])
 const EIGENE_SEITE = /^https:\/\/konstantinniedermann\.github\.io\/ronja-jr\//
 const fremd = (ziel) => nichtRelativ(ziel) && !ERLAUBT.has(ziel) && !EIGENE_SEITE.test(ziel)

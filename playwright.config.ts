@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 // RONJA_URL prüft die veröffentlichte Seite, RONJA_PORT trennt parallele Worktrees.
 const port = Number(process.env.RONJA_PORT ?? 4173)
 const extern = process.env.RONJA_URL?.replace(/\/*$/, '/')
+const adresse = extern ?? `http://localhost:${port}/ronja-jr/`
 const viewport = { width: 844, height: 390 }
 
 export default defineConfig({
@@ -13,7 +14,12 @@ export default defineConfig({
   timeout: 45_000,
   reporter: [['list']],
   use: {
-    baseURL: extern ?? `http://localhost:${port}/ronja-jr/`,
+    baseURL: adresse,
+    // Mit Touch hält sich WebKit für ein iPad: Die Anleitung für den Startbildschirm gilt als schon gesehen.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: new URL(adresse).origin, localStorage: [{ name: 'ronja-anleitung', value: '1' }] }],
+    },
     viewport,
     hasTouch: true,
     // Sonst liefe der Service Worker an `page.route` der Tests vorbei; offline.spec.ts lässt ihn zu.

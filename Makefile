@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help dev build test e2e schau lint format grafik handy
+.PHONY: help dev build test e2e schau lint format gemeinsam grafik handy
 
 BLENDER := grafik/blender.sh
 ORDNER ?= test-results/schau
@@ -27,6 +27,9 @@ lint: ## Typen, ESLint und Formatierung prüfen
 
 format: ## Code formatieren
 	npm run format
+
+gemeinsam: ## src/gemeinsam in ronja-td angleichen (NACH=<Ordner>) oder nur vergleichen (VERGLEICHE=<Ordner>)
+	node tools/gemeinsam.mjs $(if $(VERGLEICHE),--vergleiche $(VERGLEICHE),$(if $(NACH),--nach $(NACH)))
 
 grafik: ## Alle Bilder neu rendern und packen (dauert, ohne Bash-Sandbox)
 	$(BLENDER) grafik/hund.py alle

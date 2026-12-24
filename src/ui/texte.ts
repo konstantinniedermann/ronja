@@ -147,7 +147,13 @@ export const MENUE = {
     zeichen: 'Das geht nicht: Nimm nur Buchstaben und Zahlen.',
   },
 
-  tippIphone: 'Mehr Platz: Auf «Teilen» tippen, dann «Zum Home-Bildschirm».',
-  tippAndroid: 'Mehr Platz: Im Browser-Menü «Zum Startbildschirm» wählen.',
-  tippInstallieren: 'Ronja J&R auf den Startbildschirm',
+  dank: 'Danke fürs Mitrennen! Ronja kuschelt wieder in ihrer Decke.',
+}
+
+/** Das andere Spiel mit Ronja, am Schluss empfohlen */
+export const NACHBAR = {
+  name: 'Ronja TD',
+  satz: 'Verteidige mit Ronja und ihrem Rudel das Tal.',
+  adresse: 'https://konstantinniedermann.github.io/ronja-td/',
+  bild: 'icons/ronja-td.png',
 }

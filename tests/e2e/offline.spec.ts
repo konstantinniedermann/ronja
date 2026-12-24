@@ -91,6 +91,11 @@ const test = basis.extend<{ ablage: Ablage; konsole: string[] }>({
     await ablage.stoppe()
     await Promise.all(kopien.map((k) => rm(k, { recursive: true })))
   },
+  // Der eigene Server hat eine andere Adresse als in playwright.config.ts: Anleitung schon gesehen.
+  page: async ({ page }, use) => {
+    await page.addInitScript(() => localStorage.setItem('ronja-anleitung', '1'))
+    await use(page)
+  },
   konsole: async ({ page }, use) => {
     const fehler: string[] = []
     page.on('console', (m) => m.type() === 'error' && fehler.push(m.text()))

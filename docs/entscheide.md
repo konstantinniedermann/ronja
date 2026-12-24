@@ -77,7 +77,7 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 - Neu erscheinende Resultat-, Schluss- und Nochmal-Schirme nehmen 0.6 s keine Tipps an, damit der letzte Sprungtipp keinen Knopf trifft.
 - Der Gasthund erscheint auf der Karte erst, wenn sein Level geschafft ist; Ronja sitzt beim nächsten offenen Level.
 - In den Menüs läuft die Musik «haus», in der Pause ist es still.
-- Homescreen-Tipp schon beim ersten Start, wegklickbar (Schlüssel `ronja-tipp`): Auf dem iPhone hat die Homescreen-Fassung einen eigenen Spielstand.
+- Die Anleitung für den Startbildschirm kommt vor dem Titelbild: Auf dem iPhone hat die Fassung auf dem Startbildschirm einen eigenen Spielstand.
 - Systemschrift, Logo als eigene Zeichnung.
 - Ein Kapitelbild gilt als gesehen, sobald das Level beginnt. Wer umkehrt, das Laden abbricht oder einen Ladefehler hat, sieht es beim nächsten Start wieder; «Nochmal versuchen» lädt direkt.
 - Wer schon vor dem Ausbau gespielt hat, sieht die Kapitelbilder auch: vor dem nächsten Start des jeweiligen Levels.
@@ -172,6 +172,16 @@ Je Zeile ein offenes Detail, im Sinn der Spezifikation entschieden.
 
 ## Name
 - Das Spiel heisst sichtbar «Ronja J&R», damit es sich vom Nachfolger «Ronja TD» unterscheidet. Technische Kennung für Repo, Adresse und Paket ist `ronja-jr`, weil GitHub kein & erlaubt. Die Hündin heisst weiter Ronja.
-- Die Schlüssel `ronja` und `ronja-tipp` im `localStorage` bleiben: Die Domain ist dieselbe, der Spielstand der alten Adresse `/ronja/` gilt darum unter der neuen weiter. Ausnahme: Am iPhone hat jede Fassung auf dem Startbildschirm einen eigenen Speicher, wer sie neu hinzufügt, beginnt dort von vorn.
+- Der Schlüssel `ronja` im `localStorage` bleibt: Die Domain ist dieselbe, der Spielstand der alten Adresse `/ronja/` gilt darum unter der neuen weiter. Ausnahme: Am iPhone hat jede Fassung auf dem Startbildschirm einen eigenen Speicher, wer sie neu hinzufügt, beginnt dort von vorn.
 - Der Offline-Cache heisst `ronja-jr-offline-…`. Keines der Präfixe `ronja-offline-` (alte Adresse), `ronja-jr-offline-` und `ronja-td-offline-` ist der Anfang eines anderen, darum löscht kein Spiel die Caches eines anderen.
 - Das App-Symbol bleibt ohne Schriftzug: Tag mit Himmel und Wiese hier, Abendrot mit Fabrik beim Nachfolger, auch klein und in Graustufen klar verschieden.
+
+## Gemeinsamer Baustein mit ronja-td
+- `src/gemeinsam/` ist in beiden Spielen Byte für Byte gleich, Quelle ist ronja-jr. Kopiert statt als Paket: Zwei kleine Repos ohne gemeinsamen Bau brauchen keine Abhängigkeit. Eine Prüfsumme im schnellen Test meldet, wenn jemand die Kopie ändert; `make gemeinsam VERGLEICHE=…` meldet, wenn eine Seite hinterherhinkt.
+- Er bringt seine Texte selbst mit, sonst gäbe es sie zweimal. Was nur ein Spiel betrifft (Name, Dank, Nachbarspiel), kommt als Parameter aus `src/ui/texte.ts`.
+- Die Anleitung gilt erst als gesehen (`ronja-anleitung`), wenn jemand sie schliesst oder installiert hat. Wer zwischendurch weggeht, sieht sie wieder. Der alte Schlüssel `ronja-tipp` zählt nicht mehr.
+- Safari hat «Teilen» je nach Fassung woanders: bis 18 direkt in der Leiste, ab 26 hinter drei Punkten, ab 27 hinter drei Strichen. Erkannt wird das an `Version/`, denn die Systemnummer im User-Agent bleibt stehen.
+- iPads und grosse Android-Tablets melden sich als Computer; Touch verrät sie. Ein iPhone mit «Desktop-Website» meldet sich gleich wie ein iPad, darum entscheidet die kurze Bildschirmseite.
+- Die von selbst gezeigte Anleitung legt erst nach dem ersten Tipp einen Eintrag im Verlauf an, weil Browser Einträge ohne Tipp überspringen. Bis dahin verlässt Zurück die Seite, wie auf dem Titelbild.
+- Das App-Symbol des Nachbarspiels liegt als Kopie in `public/icons/`, damit es ohne Netz und mit der CSP geht. `make gemeinsam NACH=…` erneuert es auf beiden Seiten.
+- Nach Level 5 führt «Weiter» immer auf «Das Spiel ist zu Ende!», auch beim zweiten Mal: Die drei Wege gelten dann genauso.

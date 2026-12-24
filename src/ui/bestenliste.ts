@@ -99,3 +99,14 @@ export function rangliste(
     .slice(0, PLAETZE)
     .map(({ nick, score, aktiv }, i) => ({ rang: i + 1, nick, score, aktiv }))
 }
+
+/** Sterne und Punkte aus allen gewerteten Levels, für den Schluss des Spiels */
+export function bilanz(p: Profil): { sterne: { hat: number; von: number }; punkte: number } {
+  return {
+    sterne: {
+      hat: GEWERTET.flatMap((id) => p.stars[id] ?? []).filter(Boolean).length,
+      von: GEWERTET.length * 3,
+    },
+    punkte: GEWERTET.reduce<number>((summe, id) => summe + (p.best[id]?.score ?? 0), 0),
+  }
+}

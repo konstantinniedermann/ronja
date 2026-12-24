@@ -626,6 +626,7 @@ async function nimmAuf(a) {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: a.notch })
   }
+  await page.addInitScript(() => localStorage.setItem('ronja-anleitung', '1'))
   if (a.speicher)
     await page.addInitScript((s) => {
       if (!localStorage.getItem('ronja')) localStorage.setItem('ronja', JSON.stringify(s))
