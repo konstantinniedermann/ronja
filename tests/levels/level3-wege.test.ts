@@ -37,25 +37,30 @@ const auf = (l: LevelDef, x: number, r: number, schub: number): SimState => {
 
 interface Flug {
   steg: boolean
+  /** Ein Gerät trifft sie, bevor sie wieder steht. */
+  treffer: boolean
   sturz: boolean
 }
 /** Alle Flüge von einem Felsen: Absprung, zweiter Tipp und wie lange sie danach segelt, in groben Schritten. */
-function fluege(l: LevelDef, kante: number, schub: number): Flug[] {
+function fluege(l: LevelDef, kante: number, schub: number, takt = 0): Flug[] {
   const liste: Flug[] = []
   for (let ab = -150; ab <= 20; ab += 10)
     for (let dreht = 12; dreht <= 60; dreht += 4)
       for (const haelt of [0, 40, 60, 100]) {
         let s = auf(l, kante * TILE + ab, FELS, schub)
+        s = { ...s, entities: s.entities.map((e) => ({ ...e, timer: takt })) }
         let sturz = false
+        let treffer = false
         for (let i = 0; i < 300; i++) {
           s = step(s, l, {
             down: i < dreht - 1 || (i >= dreht && i < dreht + haelt),
             pressed: i === 0 || i === dreht,
           })
           sturz ||= s.events.some((e) => e.type === 'sturz')
+          treffer ||= s.events.some((e) => e.type === 'treffer')
           if (sturz || (i > 0 && s.player.onGround)) break
         }
-        liste.push({ steg: s.player.onGround && s.player.y === STEG * TILE, sturz })
+        liste.push({ steg: s.player.onGround && s.player.y === STEG * TILE, sturz, treffer })
       }
   return liste
 }
@@ -71,10 +76,13 @@ describe('Bach: hohe Wege', () => {
     }
   })
 
-  it('wer sie verfehlt, landet nie im Wasser', () => {
+  it('wer sie verfehlt, landet nie im Wasser oder in einem Gerät', () => {
     for (const { kante } of hoheWege) {
       const schub = level.tiles[FELS]![kante - 1] === 'strom_vor' ? STROM_VOR : 1
-      for (const l of [level, ohne]) expect(fluege(l, kante, schub).some((f) => f.sturz)).toBe(false)
+      // Klappe einmal zu, einmal offen.
+      for (const takt of [0, 60])
+        for (const l of [level, ohne])
+          expect(fluege(l, kante, schub, takt).some((f) => f.sturz || f.treffer)).toBe(false)
     }
   })
 
@@ -160,4 +168,30 @@ it('beginnt nach jedem Menschen mit trockenem Boden', () => {
     for (let i = 0; i < 30; i++) s = step(s, level, { down: false, pressed: false })
     expect(s.hearts).toBe(3)
   }
+})
+
+describe('Bach: Geräte', () => {
+  const geraete = level.entities.filter((e) =>
+    ['waschmaschine', 'tumbler', 'geschirrspueler', 'backofen'].includes(e.kind),
+  )
+  const letzterMensch = level.entities.filter((e) => e.kind === 'checkpoint').at(-1)!.x
+
+  it('kommen über das ganze Level, höchstens 28 Sekunden Laufweg auseinander', () => {
+    expect(geraete.length).toBeGreaterThanOrEqual(9)
+    expect(geraete.length).toBeLessThanOrEqual(10)
+    const orte = [level.start.x, ...geraete.map((g) => g.x)]
+    for (let i = 1; i < orte.length; i++)
+      expect((orte[i]! - orte[i - 1]!) / level.speed, `vor Spalte ${orte[i]! / TILE}`).toBeLessThan(28)
+  })
+
+  it('stehen weder an den Lehrstellen noch dort, wo man nach dem Wasser landet', () => {
+    const lehre = level.hints.filter((h) => h.textKey === 'strom' || h.textKey === 'gegenstrom')
+    expect(lehre).toHaveLength(2)
+    for (const g of geraete) {
+      for (const h of lehre) expect(g.x < h.fromX || g.x > h.fromX + 20 * TILE).toBe(true)
+      if (g.x > letzterMensch) continue
+      const c = Math.floor(g.x / TILE)
+      for (let k = c - 6; k < c; k++) expect(level.tiles[10]![k], `Spalte ${k}`).not.toBe('wasser')
+    }
+  })
 })
