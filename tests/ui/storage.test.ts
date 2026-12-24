@@ -293,11 +293,10 @@ describe('storage', () => {
     })
 
     it('nach dem ersten Speichern gelten neue Bestwerte, die alten bleiben liegen', async () => {
-      const attrappe = speicherAttrappe(JSON.stringify(alt))
+      speicherAttrappe(JSON.stringify(alt))
       const storage = await ladeStorage()
       const [mia, ohne] = storage.get().profile
       storage.update({ profile: [{ ...mia!, best: { 1: { score: 7, at: 99 } } }, ohne!] })
-      expect(attrappe.daten.get('ronja')).not.toContain('sound')
       const s = (await ladeStorage()).get()
       expect(s.profile[0]!.best).toEqual({ 1: { score: 7, at: 99 } })
       expect(s.profile[0]!.bestAlt).toEqual(alt.profile[0]!.best)
@@ -373,6 +372,39 @@ describe('storage', () => {
       }),
     )
     expect((await ladeStorage()).get().profile[0]!.kissen).toEqual({ 2: [0, 1, 2] })
+  })
+
+  it.each([
+    [false, false, false],
+    [true, false, true],
+    [false, true, true],
+    [true, true, true],
+  ])('Musik %s, Geräusche %s: schreibt sound %s für alte Tabs mit', async (musik, geraeusche, sound) => {
+    const attrappe = speicherAttrappe()
+    ;(await ladeStorage()).update({ musik, geraeusche })
+    const roh = JSON.parse(attrappe.daten.get('ronja')!) as { sound: boolean }
+    expect(roh.sound).toBe(sound)
+    const s = (await ladeStorage()).get()
+    expect([s.musik, s.geraeusche]).toEqual([musik, geraeusche])
+    expect(s).not.toHaveProperty('sound')
+  })
+
+  it('stumm bleibt stumm, auch wenn ein alter Tab dazwischen speichert', async () => {
+    const attrappe = speicherAttrappe()
+    const storage = await ladeStorage()
+    storage.update({ musik: false, geraeusche: false })
+    const {
+      version,
+      profile,
+      aktiv,
+      sound = true,
+      storySeen,
+    } = JSON.parse(attrappe.daten.get('ronja')!) as {
+      [feld: string]: unknown
+    }
+    attrappe.daten.set('ronja', JSON.stringify({ version, profile, aktiv, sound, storySeen }))
+    const s = storage.get()
+    expect([s.musik, s.geraeusche]).toEqual([false, false])
   })
 
   it('Musik und Geräusche sind getrennt; ein Rest von sound zählt nur, wo sie fehlen', async () => {

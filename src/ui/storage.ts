@@ -168,7 +168,9 @@ export const storage = {
     stand = structuredClone({ ...lies(), ...p })
     merkeSpieler(stand)
     try {
-      localStorage.setItem(SCHLUESSEL, JSON.stringify(stand))
+      // `sound` ist nur für noch offene Tabs der ersten Fassung: Sonst schalteten sie den Ton wieder ein.
+      const sound = stand.musik || stand.geraeusche
+      localStorage.setItem(SCHLUESSEL, JSON.stringify({ ...stand, sound }))
       ungesichert = false
     } catch {
       // Privater Modus oder Speicher voll: Der Fortschritt gilt für diese Sitzung.
